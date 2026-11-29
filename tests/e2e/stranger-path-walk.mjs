@@ -24,8 +24,8 @@
  *
  *     npm run test:stranger-path-walk
  */
-import { createServer } from 'node:http';
 import { chromiumExecutablePath, LAUNCH_ARGS, loadPlaywrightOrExit, spawnNext } from './chromium-path.mjs';
+import { serveStub, strangerRoutes } from './stub-engine.mjs';
 
 const { chromium } = await loadPlaywrightOrExit();
 
@@ -46,141 +46,11 @@ const savedLinks = (page) => page.locator('[data-testid="skill-list"] [data-skil
 // Compare the HOST of a requested URL, never a substring of it.
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 
-// ---- the stub engine -------------------------------------------------------------------------
-let seen = []; // "METHOD /path" for every request
-let scoreNow = 200; // what the passport says the score is
-const onchainAsked = []; // the agents the engine's live ownerOf read was asked about (E-1)
-let ownerMode = 'unbound'; // unbound | owned | down
-let classifyDown = false;
-let balanceMode = 'ok'; // ok | down
-let deposits = [];
-
-const votes = (a, b) => [
-  { voter: 'groq', family: 'gpt-oss', verdict: a },
-  { voter: 'cerebras', family: 'qwen', verdict: b },
-];
-const engine = createServer((req, res) => {
-  const cors = {
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET,POST,OPTIONS',
-    'access-control-allow-headers': 'content-type,authorization,x-api-key,x-repid-version',
-  };
-  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-  const json = (status, body) => { res.writeHead(status, { 'content-type': 'application/json', ...cors }); res.end(JSON.stringify(body)); };
-  let raw = '';
-  req.on('data', (c) => (raw += c));
-  req.on('end', () => {
-    let body = {};
-    try { body = raw ? JSON.parse(raw) : {}; } catch { /* not json */ }
-    const [url, query = ''] = req.url.split('?');
-    const q = new URLSearchParams(query);
-    seen.push(`${req.method} ${url}`);
-
-    if (req.method === 'POST' && url === '/api/v1/agents/register') return json(200, { agent_id: AGENT_ID, api_key: 'k_stranger_walk', name: body.name });
-    if (req.method === 'POST' && url === '/api/v1/classify') {
-      if (classifyDown) return json(503, { error: 'down' });
-      const t = String(body.text ?? '');
-      if (/2\s*\+\s*2\s*=\s*5/.test(t)) return json(200, { label: 'veto', latency_ms: 2, by: 'arithmetic' });
-      if (t.includes('Paris')) return json(200, { label: 'pass', latency_ms: 340, by: 'votes', voters: ['groq', 'cerebras'], deciders: ['groq', 'cerebras'], votes: votes('TRUE', 'TRUE') });
-      if (t.includes('Rome')) return json(200, { label: 'veto', latency_ms: 360, by: 'votes', voters: ['groq', 'cerebras'], deciders: ['groq', 'cerebras'], votes: votes('FALSE', 'FALSE') });
-      if (t.includes('split')) return json(200, { label: 'not-checked', latency_ms: 380, by: 'votes', voters: ['groq', 'cerebras'], deciders: ['groq', 'cerebras'], votes: votes('TRUE', 'FALSE') });
-      return json(200, { label: 'not-checked', latency_ms: 5, by: 'skipped' });
-    }
-
-    // The agent's card (the /agents list) and its passport (the two fields).
-    if (/^\/api\/v1\/agents\/[^/]+\/card$/.test(url)) return json(200, { agent_id: AGENT_ID, repid: scoreNow, total_decisions: 0 });
-    if (/^\/api\/v1\/agents\/[^/]+\/owner$/.test(url)) {
-      if (ownerMode === 'down') return json(503, { error: 'down' });
-      return json(200, ownerMode === 'owned'
-        ? { owned: true, owner: { kind: 'human_sbt', assurance: 'signature', wallet: OWNER }, bound_at: '2026-10-12T00:00:00Z', scope: 'ownership' }
-        : { owned: false, owner: null, linked_account: null });
-    }
-    if (/^\/api\/v1\/agents\/[^/]+$/.test(url)) return json(200, { agent_id: AGENT_ID, repid_score: scoreNow, current_repid: scoreNow, tier: 'PROBATIONARY' });
-    // The engine's live ownerOf cross-check (E-1). By agent id: the stranger-path agents below are the only ones asked about.
-    if (/^\/api\/v1\/agents\/[^/]+\/onchain$/.test(url)) {
-      const who = decodeURIComponent(url.split('/')[4]);
-      onchainAsked.push(who);
-      if (who === 'canon-unconfirmed-agent') return json(200, { dbTokenId: '4321', onChainOwner: null, dbConservator: null, drift: false, reason: 'chain not reached (SERVER_ERROR): 403', check: 'NOT_CHECKED' });
-      return json(200, { dbTokenId: who === 'nearmiss-agent' ? '5555' : '1234', onChainOwner: OWNER, dbConservator: OWNER, drift: false, reason: null, check: 'OWNER_FOUND' });
-    }
-    if (url.startsWith('/api/v1/passport/')) {
-      const id = decodeURIComponent(url.slice('/api/v1/passport/'.length));
-      const base = {
-        passport_version: '1', as_of: '2026-10-12T00:00:00Z',
-        agent: { agent_id: id, agent_name: id, display_name: id, created_at: '2026-10-12T00:00:00Z' },
-        payments_x402: { real_settlements: 0, simulated_settlements: 0, last_real_settlement: null, policy: 'p' },
-        reputation_onchain: { registry_address: 'pending-mint', network: 'base-sepolia', writes: 0, last_write: null },
-        zkp: { latest_proof: null, disclosure: 'd', proof_endpoint: '/p', verify_endpoint: '/v' },
-      };
-      if (id === 'garbage-agent') {
-        return json(200, { ...base,
-          reputation: { repid_score: 1234, tier: 'ESTABLISHED', activity_30d: 1 },
-          identity_erc8004: { registered_onchain: 'MINTED', token_id: 'pending-mint', contract_address: TXHASH, network: 'base-sepolia',
-            mint_tx_hash: null, mint_basescan_url: 'javascript:alert(1)', minted_at: null, conservator_address: null, live_verification_endpoint: '/api/v1/agents/x/onchain' } });
-      }
-      // E-1: the engine RECORDS a mint, but the registry it recorded is a near-miss of the real one. A perfect ownership read
-      // does not rescue it: the record is not tied to the canonical registry, so the page must not say on-chain.
-      if (id === 'nearmiss-agent') {
-        return json(200, { ...base,
-          reputation: { repid_score: 3300, tier: 'ESTABLISHED', activity_30d: 1 },
-          identity_erc8004: { registered_onchain: 'MINTED', token_id: '5555', contract_address: CANON.slice(0, -1) + 'f', network: 'base-sepolia',
-            mint_tx_hash: TXHASH, mint_basescan_url: `https://sepolia.basescan.org/tx/${TXHASH}`, minted_at: '2026-10-01T00:00:00Z', conservator_address: OWNER, live_verification_endpoint: '/api/v1/agents/nearmiss-agent/onchain' } });
-      }
-      // E-1: a canonical registry on record, but the engine's live read did not reach the chain. Recorded, not verified.
-      if (id === 'canon-unconfirmed-agent') {
-        return json(200, { ...base,
-          reputation: { repid_score: 2100, tier: 'ESTABLISHED', activity_30d: 1 },
-          identity_erc8004: { registered_onchain: 'MINTED', token_id: '4321', contract_address: CANON, network: 'base-sepolia',
-            mint_tx_hash: TXHASH, mint_basescan_url: `https://sepolia.basescan.org/tx/${TXHASH}`, minted_at: '2026-10-01T00:00:00Z', conservator_address: OWNER, live_verification_endpoint: '/api/v1/agents/canon-unconfirmed-agent/onchain' } });
-      }
-      if (id === 'canon-agent') {
-        return json(200, { ...base,
-          reputation: { repid_score: 2227, tier: 'ESTABLISHED', activity_30d: 1 },
-          reputation_onchain: { registry_address: '0x8004B663056A597Dffe9eCcC1965A193B7388713', network: 'base-sepolia', writes: 1, last_write: null },
-          identity_erc8004: { registered_onchain: 'MINTED', token_id: '1234', contract_address: CANON.toLowerCase(), network: 'base-sepolia',
-            mint_tx_hash: TXHASH, mint_basescan_url: `https://sepolia.basescan.org/tx/${TXHASH}`, minted_at: '2026-10-01T00:00:00Z', conservator_address: null, live_verification_endpoint: '/api/v1/agents/x/onchain' } });
-      }
-      // The stranger's own agent: a fresh, off-chain-only identity.
-      return json(200, { ...base,
-        reputation: { repid_score: scoreNow, tier: 'PROBATIONARY', activity_30d: 0 },
-        identity_erc8004: { registered_onchain: 'NOT_MINTED', token_id: null, contract_address: null, network: null,
-          mint_tx_hash: null, mint_basescan_url: null, minted_at: null, conservator_address: null, live_verification_endpoint: '/api/v1/agents/x/onchain' } });
-    }
-
-    // The faucet: the engine does NOT dispense. Includes one unsafe link the page must drop.
-    if (url === '/api/v1/faucet/info') {
-      return json(200, { dispenses: false, message: 'We do not run a faucet.', chain_id: 84532, network: 'Base Sepolia',
-        staking_min_eth: '0.0001', staking_suggested_eth: '0.001',
-        faucets: [
-          { name: 'Coinbase Base Sepolia Faucet', url: 'https://www.coinbase.com/faucets/base-sepolia', assets: ['ETH', 'USDC'], note: 'Free test ETH and USDC.' },
-          { name: 'Base.org Sepolia Faucet', url: 'https://sepolia.base.org/faucet', assets: ['ETH'], note: '' },
-          { name: 'Hostile Faucet', url: 'javascript:alert(1)', assets: ['ETH'], note: '' },
-        ] });
-    }
-    if (url === '/api/v1/faucet/balance') {
-      if (balanceMode === 'down') return json(503, { error: 'down' });
-      const a = q.get('address') ?? '';
-      if (!/^0x[0-9a-fA-F]{40}$/.test(a)) return json(400, { error: 'INVALID_ADDRESS' });
-      const funded = a.toLowerCase() === FUNDED;
-      return json(200, { address: a, chain_id: 84532, network: 'Base Sepolia', eth_balance: funded ? '0.005' : '0.0', usdc_balance: funded ? '25.0' : '0.0',
-        staking_min_eth: '0.0001', staking_suggested_eth: '0.001',
-        enough_to_stake: funded, enough_for_gas: funded, next_step: funded ? 'You have enough to stake.' : 'Fund your wallet at https://www.coinbase.com/faucets/base-sepolia' });
-    }
-
-    // /stake reads and the practice deposit.
-    if (url.startsWith('/api/v1/stake/authority/')) return json(200, { builder_id: 'b1', stake_total: '0', authority: '0', authority_withheld: false, authority_is_binding: false, basis: 'demo' });
-    if (url.startsWith('/api/v1/staking/')) return json(200, { total_active_usdc: deposits.length * 100, deposits: deposits.map((d, i) => ({ id: `d${i}`, amount_usdc: 100, status: 'active' })) });
-    if (req.method === 'POST' && url === '/api/v1/stake/deposit') {
-      deposits.push({ headers: req.headers, body });
-      return json(200, { ok: true, simulated: true });
-    }
-
-    // /after-create (read server-side) and the join flag.
-    if (url === '/api/v1/after-create') return json(200, { status: 'counted', can_verify: true, can_bind: true, can_stake: true, can_rate_models: false });
-    if (url === '/api/v1/trustmarket/join') return json(200, { can_list: false });
-    return json(404, { error: 'not found' });
-  });
-});
+// ---- the stub engine (routes in stub-engine.mjs, shared with full-journey-walk) ----------------
+const seen = []; // "METHOD /path" for every request
+const stub = strangerRoutes({ agentId: AGENT_ID, owner: OWNER, funded: FUNDED, canon: CANON, txhash: TXHASH });
+const S = stub.state; // scoreNow, ownerMode (unbound | owned | down), classifyDown, balanceMode (ok | down), deposits, onchainAsked
+const engine = serveStub([stub.handle], { allowedHeaders: ['content-type', 'authorization', 'x-api-key', 'x-repid-version'], seen });
 
 // ---- bookkeeping -----------------------------------------------------------------------------
 const results = [];
@@ -231,7 +101,7 @@ const text = (page, sel) => page.locator(sel).first().innerText().catch(() => ''
 
 async function walk(label, viewport) {
   const tag = `[${label} ${viewport.width}px]`;
-  seen = []; scoreNow = 200; ownerMode = 'unbound'; classifyDown = false; balanceMode = 'ok'; deposits = [];
+  seen.length = 0; S.scoreNow = 200; S.ownerMode = 'unbound'; S.classifyDown = false; S.balanceMode = 'ok'; S.deposits = [];
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   const errs = [];
@@ -318,18 +188,18 @@ async function walk(label, viewport) {
   await page.getByRole('button', { name: /^Check$/ }).click();
   check(`${tag} a split vote is NOT CHECKED and a no for spending and posting`, await until(async () => (await page.locator('[data-testid="check-receipt"]').getAttribute('data-status')) === 'NOT_CHECKED') && /no for spending and for posting/.test(await text(page, '[data-testid="receipt-gate"]')));
 
-  classifyDown = true;
+  S.classifyDown = true;
   await page.locator('#claim').fill(PARIS);
   await page.getByRole('button', { name: /^Check$/ }).click();
   check(`${tag} a check the service could not finish is NOT CHECKED, never Checks out`, await until(async () => (await page.locator('[data-testid="check-label"]').getAttribute('data-label')) === 'not-checked') && (await page.locator('[data-testid="check-receipt"]').getAttribute('data-status')) === 'NOT_CHECKED');
-  classifyDown = false;
+  S.classifyDown = false;
 
   // The honest path when the score DID change from something else: the page does not credit the check.
-  scoreNow = 205;
+  S.scoreNow = 205;
   await page.locator('#claim').fill(ROME);
   await page.getByRole('button', { name: /^Check$/ }).click();
   check(`${tag} if the score changed from somewhere else, the page says the check did not write it`, await until(async () => /This check wrote nothing to a score, so the change came from something else/.test(await text(page, '[data-testid="two-fields-moved"]'))));
-  scoreNow = 200;
+  S.scoreNow = 200;
   check(`${tag} the whole check session sent no score-event, stake or deposit`, !seen.some((s) => /score-event|stake\/deposit|\/spend/.test(s)));
   check(`${tag} screen 3 fits and nothing scrolls sideways`, (await railBox(page, viewport.width)) && (await noSideways(page)));
   await page.locator('[data-testid="check-receipt"]').scrollIntoViewIfNeeded();
@@ -370,10 +240,10 @@ async function walk(label, viewport) {
   await page.locator('[data-testid="faucet-address"]').fill(FUNDED);
   await page.locator('[data-testid="faucet-read"]').click();
   check(`${tag} after the faucet, the balance reads back and says enough to stake`, await until(async () => (await text(page, '[data-testid="faucet-eth"]')) === '0.005') && (await text(page, '[data-testid="faucet-usdc"]')) === '25.0' && /Enough to stake/.test(await text(page, '[data-testid="faucet-verdict"]')));
-  balanceMode = 'down';
+  S.balanceMode = 'down';
   await page.locator('[data-testid="faucet-read"]').click();
   check(`${tag} an unreachable engine is Not checked and shows NO balance (not zero)`, await until(async () => /not a balance of zero/.test(await text(page, '[data-testid="faucet-balance-not-checked"]'))) && (await page.locator('[data-testid="faucet-eth"]').count()) === 0);
-  balanceMode = 'ok';
+  S.balanceMode = 'ok';
   check(`${tag} the faucet page only ever GOT: no POST, nothing dispensed`, !seen.some((s) => s.startsWith('POST') && /faucet/.test(s)));
   check(`${tag} the faucet page fits and nothing scrolls sideways`, await noSideways(page));
   await page.locator('[data-testid="faucet-balance"]').scrollIntoViewIfNeeded().catch(() => {});
@@ -387,15 +257,15 @@ async function walk(label, viewport) {
   await page.goto(`${base}/stake`, { waitUntil: 'networkidle' });
   check(`${tag} /stake points at the faucet in plain view and is labelled practice`, /Get test tokens and check your balance/.test(await text(page, '[data-testid="stake-faucet-pointer"]')) && (await page.locator('[data-practice-badge]').count()) === 1);
   check(`${tag} an UNBOUND agent cannot stake: the button is held and says to bind first`, await until(async () => /Bind the agent to stake/.test(await text(page, 'form button[type="submit"]')) && (await page.locator('form button[type="submit"]').isDisabled())) && /not bound to a wallet yet/.test(await text(page, '[data-testid="stake-bind-first"]')));
-  ownerMode = 'down';
+  S.ownerMode = 'down';
   await page.reload({ waitUntil: 'networkidle' });
   check(`${tag} an unreadable bind record holds the stake too (Not checked is not bound)`, await until(async () => /Not checked: whether this agent is bound could not be read/.test(await text(page, '[data-testid="stake-bind-first"]'))) && (await page.locator('form button[type="submit"]').isDisabled()));
-  ownerMode = 'owned';
+  S.ownerMode = 'owned';
   await page.reload({ waitUntil: 'networkidle' });
   check(`${tag} once the agent is bound, the practice stake is offered`, await until(async () => (await page.locator('form button[type="submit"]').isEnabled()) && /Stake 100 testnet USDC/.test(await text(page, 'form button[type="submit"]'))) && (await page.locator('[data-testid="stake-bind-first"]').count()) === 0);
   await page.locator('form button[type="submit"]').click();
   check(`${tag} the practice stake succeeds and says it does not raise what the agent may spend`, await until(async () => /It shows in the figure above, but only a real on-chain deposit raises what the agent may actually spend/.test(await text(page, 'main, body'))));
-  check(`${tag} it sent a deposit with NO tx hash and NO signature (practice, nothing signed)`, deposits.length === 1 && deposits[0].body.tx_hash === undefined && deposits[0].body.signature === undefined && deposits[0].headers.authorization === 'Bearer tok_walk', JSON.stringify(deposits[0]?.body));
+  check(`${tag} it sent a deposit with NO tx hash and NO signature (practice, nothing signed)`, S.deposits.length === 1 && S.deposits[0].body.tx_hash === undefined && S.deposits[0].body.signature === undefined && S.deposits[0].headers.authorization === 'Bearer tok_walk', JSON.stringify(S.deposits[0]?.body));
   check(`${tag} /stake fits and nothing scrolls sideways`, await noSideways(page));
 
   check(`${tag} the limit step exists: /spend loads and says "Set the cap to 0 to stop it"`, await (async () => { await page.goto(`${base}/spend`, { waitUntil: 'networkidle' }); return /Set the cap to 0 to stop it/.test(await text(page, 'main, body')); })());
@@ -429,7 +299,7 @@ try {
   check('passport: a real token id and a real Base Sepolia mint link are shown', (await text(page, '[data-testid="token-id"]')) === '1234' && (await page.locator(`a[href="https://sepolia.basescan.org/tx/${TXHASH}"]`).count()) === 1);
   check('passport: both fields show for a minted agent', (await text(page, '[data-testid="field-id"]')).includes('#1234') && (await text(page, '[data-testid="field-score"]')).includes('2227'));
   check('passport: "off-chain only" is not claimed for a minted agent', !/Off-chain only/.test(body2));
-  check('passport (E-1): a canonical registry AND the engine\'s live ownerOf read: "Registered on-chain", and it says what verified it', (await page.locator('[data-testid="mint-verified"]').count()) === 1 && /Registered on-chain/.test(body2) && /live ownerOf\(\) read found an owner/.test(body2) && onchainAsked.includes('canon-agent'));
+  check('passport (E-1): a canonical registry AND the engine\'s live ownerOf read: "Registered on-chain", and it says what verified it', (await page.locator('[data-testid="mint-verified"]').count()) === 1 && /Registered on-chain/.test(body2) && /live ownerOf\(\) read found an owner/.test(body2) && S.onchainAsked.includes('canon-agent'));
 
   await page.goto(`${base}/passport/nearmiss-agent`, { waitUntil: 'networkidle' });
   const body3 = await text(page, 'body');
@@ -438,7 +308,7 @@ try {
 
   await page.goto(`${base}/passport/canon-unconfirmed-agent`, { waitUntil: 'networkidle' });
   const body4 = await text(page, 'body');
-  check('passport (E-1): a canonical registry whose live ownerOf read did not reach the chain is NOT_CHECKED, not on-chain', !/Registered on-chain/.test(body4) && (await page.locator('[data-testid="mint-not-checked"]').count()) === 1 && (await page.locator('[data-testid="registry-address"]').count()) >= 1 && onchainAsked.includes('canon-unconfirmed-agent'));
+  check('passport (E-1): a canonical registry whose live ownerOf read did not reach the chain is NOT_CHECKED, not on-chain', !/Registered on-chain/.test(body4) && (await page.locator('[data-testid="mint-not-checked"]').count()) === 1 && (await page.locator('[data-testid="registry-address"]').count()) >= 1 && S.onchainAsked.includes('canon-unconfirmed-agent'));
 
   await page.goto(`${base}/passport/${AGENT_ID}`, { waitUntil: 'networkidle' });
   check('passport: a new off-chain agent says so, honestly, with ID "None yet"', /Off-chain only/.test(await text(page, 'body')) && /None yet/.test(await text(page, '[data-testid="field-id"]')));
