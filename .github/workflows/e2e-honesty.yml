@@ -169,6 +169,15 @@ jobs:
         if: ${{ always() }}
         run: npm run test:onboarding-honesty
 
+      # Added 2026-11-28. One new user, ten steps in order, against the stub engine and stub chain
+      # (tests/e2e/full-journey-walk.mjs). Known product gaps are printed as KNOWN_GAP and are not
+      # passes; the step goes red when an assertion fails OR when a known gap closes without its
+      # marker being turned into an assertion.
+      - name: Full journey, simulated
+        id: fulljourney
+        if: ${{ always() }}
+        run: npm run test:full-journey
+
       # Exit 2 is this repo's NOT_CHECKED, and it must never be read as a pass.
       # If a suite reports it here — where a browser and a server are both
       # present — the environment did not do what this workflow exists to
@@ -218,9 +227,10 @@ jobs:
           campaign='${{ steps.campaign.outcome }}'
           roles='${{ steps.roles.outcome }}'
           onboarding='${{ steps.onboarding.outcome }}'
-          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
+          fulljourney='${{ steps.fulljourney.outcome }}'
+          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
           failed=''
-          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
+          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
             name="${pair%%:*}"; outcome="${pair#*:}"
             [ "$outcome" = 'success' ] || failed="$failed $name($outcome)"
           done

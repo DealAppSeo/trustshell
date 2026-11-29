@@ -13,8 +13,8 @@
  *
  *     npm run test:spend-walk
  */
-import { createServer } from 'node:http';
 import { chromiumExecutablePath, LAUNCH_ARGS, loadPlaywrightOrExit, spawnNext } from './chromium-path.mjs';
+import { chainRoutes, fakeWalletInit, serveStub } from './stub-engine.mjs';
 
 const { chromium } = await loadPlaywrightOrExit();
 
@@ -26,65 +26,13 @@ const AGENT_WALLET = '0x2222222222222222222222222222222222222222';
 const PAYEE = '0x3333333333333333333333333333333333333333';
 const USDC = 1_000_000n;
 
-let allowance = 0n;
-let spendingOn = false;
-let txn = 0;
-const approvals = [];
-const sends = [];
-
-const fmt = (v) => {
-  const s = (Number(v) / 1e6).toString();
-  return s.includes('.') ? s : `${s}.0`;
-};
-
-const engine = createServer((req, res) => {
-  const cors = {
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET,POST,OPTIONS',
-    'access-control-allow-headers': 'Content-Type,Authorization,x-api-key,X-RepID-Version',
-  };
-  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-  const json = (status, body) => { res.writeHead(status, { 'content-type': 'application/json', ...cors }); res.end(JSON.stringify(body)); };
-  let raw = '';
-  req.on('data', (c) => (raw += c));
-  req.on('end', () => {
-    const body = raw ? JSON.parse(raw) : {};
-    const url = req.url.split('?')[0];
-    if (req.method === 'POST' && url === '/api/v1/agents/register') return json(200, { agent_id: AGENT_ID, api_key: 'k_spend_walk' });
-
-    // The stub CHAIN: the fake wallet posts its transactions here.
-    if (req.method === 'POST' && url === '/__chain/tx') {
-      const data = String(body.data);
-      if (!data.startsWith('0x095ea7b3')) return json(400, { error: 'only approve is expected' });
-      const spender = '0x' + data.slice(10 + 24, 10 + 64);
-      const value = BigInt('0x' + data.slice(10 + 64, 10 + 128));
-      approvals.push({ from: body.from, to: body.to, spender, value });
-      if (spender.toLowerCase() === AGENT_WALLET) allowance = value;
-      return json(200, { hash: `0x${String(++txn).padStart(64, '0')}` });
-    }
-
-    if (req.method === 'POST' && url === `/api/v1/agents/${AGENT_ID}/spend`) {
-      if (req.headers['x-api-key'] !== 'k_spend_walk') return json(401, { error: 'Unauthorized' });
-      const amount = BigInt(Math.round(Number(body.amount_usdc) * 1e6));
-      const reads = { cap_usdc: fmt(allowance), owner_balance_usdc: '100.0', agent_eth: '10000000000000000', chain_id: 84532 };
-      const dry = body.dry_run === true;
-      if (!dry && !spendingOn) return json(403, { ok: false, code: 'spending_off', error: 'Agent spending is off on this server (AGENT_SPEND_ENABLED). A dry run still works. Nothing was sent.' });
-      if (amount > allowance) {
-        const error = allowance === 0n
-          ? 'you have not approved this agent to spend any USDC (the cap is 0). Nothing was sent.'
-          : `over the cap you approved: ${fmt(amount)} USDC asked, ${fmt(allowance)} USDC left. Nothing was sent.`;
-        return json(dry ? 200 : 409, { ok: false, dry_run: dry, would_send: false, code: allowance === 0n ? 'over_cap' : 'over_cap', error, agent_wallet: AGENT_WALLET, reads });
-      }
-      if (dry) return json(200, { ok: true, dry_run: true, would_send: true, agent_wallet: AGENT_WALLET, reads });
-      const before = allowance;
-      allowance -= amount;
-      sends.push({ to: body.to_address, amount });
-      const hash = `0x${String(++txn).padStart(64, '0')}`;
-      return json(200, { ok: true, tx_hash: hash, basescan_url: `https://sepolia.basescan.org/tx/${hash}`, amount_usdc: fmt(amount), cap_before_usdc: fmt(before), cap_after_usdc: fmt(allowance), agent_wallet: AGENT_WALLET, to: body.to_address, from_owner: body.owner_address });
-    }
-    return json(404, { error: 'not found in stub' });
-  });
-});
+// The stub chain and the spend route over it live in stub-engine.mjs, shared with full-journey-walk.
+const chain = chainRoutes({ agentId: AGENT_ID, agentWallet: AGENT_WALLET, apiKey: 'k_spend_walk' });
+const { approvals, sends } = chain.state;
+const engine = serveStub([
+  ({ method, url, json }) => method === 'POST' && url === '/api/v1/agents/register' && (json(200, { agent_id: AGENT_ID, api_key: 'k_spend_walk' }), true),
+  chain.handle,
+], { allowedHeaders: ['Content-Type', 'Authorization', 'x-api-key', 'X-RepID-Version'] });
 
 const results = [];
 const check = (name, pass, note = '') => {
@@ -112,24 +60,7 @@ for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}/spend`)).ok) bre
 const browser = await chromium.launch({ executablePath: chromiumExecutablePath(), args: LAUNCH_ARGS });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
 // The fake wallet: on Base Sepolia, one account, and every transaction goes to the stub chain.
-await ctx.addInitScript(({ owner, chainUrl }) => {
-  let connected = false;
-  window.ethereum = {
-    request: async ({ method, params }) => {
-      if (method === 'eth_accounts') return connected ? [owner] : [];
-      if (method === 'eth_requestAccounts') { connected = true; return [owner]; }
-      if (method === 'eth_chainId') return '0x14a34';
-      if (method === 'eth_sendTransaction') {
-        const r = await fetch(chainUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params[0]) });
-        return (await r.json()).hash;
-      }
-      if (method === 'eth_getTransactionReceipt') return { status: '0x1' };
-      throw new Error(`fake wallet: ${method} not supported`);
-    },
-    on() {},
-    removeListener() {},
-  };
-}, { owner: OWNER, chainUrl: `http://127.0.0.1:${ENGINE_PORT}/__chain/tx` });
+await ctx.addInitScript(fakeWalletInit, { owner: OWNER, chainUrl: `http://127.0.0.1:${ENGINE_PORT}/__chain/tx` });
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
@@ -172,7 +103,7 @@ try {
   await step3().getByRole('button', { name: 'Pay', exact: true }).click();
   check('a real send while spending is off is refused and says so', /Not paid: Agent spending is off/.test(await payReply()) && sends.length === 0);
 
-  spendingOn = true;
+  chain.state.spendingOn = true;
   await step3().getByRole('button', { name: 'Pay', exact: true }).click();
   const paid = await payReply();
   check('with spending on, the agent pays 2 and the cap left is 3', /Paid 2\.0 USDC\. Cap left: 3\.0 USDC\./.test(paid) && sends.length === 1, paid.replace(/\n/g, ' | '));
