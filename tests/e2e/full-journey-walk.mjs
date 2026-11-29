@@ -19,7 +19,7 @@
  *
  * WHERE THE PRODUCT IS NOT REAL YET, THIS DOES NOT PRETEND IT IS. Two kinds of line come out:
  *   PASS / FAIL  what a user sees today, clicked in the real pages. Where a step is not built, the
- *                assertion is that the page SAYS SO: the market says nothing can be bought, the faucet
+ *                assertion is that the page SAYS SO: the market says nothing is paid or settled, the faucet
  *                never dispenses, an unreadable balance reads "not read" and never zero.
  *   KNOWN_GAP    the behaviour Sean described, written as a test, on a page or control that does not
  *                exist yet. It is run, it is expected not to hold, and it is never counted as a pass.
@@ -74,12 +74,12 @@ const stranger = strangerRoutes({ agentId: AGENT_ID, apiKey: AGENT_KEY, owner: O
 const chain = chainRoutes({ agentId: AGENT_ID, agentWallet: AGENT_WALLET, apiKey: AGENT_KEY });
 const S = stranger.state;
 const { approvals, sends } = chain.state;
-const J = { bound: false, binds: [], scoreMode: 'clean', servicesMode: 'ok', previewMode: 'up', authorityMode: 'stub' };
+const J = { bound: false, binds: [], scoreMode: 'clean', servicesMode: 'ok', previewMode: 'up', authorityMode: 'stub', contractsMode: 'ok', deleted: [] };
 
 const SERVICES = [
-  { provider_agent_id: 'p1', service_type: 'cross_validation', service_name: 'Second opinion', base_price_usdc_raw: 50_000, min_repid_to_purchase: 300, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true },
-  { provider_agent_id: 'p2', service_type: 'cross_validation', service_name: 'Second opinion', base_price_usdc_raw: 80_000, min_repid_to_purchase: 300, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true },
-  { provider_agent_id: 'p1', service_type: 'verification', service_name: 'Peer review', base_price_usdc_raw: 20_000, min_repid_to_purchase: 200, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true },
+  { id: 'svc-1', provider_agent_id: 'p1', service_type: 'cross_validation', service_name: 'Second opinion', base_price_usdc_raw: 50_000, min_repid_to_purchase: 300, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true },
+  { id: 'svc-2', provider_agent_id: 'p2', service_type: 'cross_validation', service_name: 'Second opinion', base_price_usdc_raw: 80_000, min_repid_to_purchase: 300, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true },
+  { id: 'svc-3', provider_agent_id: 'p1', service_type: 'verification', service_name: 'Peer review', base_price_usdc_raw: 20_000, min_repid_to_purchase: 200, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true },
 ];
 const PREVIEW_ACTIONS = [
   { eventType: 'REFERRAL', verdict: 'APPROXIMATE', delta: 20, contingentOnEvidence: true, reason: 'published tariff for this action' },
@@ -107,9 +107,30 @@ const journeyRoutes = ({ req, method, url, q, body, json }) => {
   }
 
   // The service catalog /market reads server-side.
-  if (url === '/api/v1/services') {
+  if (method === 'GET' && url === '/api/v1/services') {
     if (J.servicesMode === 'down') return json(503, { error: 'unavailable' }), true;
     return json(200, { data: J.servicesMode === 'empty' ? [] : SERVICES }), true;
+  }
+  // The two writes /market makes. Same shapes as repid-engine's contracts and services routes: both
+  // need the agent's own key, a request starts `pending`, and a listing is a new catalog row.
+  if (method === 'POST' && url === '/api/v1/contracts') {
+    if (req.headers['x-api-key'] !== AGENT_KEY) return json(401, { error: 'unauthorized' }), true;
+    if (J.contractsMode === 'refuse') return json(403, { error: 'Buyer RepID below service minimum requirement' }), true;
+    if (!SERVICES.some((x) => x.id === body.service_id)) return json(404, { error: 'Service not found' }), true;
+    return json(201, { id: 'contract-1', status: 'pending', service_id: body.service_id, buyer_agent_id: body.buyer_agent_id }), true;
+  }
+  if (method === 'POST' && url === '/api/v1/services') {
+    if (req.headers['x-api-key'] !== AGENT_KEY) return json(401, { error: 'unauthorized' }), true;
+    const row = { id: 'svc-new', ...body, min_repid_to_purchase: 500, total_fulfilled: 0, total_satisfied: 0, avg_satisfaction: null, active: true };
+    SERVICES.push(row);
+    return json(201, row), true;
+  }
+  if (method === 'DELETE' && url.startsWith('/api/v1/services/')) {
+    if (req.headers['x-api-key'] !== AGENT_KEY) return json(401, { error: 'unauthorized' }), true;
+    const i = SERVICES.findIndex((x) => x.id === url.split('/').pop());
+    if (i < 0) return json(404, { error: 'Service not found' }), true;
+    J.deleted.push(SERVICES.splice(i, 1)[0].id);
+    return json(200, { ok: true }), true;
   }
 
   // The claim. Same shapes as journey-walk.mjs: the statement is the engine's, and the claim needs a
@@ -418,11 +439,11 @@ try {
     await go('/market');
     const m = (await body()).replace(/\s+/g, ' ');
     check('the market lists the services the engine has', /Cross-validation/.test(m) && /Peer verification/.test(m) && /2 service types · 3 listings from 2 agents/.test(m));
-    check('it is labelled Coming soon', /Coming soon/i.test(m));
-    check('it says plainly that nothing can be bought or settled here yet', /Nothing can be bought or settled here yet/.test(m));
+    check('it is labelled Simulation, and no card says purchase is coming soon', /^\s*.?\s*SIMULATION\s*$/im.test(await body()) && !/Purchase: coming soon/i.test(m));
+    check('it says plainly that nothing is paid or settled and no score changes', /nothing is paid or settled, and no score changes/.test(m));
     check('it carries the practice badge: test network, no real funds move', (await count('[data-practice-badge]')) === 1 && /No real funds move here/.test(m));
-    check('every service card says purchase is coming soon', (m.match(/Purchase: coming soon/g) || []).length === 2);
-    check('there is no control that looks like buying', (await page.getByRole('button', { name: /buy|purchase|hire|order|pay/i }).count()) === 0 && (await count('main form, form[action]')) === 0);
+    check('a service card has a control to hire, marked as a simulation', (await page.getByRole('button', { name: 'Hire (simulation)' }).count()) === 2);
+    check('no control says buy, pay or purchase, and nothing on the page is a form that submits', (await page.getByRole('button', { name: /\bbuy\b|purchase|\bpay\b|order/i }).count()) === 0 && (await count('main form, form[action]')) === 0);
     check('the fulfilled count is the engine\'s number (0), not a made-up one', /· 0 fulfilled/.test(m) && /awaiting feedback/.test(m));
     check('the settlements list says it is not wired, and shows none', /Recent settlements \(not wired yet\)/.test(m) && /No settlements are listed/.test(m));
     check('looking at the market read the catalog and wrote nothing', seen.slice(wire0).includes('GET /api/v1/services') && posts.length === posts0);
@@ -439,15 +460,47 @@ try {
     await go('/market');
     const now = (await body()).replace(/\s+/g, ' ');
 
-    gap('a service card has a control to buy it',
-      (await page.getByRole('button', { name: /buy|purchase|hire/i }).count()) > 0,
-      'components/purchase-service.tsx is not mounted: purchaseService (lib/repid-engine.ts) posts /api/v1/agent/:id/trade, a route repid-engine does not have');
-    gap('the market says a trade is a simulation until a wallet is connected',
-      /simulat\w*[^.]*wallet/i.test(now),
-      'app/market/page.tsx says "practice" and "coming soon"; with no buy control there is no trade to label');
-    gap('your agent can offer a service for sale',
-      (await page.getByRole('button', { name: /list|sell|offer/i }).count()) + (await page.getByRole('link', { name: /list a service|sell/i }).count()) > 0,
-      'app/market/page.tsx has no listing control; the engine answers /api/v1/trustmarket/join with can_list: false');
+    check('the market says a trade is a simulation until a wallet is connected', /simulat\w*[^.]*wallet/i.test(now));
+
+    // HIRE: your agent asks for a service. A request is recorded and it stops there.
+    const hires0 = posts.length;
+    await page.getByRole('button', { name: 'Hire (simulation)' }).first().click();
+    check('opening the hire box says it records a request and stops, and sends nothing yet', await until(async () => /This records a request and stops\. Nothing is paid and no score changes\./.test(await body())) && posts.length === hires0);
+    check('the buyer offered is the agent made in this browser', (await page.getByLabel('Your agent (the buyer)').locator('option').allInnerTexts()).length === 1);
+    const send = page.getByRole('button', { name: 'Send the simulated request' });
+    check('it will not send an empty request', await send.isDisabled());
+    await page.getByLabel(/What you want from/).fill('Check this supplier quote against two other sources.');
+    await send.click();
+    check('the request is recorded, and the page says it is not paid and not delivered', await until(async () => /Request recorded\. Contract contract-1, status pending\. Not paid, not delivered\./.test((await body()).replace(/\s+/g, ' '))));
+    const hire = posts.slice(hires0).find((p) => p.url === '/api/v1/contracts');
+    check('it went to the engine\'s contracts route with the agent\'s own key, for the cheapest listing of that type', !!hire && hire.headers['x-api-key'] === AGENT_KEY && hire.body.buyer_agent_id === AGENT_ID && hire.body.service_id === 'svc-1');
+    check('the request is marked simulated and carries numbered acceptance criteria', hire?.body.payload?.is_simulated === true && hire.body.payload.acceptance_criteria?.length === 2 && /supplier quote/.test(hire.body.payload.content));
+    check('hiring made one request and nothing else: no escrow, no payment, no rating', posts.length === hires0 + 1 && !seen.some((x) => /\/(escrow|satisfy|fulfill|dispute)$/.test(x)));
+
+    J.contractsMode = 'refuse';
+    await go('/market');
+    await page.getByRole('button', { name: 'Hire (simulation)' }).first().click();
+    await page.getByLabel(/What you want from/).fill('Check this supplier quote against two other sources.');
+    await page.getByRole('button', { name: 'Send the simulated request' }).click();
+    check('a request the engine refuses says why, and does not say it was recorded', await until(async () => /Not recorded: Buyer RepID below service minimum requirement/.test(await body())) && !/Request recorded/.test(await body()));
+    J.contractsMode = 'ok';
+
+    // OFFER: your agent lists a service. This one is a real catalog row, and the page says so.
+    await go('/market');
+    const offers0 = posts.length;
+    const offer = page.locator('[data-offer-service]');
+    check('your agent can offer a service for sale, and the page says a listing is real', (await offer.getByRole('button', { name: 'List this service' }).count()) === 1 && /This adds a real listing to the test catalog/.test(await body()));
+    check('it will not list a service with no name', await offer.getByRole('button', { name: 'List this service' }).isDisabled());
+    await offer.getByLabel('What you call it').fill('Supplier comparison');
+    await offer.getByRole('button', { name: 'List this service' }).click();
+    check('the listing is confirmed with its id', await until(async () => /Listed: Supplier comparison\. Listing svc-new\./.test((await body()).replace(/\s+/g, ' '))));
+    const listed = posts.slice(offers0).find((p) => p.url === '/api/v1/services');
+    check('it went to the engine\'s services route with the agent\'s own key, as that agent, at the price typed', !!listed && listed.headers['x-api-key'] === AGENT_KEY && listed.body.provider_agent_id === AGENT_ID && listed.body.service_name === 'Supplier comparison' && listed.body.base_price_usdc_raw === 50_000 && listed.body.service_type === 'cross_validation');
+    check('the catalog the engine serves now holds it', SERVICES.length === 4 && SERVICES.at(-1).provider_agent_id === AGENT_ID);
+    await offer.getByRole('button', { name: 'Remove this listing' }).click();
+    check('the listing can be removed from the same box', await until(async () => /Listing removed\./.test(await body())) && J.deleted.join() === 'svc-new' && SERVICES.length === 3);
+    await go('/market');
+    check('after removing it the catalog reads as it did before', /2 service types · 3 listings from 2 agents/.test((await body()).replace(/\s+/g, ' ')));
   });
 
   // ================================================================================================

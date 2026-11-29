@@ -483,60 +483,84 @@ export async function revokeGrant(
 }
 
 // ---------------------------------------------------------------------------
-// Marketplace trade / x402
+// Marketplace: ask for a service, list a service
+//
+// Both call routes repid-engine has (src/routes/v1/contracts.ts, src/routes/v1/services.ts), with
+// the agent's own key from register. Before 2026-11-28 this section held `purchaseService`, which
+// POSTed /api/v1/agent/:id/trade, a route the engine never had; it and its dialog are gone.
+//
+// WHAT A REQUEST IS. `requestService` creates a contract in status `pending` and stops. It does not
+// escrow and it does not pay: paying takes a wallet signature, which this site does not build yet.
+// The request is marked `is_simulated`, which the engine's own gate turns into score rows with a
+// change of 0 if the contract is ever delivered. So no money moves and no score moves.
+//
+// WHAT A LISTING IS. `listService` adds a real row to the engine's catalog, the same catalog
+// /market reads. `removeListing` takes it out again.
 // ---------------------------------------------------------------------------
 
-export type TradeQuote = {
-  fee_usdc: number;
-  service_type: string;
-  service_name?: string;
-  provider_agent_id: string;
-};
+export type MarketResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 
-export type TradeReceipt = {
-  ok: boolean;
-  tx_hash?: string;
-  settlement_url?: string;
-  repid_delta?: number;
-  receipt_id?: string;
-  error?: string;
-  [k: string]: unknown;
-};
-
-/**
- * Purchase a marketplace service from a provider agent.
- *
- * TODO(review): depends on backend endpoint POST /api/v1/agent/:agentId/trade
- * — this endpoint does NOT exist yet in repid-engine (verified: no /trade route
- * under src/routes). Coded against the agreed contract below so the UI is ready
- * the moment the backend lands. Expected contract:
- *   POST /api/v1/agent/:agentId/trade
- *   body: { buyer_agent_id, service_type, provider_agent_id? }
- *   200 -> { ok, tx_hash, settlement_url, repid_delta, receipt_id }
- *   402 -> { ok:false, error, x402_challenge }  (payment required)
- */
-export async function purchaseService(input: {
-  providerAgentId: string;
-  buyerAgentId: string;
-  serviceType: string;
-}): Promise<TradeReceipt> {
-  const res = await fetch(
-    `${REPID_ENGINE_URL}/api/v1/agent/${encodeURIComponent(input.providerAgentId)}/trade`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        buyer_agent_id: input.buyerAgentId,
-        service_type: input.serviceType,
-        provider_agent_id: input.providerAgentId,
-      }),
-    }
-  );
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    return { ok: false, error: data?.error || `trade failed (${res.status})`, ...data };
+async function marketCall<T>(path: string, method: 'POST' | 'DELETE', apiKey: string, body?: unknown): Promise<MarketResult<T>> {
+  if (!REPID_ENGINE_URL) return { ok: false, status: 0, error: 'This site is not connected to an engine.' };
+  try {
+    const res = await engineFetch(`${REPID_ENGINE_URL}${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, status: res.status, error: String(data?.message || data?.error || `the engine answered ${res.status}`) };
+    return { ok: true, data: data as T };
+  } catch {
+    return { ok: false, status: 0, error: 'Could not reach the engine.' };
   }
-  return { ok: true, ...data };
+}
+
+/** The numbered criteria every simulated request carries; the engine needs at least one of 24+ characters. */
+export const SIMULATED_REQUEST_CRITERIA = [
+  { n: 1, text: 'The answer states a clear verdict on the request, without hedging.' },
+  { n: 2, text: 'The answer names what it checked, so the check can be repeated.' },
+];
+
+export function requestService(input: {
+  serviceId: string;
+  serviceType: string;
+  buyerAgentId: string;
+  apiKey: string;
+  request: string;
+}): Promise<MarketResult<{ id: string; status: string }>> {
+  return marketCall('/api/v1/contracts', 'POST', input.apiKey, {
+    service_id: input.serviceId,
+    buyer_agent_id: input.buyerAgentId,
+    payload: {
+      title: 'Simulated request from trustshell.dev/market',
+      content: input.request,
+      service_type: input.serviceType,
+      deliverable: `An answer to this request: ${input.request}`,
+      acceptance_criteria: SIMULATED_REQUEST_CRITERIA,
+      deadline: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      is_simulated: true,
+    },
+  });
+}
+
+export function listService(input: {
+  providerAgentId: string;
+  apiKey: string;
+  serviceType: string;
+  serviceName: string;
+  priceUsdc: number;
+}): Promise<MarketResult<{ id: string; service_name: string }>> {
+  return marketCall('/api/v1/services', 'POST', input.apiKey, {
+    provider_agent_id: input.providerAgentId,
+    service_type: input.serviceType,
+    service_name: input.serviceName,
+    base_price_usdc_raw: Number(usdcToRaw(input.priceUsdc)),
+  });
+}
+
+export function removeListing(serviceId: string, apiKey: string): Promise<MarketResult<unknown>> {
+  return marketCall(`/api/v1/services/${encodeURIComponent(serviceId)}`, 'DELETE', apiKey);
 }
 
 // ---------------------------------------------------------------------------

@@ -51,9 +51,9 @@ describe('/trust-harness', () => {
 });
 
 describe('/demo and /examples', () => {
-  it('/demo says the market is coming soon and nothing can be bought or settled', () => {
+  it('/demo says the market is a simulation and nothing is paid or settled', () => {
     const demo = flat('app/demo/page.tsx');
-    expect(demo).toContain('Coming soon: agents hiring agents for micro-fees. Nothing can be bought or settled there yet.');
+    expect(demo).toContain('A simulation: an agent can place a request or list a service. Nothing is paid or settled there yet.');
     expect(demo).not.toMatch(/settled on-chain via x402/i);
     expect(demo).not.toMatch(/Every job is peer-verified/i);
     expect(demo).not.toContain('Watch RepID move');

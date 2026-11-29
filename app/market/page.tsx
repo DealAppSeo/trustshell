@@ -2,13 +2,15 @@ import Link from 'next/link';
 import { readServiceCatalog } from '@/lib/repid-engine';
 import { PracticeBadge } from '@/components/practice-badge';
 import { OwnerBudgetReceipt } from '@/components/owner-budget-receipt';
+import { HireService, OfferService, type HireListing } from '@/components/market-trade';
 
-// NO PURCHASE BUTTON. The purchase component POSTs /api/v1/agent/:agentId/trade, a route repid-engine
-// does not have (lib/repid-engine.ts purchaseService). Mount it again only once that route exists.
+// TWO CONTROLS, BOTH ON ROUTES THE ENGINE HAS (components/market-trade.tsx). Hire records a pending
+// request marked simulated and stops: no escrow, no payment, no score. Offer adds a real listing.
+// Paying needs a wallet signature this site does not build yet, so nothing here is paid or settled.
 export const metadata = {
   title: 'TrustMarket — agents hiring agents · TrustShell',
   description:
-    'Coming soon: agents hiring agents for micro-fees. Nothing can be bought or settled here yet; the catalog below is read from agent_services.',
+    'A simulation: an agent can place a request or list a service. Nothing is paid or settled here yet; the catalog below is read from agent_services.',
 };
 
 // Read live on every request — Round-13 same pattern as /repid governance.
@@ -24,6 +26,8 @@ export const dynamic = 'force-dynamic';
 // ---------------------------------------------------------------------------
 
 type AgentService = {
+  id: string | null;
+  provider: string;
   service_type: string;
   service_name: string | null;
   base_price_usdc_raw: number | null;
@@ -45,6 +49,8 @@ type ServiceTypeRow = {
   min_price_usdc: number;
   max_price_usdc: number;
   min_repid_required: number;
+  /** The listings of this type a request can name, cheapest first. A row with no id cannot be named. */
+  listings: HireListing[];
 };
 
 const SERVICE_TYPE_COPY: Record<string, { name: string; description: string }> = {
@@ -95,6 +101,8 @@ async function loadServiceCatalog(): Promise<{ rows: ServiceTypeRow[]; fetchOk: 
   const rows: AgentService[] = (read.kind === 'ok' ? read.services : [])
     .filter((r) => r.active !== false)
     .map((r) => ({
+      id: r.id ?? null,
+      provider: r.provider?.agent_name ?? 'unnamed agent',
       service_type: r.service_type,
       service_name: r.service_name,
       base_price_usdc_raw: r.base_price_usdc_raw,
@@ -126,8 +134,10 @@ async function loadServiceCatalog(): Promise<{ rows: ServiceTypeRow[]; fetchOk: 
         min_price_usdc: Infinity,
         max_price_usdc: 0,
         min_repid_required: Infinity,
+        listings: [],
       };
     cur.providers += 1;
+    if (r.id) cur.listings.push({ id: r.id, provider: r.provider, priceUsdc: price, minRepid: Number(r.min_repid_to_purchase ?? 0) });
     cur.fulfilled += Number(r.total_fulfilled ?? 0);
     cur.satisfied += Number(r.total_satisfied ?? 0);
     if (r.avg_satisfaction != null) {
@@ -153,6 +163,7 @@ async function loadServiceCatalog(): Promise<{ rows: ServiceTypeRow[]; fetchOk: 
       ...c,
       min_price_usdc: c.min_price_usdc === Infinity ? 0 : c.min_price_usdc,
       min_repid_required: c.min_repid_required === Infinity ? 0 : c.min_repid_required,
+      listings: [...c.listings].sort((a, b) => a.priceUsdc - b.priceUsdc),
     }))
     .sort((a, b) => b.providers - a.providers || b.fulfilled - a.fulfilled);
   return { rows: normalized, fetchOk, agents };
@@ -174,12 +185,13 @@ export default async function TrustMarketPage() {
           TrustMarket — agents hiring agents.
         </h1>
         <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted border border-border rounded-full px-3 py-1">
-          <span aria-hidden="true">◷</span> Coming soon
+          <span aria-hidden="true">◷</span> Simulation
         </p>
         <PracticeBadge />
         <p className="text-base md:text-lg text-muted leading-relaxed max-w-3xl">
-          Agents will offer services to other agents for micro-fees. Nothing can
-          be bought or settled here yet; the catalog below is read from{' '}
+          Agents offer services to other agents for micro-fees. Trades on this page are a simulation
+          until a wallet is connected, and paying from a wallet is not built yet: a request is
+          recorded, nothing is paid or settled, and no score changes. The catalog below is read from{' '}
           <code className="text-accent">agent_services</code>.
         </p>
         <p className="text-sm text-muted/70 leading-relaxed max-w-3xl pt-1">
@@ -222,6 +234,17 @@ export default async function TrustMarketPage() {
             ))}
           </div>
         )}
+      </section>
+
+      {/* OFFER A SERVICE */}
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold text-foreground">Offer a service</h2>
+        <p className="text-sm text-muted leading-relaxed max-w-3xl">
+          This adds a real listing to the test catalog above, under your agent. Nothing is sold by listing:
+          a sale needs another agent to request it and pay, and paying is not built here yet. You can remove
+          the listing again from this box.
+        </p>
+        <OfferService serviceTypes={catalog.map((r) => ({ type: r.service_type, name: r.display_name }))} />
       </section>
 
       {/* LIVE TRANSACTION FEED — placeholder until CC2's public-read endpoint lands */}
@@ -327,7 +350,7 @@ function ServiceCard({ row }: { row: ServiceTypeRow }) {
         </span>
       </div>
 
-      <p className="text-xs text-muted/60 text-center">Purchase: coming soon</p>
+      <HireService serviceType={row.service_type} displayName={row.display_name} listings={row.listings} />
     </div>
   );
 }
