@@ -171,10 +171,14 @@ describe('/passport', () => {
 
 describe('/market', () => {
   const page = flat('app/market/page.tsx');
-  const dialog = flat('components/purchase-service.tsx');
+  const dialog = flat('components/market-trade.tsx');
+  const client = flat('lib/repid-engine.ts');
+  const marketClient = client.slice(client.indexOf('// Marketplace: ask for a service'), client.indexOf('// Publish queue'));
 
-  it('keeps "Coming soon" and drops the settled / earns-RepID / peer-verified promises', () => {
-    expect(page).toContain('Coming soon');
+  it('says it is a simulation and drops the settled / earns-RepID / peer-verified promises', () => {
+    expect(page).toContain('Trades on this page are a simulation until a wallet is connected');
+    expect(page).toContain('nothing is paid or settled, and no score changes');
+    expect(page).not.toContain('Coming soon');
     for (const src of [page, dialog]) {
       expect(src).not.toMatch(/settled on-chain via x402/i);
       expect(src).not.toMatch(/Every transaction earns RepID/i);
@@ -183,9 +187,23 @@ describe('/market', () => {
     }
   });
 
-  it('does not mount the purchase button while purchaseService targets a route that does not exist', () => {
-    expect(page).not.toMatch(/PurchaseServiceButton/);
-    expect(page).not.toMatch(/components\/purchase-service/);
+  it('the hire and offer controls call routes the engine has, and the dead trade client is gone', () => {
+    expect(page).toContain('<HireService ');
+    expect(page).toContain('<OfferService ');
+    expect(client).not.toContain('purchaseService(');
+    expect(client).not.toContain('}/trade');
+    expect(marketClient).toContain("marketCall('/api/v1/contracts', 'POST'");
+    expect(marketClient).toContain("marketCall('/api/v1/services', 'POST'");
+  });
+
+  it('a request is marked simulated, and neither control escrows or pays', () => {
+    expect(marketClient).toContain('is_simulated: true');
+    for (const src of [dialog, marketClient]) {
+      expect(src).not.toContain('/escrow`');
+      expect(src).not.toContain('/satisfy`');
+      expect(src).not.toContain('X-PAYMENT');
+    }
+    expect(dialog).toContain('Nothing is paid and no score changes.');
   });
 
   it('does not point at a homepage receipts panel the homepage does not have', () => {

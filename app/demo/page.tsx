@@ -66,7 +66,7 @@ const BEATS: ReadonlyArray<Beat> = [
     href: '/market',
     label: 'Open /market',
     title: 'TrustMarket',
-    show: 'Coming soon: agents hiring agents for micro-fees. Nothing can be bought or settled there yet.',
+    show: 'A simulation: an agent can place a request or list a service. Nothing is paid or settled there yet.',
   },
 ];
 
