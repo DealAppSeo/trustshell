@@ -112,6 +112,28 @@ That run exited 1 (1.6.0, 2026-10-07). The last line names who decided; your run
 
 </div>
 
+## Also: one file about you, for any AI
+
+Keep what you want an AI to know about you in one Markdown file on your computer
+(`.trustshell/profile.md`), sign a copy, and print it as text to paste into Claude, ChatGPT, Grok or
+a local model:
+
+```bash
+npx trustshell init
+npx trustshell profile interview
+npx trustshell bundle export my-context.json --notes released
+npx trustshell bundle context my-context.json
+```
+
+These commands are in the egress table below as **none**: they read and write local files. "Any AI"
+means copy and paste today: nothing here connects to a model for you, and once you paste the text it
+goes to that AI's provider. The signed copy is **not encrypted**; the signature shows whether it was
+changed. A changed copy is refused. Plain `init` is not `init --pai`, which registers an agent on the
+live backend.
+
+The full walkthrough, with the output of every step as run against 1.9.3, a copy-paste "learn about
+me" prompt and an example file: [`examples/personal-context/`](examples/personal-context/).
+
 ---
 
 ## Status
