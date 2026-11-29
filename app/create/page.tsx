@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { CONSTITUTION_QUESTIONS } from '@/lib/pai';
 import { parseHalEvidence, parseRegister, parseRepidScore, rejectEmptyName, type HalEvidence } from '@/lib/create-pai-parse';
 import { OWNED_GLASS } from '@/components/after-agent';
+import { localDb } from '@/lib/db';
 
 /**
  * /create — the create-PAI FACE. The web mirror of `scripts/init-pai.mjs`, following docs/CREATE_PAI.md:
@@ -34,6 +35,8 @@ interface Created {
   romeEv: HalEvidence | null;
   repid: number | null;
   tier: string | null;
+  /** True when the PAI was also written to this browser's agent list, so /run/<id> can find it. */
+  savedLocally: boolean;
 }
 
 async function halVerdict(text: string): Promise<HalEvidence | null> {
@@ -62,6 +65,9 @@ export default function CreatePaiPage() {
   const [interviewOpen, setInterviewOpen] = useState(false);
   const [answers, setAnswers] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
+  // null = nothing to report yet; true/false = whether the interview answers reached this browser's store.
+  const [rulesSaved, setRulesSaved] = useState<boolean | null>(null);
+  const [copied, setCopied] = useState(false);
   const qIndex = answers.length;
   const interviewActive = created !== null && interviewOpen && qIndex < CONSTITUTION_QUESTIONS.length;
 
@@ -84,6 +90,14 @@ export default function CreatePaiPage() {
       if (!parsed.ok) throw new Error(parsed.message);
       const { agentId, apiKey } = parsed;
 
+      // Keep it where /agents and the Run page look. Before this, a PAI made here could not be talked to:
+      // nothing held its id or key once the tab closed. A failed save never hides the credentials below.
+      let savedLocally = false;
+      try {
+        await localDb.saveAgent({ id: agentId, name: trimmed, createdAt: Date.now(), totalPrompts: 0, lastUsedAt: Date.now(), apiKey: apiKey ?? undefined });
+        savedLocally = true;
+      } catch { /* storage blocked (private window): the page says so instead of linking to a Run page that cannot find it */ }
+
       const [parisEv, romeEv] = await Promise.all([halVerdict(PARIS), halVerdict(ROME)]);
       const parisVerdict = parisEv?.verdict ?? null;
       const romeVerdict = romeEv?.verdict ?? null;
@@ -97,7 +111,7 @@ export default function CreatePaiPage() {
         if (typeof rd.tier === 'string') tier = rd.tier;
       } catch { /* RepID read failed — shown as "not read yet", never faked */ }
 
-      setCreated({ agentId, apiKey, parisVerdict, romeVerdict, parisEv, romeEv, repid, tier });
+      setCreated({ agentId, apiKey, parisVerdict, romeVerdict, parisEv, romeEv, repid, tier, savedLocally });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not reach the backend to create your PAI.');
     } finally {
@@ -152,7 +166,20 @@ export default function CreatePaiPage() {
                 <dd data-tour="key" className="break-all">{created.apiKey ?? '(not returned)'}</dd>
               </div>
             </dl>
+            <button
+              onClick={() => {
+                void navigator.clipboard?.writeText('agentId: ' + created.agentId + '  apiKey: ' + (created.apiKey ?? '')).then(() => setCopied(true)).catch(() => setCopied(false));
+              }}
+              className="mt-3 rounded-md border border-[#333] px-4 py-1.5 text-sm"
+            >
+              {copied ? 'Copied' : 'Copy both'}
+            </button>
             <p className="mt-3 text-xs text-[#ff9f43]">Shown once. Copy the apiKey now — it is not stored server-side and will not be shown again.</p>
+            <p className="mt-1 text-xs text-[#a1a1a1]">
+              {created.savedLocally
+                ? 'A copy is kept in this browser so you can talk to this PAI. Clearing site data removes it.'
+                : 'This browser would not store it, so this PAI cannot be opened from this page later. Copy both values now.'}
+            </p>
           </section>
 
           {/* HAL hero: Paris PASS, Rome VETO. */}
@@ -237,7 +264,18 @@ export default function CreatePaiPage() {
               />
               <div className="mt-3 flex gap-3">
                 <button
-                  onClick={() => { setAnswers((a) => [...a, draft.trim()]); setDraft(''); }}
+                  onClick={() => {
+                    const next = [...answers, draft.trim()];
+                    setAnswers(next);
+                    setDraft('');
+                    // Last answer: write them as this PAI's rules. Until 2026-11-29 they were dropped here.
+                    if (next.length === CONSTITUTION_QUESTIONS.length && created.savedLocally) {
+                      const rules = CONSTITUTION_QUESTIONS.map((q, i) => (next[i] ? q.ask + ' ' + next[i] : '')).filter(Boolean).join(' / ');
+                      void localDb.updateAgent(created.agentId, { constitution: rules }).then(() => setRulesSaved(true)).catch(() => setRulesSaved(false));
+                    } else if (next.length === CONSTITUTION_QUESTIONS.length) {
+                      setRulesSaved(false);
+                    }
+                  }}
                   className="rounded-md border border-[#333] px-4 py-1.5 text-sm"
                 >
                   Answer
@@ -253,6 +291,20 @@ export default function CreatePaiPage() {
             </section>
           ) : (
             <section className="rounded-lg border border-[#222] p-5 text-sm text-[#a1a1a1]">
+              {rulesSaved !== null && (
+                <p data-tour="rules-saved" className="mb-4 text-[#fafafa]">
+                  {rulesSaved
+                    ? "Your answers are saved in this browser as this PAI's rules. They are sent with each question you ask it."
+                    : 'Your answers could not be saved in this browser, so this PAI has no rules yet.'}
+                </p>
+              )}
+              {created.savedLocally && (
+                <p className="mb-5">
+                  <a data-tour="talk" href={'/run/' + created.agentId} className="inline-block rounded-md bg-[#fafafa] px-5 py-2 font-medium text-[#0a0a0a]">
+                    Talk to your PAI →
+                  </a>
+                </p>
+              )}
               {/* Interview is skipped unless they ask — a quiet opt-in, never a blocking prompt. */}
               {qIndex === 0 && (
                 <p className="mb-4">
@@ -269,8 +321,8 @@ export default function CreatePaiPage() {
               {/* Create a second PAI: a fresh register with a new name = a distinct agent (its own agentId
                   + apiKey = its own store). Resets this screen; it does NOT add tools to #1. */}
               <button
-                onClick={() => { setCreated(null); setName(''); setDraft(''); setAnswers([]); setInterviewOpen(false); setError(''); }}
-                className="mt-3 rounded-md bg-[#fafafa] px-5 py-2 font-medium text-[#0a0a0a]"
+                onClick={() => { setCreated(null); setName(''); setDraft(''); setAnswers([]); setInterviewOpen(false); setError(''); setRulesSaved(null); setCopied(false); }}
+                className="mt-3 rounded-md border border-[#333] px-5 py-2 font-medium text-[#fafafa]"
               >
                 Create a second PAI
               </button>

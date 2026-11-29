@@ -30,7 +30,7 @@
 
 import { createServer } from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync, lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromiumExecutablePath, LAUNCH_ARGS, loadPlaywrightOrExit } from './chromium-path.mjs';
@@ -118,7 +118,10 @@ const env = { ...process.env, NEXT_PUBLIC_REPID_ENGINE_URL: ENGINE_URL, TRUSTSHE
 // webpack there. The Linux sandbox has a real node_modules and keeps the default builder.
 const WIN = process.platform === 'win32';
 const NPX = WIN ? 'npx.cmd' : 'npx';
-const buildArgs = WIN ? ['next', 'build', '--webpack'] : ['next', 'build'];
+// Only a LINKED node_modules needs webpack. With a real install Turbopack builds here too, and since
+// 2026-11 the webpack build fails on main (node:crypto reached from components/first-run-flow.tsx).
+const LINKED = WIN && lstatSync('node_modules').isSymbolicLink();
+const buildArgs = LINKED ? ['next', 'build', '--webpack'] : ['next', 'build'];
 const b = spawn(NPX, buildArgs, { env, stdio: 'ignore', shell: WIN });
 if ((await new Promise((r) => b.on('exit', r))) !== 0) { console.error('build failed'); engine.close(); process.exit(1); }
 const app = spawn(NPX, ['next', 'start', '--port', String(APP_PORT)], { env, stdio: 'ignore', detached: !WIN, shell: WIN });
@@ -178,6 +181,32 @@ try {
   note(/\b200\b/.test(body) && /PROBATIONARY/i.test(body), 'the RepID reads its live figure and tier');
   note(seen.some((s) => /\/repid\//.test(s)), 'the RepID read hit the real endpoint');
   note(/What just happened/i.test(body), 'the "what just happened" summary is shown');
+
+  // A PAI made here must be reachable afterwards. Until 2026-11-29 this page saved nothing: no link to
+  // talk to the PAI, and the three "shape it" answers were held in page state and dropped.
+  const talkHref = await page.locator('[data-tour="talk"]').getAttribute('href').catch(() => null);
+  note(talkHref === '/run/' + AGENT_ID, "the page links to this PAI's own Run page", String(talkHref));
+  await page.getByRole('button', { name: /Shape it with a few questions/i }).click();
+  for (const ans of ['Plan my week.', 'Never spend money.', 'Ask before anything public.']) {
+    await page.locator('textarea').fill(ans);
+    await page.getByRole('button', { name: /^Answer$/ }).click();
+    await page.waitForTimeout(200);
+  }
+  await page.waitForTimeout(600);
+  note((await page.locator('[data-tour="rules-saved"]').count()) > 0, 'after the third answer the page says where the answers went');
+  // Read the browser store the Run page reads (idb-keyval: db "keyval-store", store "keyval").
+  const stored = await page.evaluate((id) => new Promise((res) => {
+    const open = indexedDB.open('keyval-store');
+    open.onerror = () => res(null);
+    open.onsuccess = () => {
+      const g = open.result.transaction('keyval').objectStore('keyval').get('trustshell_agents_v1');
+      g.onerror = () => res(null);
+      g.onsuccess = () => res((g.result || []).find((x) => x.id === id) || null);
+    };
+  }), AGENT_ID);
+  note(!!stored && stored.apiKey === API_KEY, "the PAI and its key are in this browser's agent list, where the Run page looks");
+  note(!!stored && String(stored.constitution || '').includes('Never spend money.'), "the shaping answers are stored as the PAI's rules",
+    stored ? String(stored.constitution).slice(0, 80) : 'agent not in store');
 
   // The second-PAI button resets the page to a fresh name form (a NEW store, not tools on #1).
   await page.getByRole('button', { name: /Create a second PAI/i }).click();
