@@ -126,6 +126,9 @@ export default function CreatePaiPage() {
         A confidential chief of staff. Name it, and it&apos;s created against the live trust harness —
         no key of yours is held; the one it returns is yours to keep.
       </p>
+      <p className="mt-2 text-sm text-[#a1a1a1]">
+        Only want a file about you to paste into any AI? <a href="/about-me" className="text-[#fafafa] underline">Answer seven questions</a>. Nothing is registered and nothing is sent.
+      </p>
 
       {!created && (
         <div className="mt-8">
