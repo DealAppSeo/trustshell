@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ABOUT_ME_QUESTIONS, hasAnswers, pasteText, profileFile, type AboutMeAnswers } from '@/lib/about-me';
+import { ABOUT_ME_QUESTIONS, EARN_QUESTION, earnPrompt, hasAnswers, pasteText, profileFile, type AboutMeAnswers } from '@/lib/about-me';
 
 /**
  * /about-me — seven questions, one per screen, ending in a file the person keeps and text they can paste
@@ -13,6 +13,13 @@ export default function AboutMePage() {
   const [answers, setAnswers] = useState<AboutMeAnswers>({});
   const [step, setStep] = useState(0);
   const [copied, setCopied] = useState<boolean | null>(null);
+  const [earnCopied, setEarnCopied] = useState<boolean | null>(null);
+  const copy = (text: string, done: (ok: boolean) => void) => {
+    const p = navigator.clipboard?.writeText(text);
+    if (p) void p.then(() => done(true)).catch(() => done(false));
+    else done(false);
+  };
+  const blocked = 'Your browser blocked the copy. Select the text above and copy it by hand.';
   const total = ABOUT_ME_QUESTIONS.length;
   const q = ABOUT_ME_QUESTIONS[step];
   const btn = 'rounded-md border border-[#333] px-4 py-2 text-sm disabled:opacity-40';
@@ -74,18 +81,27 @@ export default function AboutMePage() {
                 <button
                   data-tour="copy"
                   className={primary + ' mt-3'}
-                  onClick={() => {
-                    const done = navigator.clipboard?.writeText(pasteText(answers));
-                    if (done) void done.then(() => setCopied(true)).catch(() => setCopied(false));
-                    else setCopied(false);
-                  }}
+                  onClick={() => copy(pasteText(answers), setCopied)}
                 >
                   Copy for any AI
                 </button>
                 {copied !== null && (
-                  <span role="status" className="ml-3 text-sm text-[#a1a1a1]">
-                    {copied ? 'Copied.' : 'Your browser blocked the copy. Select the text above and copy it by hand.'}
-                  </span>
+                  <span role="status" className="ml-3 text-sm text-[#a1a1a1]">{copied ? 'Copied.' : blocked}</span>
+                )}
+              </div>
+              <div className="rounded-lg border border-[#333] p-5">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-[#a1a1a1]">Ask it how you could earn</h2>
+                <p className="mt-2 text-sm text-[#a1a1a1]">
+                  This copies the text above plus the question below. The ideas come from whichever AI you
+                  paste it into, not from TrustShell, and nobody has checked them. Treat them as a list to
+                  test, not advice and not a promise of income.
+                </p>
+                <pre data-tour="earn-question" className="mt-3 whitespace-pre-wrap rounded-md bg-[#111] p-3 text-xs">{EARN_QUESTION}</pre>
+                <button data-tour="copy-earn" className={primary + ' mt-3'} onClick={() => copy(earnPrompt(answers), setEarnCopied)}>
+                  Copy with the earning question
+                </button>
+                {earnCopied !== null && (
+                  <span role="status" className="ml-3 text-sm text-[#a1a1a1]">{earnCopied ? 'Copied.' : blocked}</span>
                 )}
               </div>
               <div className="rounded-lg border border-[#333] p-5">
@@ -103,7 +119,7 @@ export default function AboutMePage() {
               You skipped every question, so there is nothing to copy or download yet.
             </p>
           )}
-          <button className={btn} onClick={() => { setStep(0); setCopied(null); }}>Change my answers</button>
+          <button className={btn} onClick={() => { setStep(0); setCopied(null); setEarnCopied(null); }}>Change my answers</button>
         </section>
       )}
     </main>

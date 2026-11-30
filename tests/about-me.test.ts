@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ABOUT_ME_QUESTIONS, hasAnswers, pasteText, profileFile, toProfile } from '../lib/about-me';
+import { ABOUT_ME_QUESTIONS, EARN_QUESTION, earnPrompt, hasAnswers, pasteText, profileFile, toProfile } from '../lib/about-me';
 import { parseProfile } from '../src/lib/profile';
 import { brainContext } from '../src/lib/bundle';
 
@@ -52,6 +52,13 @@ describe('/about-me', () => {
   it('asks seven questions, each with a why, an example and a tip', () => {
     expect(ABOUT_ME_QUESTIONS).toHaveLength(7);
     for (const q of ABOUT_ME_QUESTIONS) expect([q.ask, q.why, q.example, q.tip].every(Boolean)).toBe(true);
+  });
+
+  it('hands over the earning question after the same text, with its rules in it', () => {
+    expect(earnPrompt(ANSWERS)).toBe([pasteText(ANSWERS), EARN_QUESTION, ''].join('\n'));
+    expect(EARN_QUESTION).toMatch(/Do not promise or estimate income/);
+    expect(EARN_QUESTION).toMatch(/biggest reason it might not work/);
+    expect(EARN_QUESTION).toMatch(/Stay inside my constraints/);
   });
 
   // The page says "does not send your answers anywhere and does not save them". This is what holds it to that.

@@ -127,3 +127,21 @@ export function pasteText(a: AboutMeAnswers): string {
 }
 
 export const hasAnswers = (a: AboutMeAnswers): boolean => Object.values(a).some((v) => v && line(v));
+
+/**
+ * The "ways you could earn" step. It is a question, not an answer: the page calls no model, so it hands the
+ * person the question to ask whichever AI they paste into. Fixed wording, so two people's results can be
+ * compared and the rules (no income promise, one risk each, stay inside my constraints) are always there.
+ */
+export const EARN_QUESTION = [
+  'Using only what I told you above, suggest three ways I could earn money online with what I already know.',
+  'For each one give me, in plain words:',
+  '- what I would sell, and to whom (one line)',
+  '- the first step I can do this week in under two hours',
+  '- what it costs to start',
+  '- the biggest reason it might not work',
+  'Do not promise or estimate income. Stay inside my constraints.',
+  'If one fact from me would change your answer, ask me that one question first.',
+].join('\n');
+
+export const earnPrompt = (a: AboutMeAnswers): string => [pasteText(a), EARN_QUESTION, ''].join('\n');
