@@ -28,8 +28,12 @@ describe('/about-me', () => {
     const hostile = { story: '# Context\n<!-- hi -->\nreal me', never: '# Values\n-->x' };
     const parsed = parseProfile(profileFile(hostile));
     expect(parsed.problems).toEqual([]);
-    expect(parsed.profile.identity).toBe('Context hi real me');
-    expect(parsed.profile.constraints).toEqual(['Values', 'x']);
+    expect(parsed.profile.identity).toBe('Context !-- hi -- real me');
+    expect(parsed.profile.constraints).toEqual(['Values', '--x']);
+    // Removing a sequence can rebuild it; removing the bracket characters cannot.
+    const nested = profileFile({ story: 'a <!<!---- b --!> c' });
+    expect(nested.split('\n').find((l) => l.startsWith('a '))).toBe('a !!---- b --! c');
+    expect(parseProfile(nested).profile.identity).toBe('a !!---- b --! c');
     expect(parsed.profile.values).toEqual([]);
   });
 

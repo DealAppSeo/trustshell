@@ -81,8 +81,12 @@ export const ABOUT_ME_QUESTIONS: readonly AboutMeQuestion[] = [
 
 export type AboutMeAnswers = Partial<Record<AboutMeQuestion['id'], string>>;
 
-/** One safe line: no line breaks, and nothing the profile parser would read as a heading or a comment. */
-const line = (s: string) => s.replace(/<!--|-->/g, '').replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '');
+/**
+ * One safe line: no line breaks, and nothing the profile parser would read as a heading or a comment.
+ * Angle brackets are dropped one character at a time: removing the "<!--" sequence leaves "<!<!----" able to
+ * rebuild it (CodeQL, #753).
+ */
+const line = (s: string) => s.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '');
 const lines = (s: string | undefined) => (s ?? '').split(/\r?\n/).map(line).filter(Boolean);
 
 export function toProfile(a: AboutMeAnswers): Profile {
