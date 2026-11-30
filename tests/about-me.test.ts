@@ -61,7 +61,20 @@ describe('/about-me', () => {
     expect(EARN_QUESTION).toMatch(/Stay inside my constraints/);
   });
 
-  // The page says "does not send your answers anywhere and does not save them". This is what holds it to that.
+  // The one exception to "nothing is sent": opt-in, one call, free tier, behind a click.
+  it('sends answers from one place only: a button in EarnIdeas.tsx, to the engine, with no key', () => {
+    const src = readFileSync(join(__dirname, '..', 'app/about-me/EarnIdeas.tsx'), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    expect(src.match(/engineFetch\(/g)).toHaveLength(1);
+    expect(src).toMatch(/\/api\/v1\/llm\/complete/);
+    expect(src).toMatch(/tier_preference: 'tier0_first'/);
+    expect(src).not.toMatch(/\bfetch\s*\(|useEffect|user_paid_keys|vault|localStorage|sessionStorage|dangerouslySetInnerHTML|agents\/register/);
+    expect(src).toMatch(/onClick=\{\(\) => void send\(\)\}/);
+    expect(src).toMatch(/sends your answers off this computer/);
+    const page = readFileSync(join(__dirname, '..', 'app/about-me/page.tsx'), 'utf8');
+    expect(page).toMatch(/Nothing is sent anywhere unless you press/);
+  });
+
+  // The interview itself still sends and saves nothing. This is what holds it to that.
   it('has no network or storage call in the page or its builder', () => {
     for (const f of ['app/about-me/page.tsx', 'lib/about-me.ts']) {
       const src = readFileSync(join(__dirname, '..', f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');

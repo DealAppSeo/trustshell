@@ -2,11 +2,13 @@
 
 import { useState } from 'react';
 import { ABOUT_ME_QUESTIONS, EARN_QUESTION, earnPrompt, hasAnswers, pasteText, profileFile, type AboutMeAnswers } from '@/lib/about-me';
+import { EarnIdeas } from './EarnIdeas';
 
 /**
  * /about-me — seven questions, one per screen, ending in a file the person keeps and text they can paste
- * into any AI. No account, no PAI registered, no install. This page makes no request and stores nothing:
+ * into any AI. No account, no PAI registered, no install. This file makes no request and stores nothing:
  * answers live in this tab's memory until they download or copy them (tests/about-me.test.ts holds that).
+ * The one exception is opt-in and lives in ./EarnIdeas.tsx: a button that sends the answers to the engine.
  * /create is the other door: it registers an agent on the live backend. This one does not.
  */
 export default function AboutMePage() {
@@ -38,8 +40,9 @@ export default function AboutMePage() {
     <main className="mx-auto max-w-2xl px-6 py-16 text-[#fafafa]">
       <h1 className="text-4xl font-bold">One file about you, for any AI</h1>
       <p className="mt-2 text-[#a1a1a1]">
-        Seven questions. Skip any of them. This page does not send your answers anywhere and does not save
-        them: they stay in this tab until you download or copy them, and closing the tab loses them.
+        Seven questions. Skip any of them. Your answers stay in this tab and are not saved: closing the tab
+        loses them. Nothing is sent anywhere unless you press &quot;Send my answers and get ideas&quot; at
+        the end, which is optional and says what it sends.
       </p>
 
       {q ? (
@@ -104,6 +107,7 @@ export default function AboutMePage() {
                   <span role="status" className="ml-3 text-sm text-[#a1a1a1]">{earnCopied ? 'Copied.' : blocked}</span>
                 )}
               </div>
+              <EarnIdeas prompt={earnPrompt(answers)} />
               <div className="rounded-lg border border-[#333] p-5">
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-[#a1a1a1]">Keep it</h2>
                 <p className="mt-2 text-sm text-[#a1a1a1]">
