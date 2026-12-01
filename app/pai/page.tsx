@@ -63,6 +63,8 @@ export default function PaiPage() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState('');
+  /** What the person calls their agent. Optional: left empty, it stays "My PAI". */
+  const [paiName, setPaiName] = useState('');
   const [agent, setAgent] = useState<Agent | null>(null);
   const [answers, setAnswers] = useState<ConstitutionAnswers>({});
   const [qIndex, setQIndex] = useState(0);
@@ -185,14 +187,17 @@ export default function PaiPage() {
       mkMsg('pai', "That's my constitution. Registering me against the live backend now…"),
     ]);
 
+    // The name shown here is the person's own words. The registered name is a slug of it plus a
+    // suffix, because agent names are unique on the backend and two people may both pick "Ada".
+    const label = paiName.trim().slice(0, 40) || 'My PAI';
+    const slug = paiName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'my-pai';
+
     try {
       const res = await engineFetch(`${ENGINE}/api/v1/agents/register`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          // Agent names are unique on the backend, so every PAI cannot be called "My PAI".
-          // The label shown here stays "My PAI"; only the registered name gets a suffix.
-          name: `my-pai-${crypto.randomUUID().slice(0, 8)}`,
+          name: `${slug}-${crypto.randomUUID().slice(0, 8)}`,
           description: 'Personal agent created through the PAI conversation.',
           constitution_text: composeConstitution(nextAnswers),
           // Provenance on the first commit: this PAI is created from the hosted Site.
@@ -206,7 +211,7 @@ export default function PaiPage() {
 
       const created: Agent = {
         id: data.agent_id,
-        name: 'My PAI',
+        name: label,
         description: 'Personal agent created through the PAI conversation.',
         constitution: composeConstitution(nextAnswers),
         createdAt: Date.now(),
@@ -472,6 +477,18 @@ export default function PaiPage() {
       )}
 
       <form onSubmit={onSubmit} className="space-y-2">
+        {(phase === 'interview' || phase === 'registering') && (
+          <label className="block text-xs text-[#94a3b8]">
+            Name your agent (optional)
+            <input
+              value={paiName}
+              onChange={(e) => setPaiName(e.target.value)}
+              maxLength={40}
+              placeholder="My PAI"
+              className="mt-1 block w-full rounded-xl border border-[#334155] bg-[#0a0f1a] px-4 py-2 text-sm text-white"
+            />
+          </label>
+        )}
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
