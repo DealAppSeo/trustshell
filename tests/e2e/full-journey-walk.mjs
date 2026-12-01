@@ -386,6 +386,9 @@ try {
     const keyless = ((await body()).match(/Agents don.t hold your keys/g) || []).length;
     check('the keyless promise is stated exactly once', keyless === 1, `found ${keyless}`);
 
+    const nameBox = page.getByLabel(/name your agent/i);
+    check('you can give your personal agent a name', (await nameBox.count()) === 1);
+    if (await nameBox.count()) await nameBox.fill('Ada Scout');
     const box = page.getByPlaceholder(/Your answer/i);
     let answered = 0;
     for (const a of RULES) {
@@ -398,6 +401,7 @@ try {
     check('the interview takes all three answers', answered === 3, `answered ${answered}`);
     check('the agent is registered, and the page says that is a record, not on-chain and not yet ownership', await until(async () => /not an on-chain identity, and not yet ownership/.test(await body())));
     const reg = posts.find((p) => p.url === '/api/v1/agents/register');
+    check('the name you gave is what gets registered, with a suffix so two people can pick the same one', /^ada-scout-[0-9a-f]{8}$/.test(String(reg?.body?.name)), String(reg?.body?.name));
     check('registration reached the engine once, marked as made on the site', !!reg && reg.body.origin === 'Site' && posts.filter((p) => p.url === '/api/v1/agents/register').length === 1);
     const mine = (await localAgents()).find((a) => a.id === AGENT_ID);
     check('the agent and its one-time key are kept in this browser', !!mine && mine.apiKey === AGENT_KEY && (await page.evaluate(() => localStorage.getItem('trustshell_pai_agent_id'))) === AGENT_ID);
@@ -413,7 +417,7 @@ try {
     check('the run is scored with the agent\'s own key', scored?.headers.authorization === `Bearer ${AGENT_KEY}`);
 
     await page.reload({ waitUntil: 'networkidle' });
-    check('after a reload the agent is still here, read from this browser', await until(async () => /Welcome back/.test(await body())) && posts.filter((p) => p.url === '/api/v1/agents/register').length === 1);
+    check('after a reload the agent is still here under the name you gave it, read from this browser', await until(async () => /Welcome back\. I.m Ada Scout/.test(await body())) && posts.filter((p) => p.url === '/api/v1/agents/register').length === 1);
 
     // No lock-in: the agent can leave the browser that made it.
     await go('/settings');
@@ -426,10 +430,6 @@ try {
     gap('the rules you wrote stay in your browser (they are not sent to the engine)',
       !!reg && !('constitution_text' in reg.body) && !RULES.some((r) => JSON.stringify(reg.body).includes(r.slice(0, 40))),
       'app/pai/page.tsx POSTs constitution_text to /api/v1/agents/register; only the agent id and key are kept local');
-    await go('/pai');
-    gap('you can give your personal agent a name',
-      (await page.getByLabel(/name/i).count()) + (await page.getByPlaceholder(/name/i).count()) + (await page.getByRole('button', { name: /rename|name it/i }).count()) > 0,
-      'app/pai/page.tsx hardcodes the label "My PAI" and registers "my-pai-<random>"; only /agents takes a name');
   });
 
   // ================================================================================================
