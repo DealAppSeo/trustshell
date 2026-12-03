@@ -288,6 +288,7 @@ export function refRetry(store: RefStore | null | undefined, engineUrl: string, 
 /** Everything this path keeps in the browser besides the profile. Delete everything removes all of it. */
 export const MY_REF_KEY = 'trustshell.my-ref.v1';
 export function forgetOnboarding(store: Pick<Storage, 'removeItem'> | null | undefined): void {
+  refInFlight.clear(); // a step reached again after the delete is a new count, not a repeat of one still in flight
   for (const k of [COUNTS_KEY, REF_KEY, MY_REF_KEY, PRO_SENT_KEY, REF_SENT_KEY]) { try { store?.removeItem(k); } catch { /* blocked store */ } }
 }
 

@@ -192,6 +192,19 @@ describe('onboarding: a count whose request failed', () => {
     expect(s.m.has(REF_SENT_KEY)).toBe(false);
   });
 
+  it('the same step reached again right after Delete everything is posted and kept as pending', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    let calls = 0;
+    const post = (async () => { calls += 1; await tick(); await tick(); return { ok: false } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('tour_view');
+    forgetOnboarding({ removeItem: (k: string) => void s.m.delete(k) } as never);
+    s.m.set(REF_KEY, 'aideaguy');
+    refSink(s, 'https://e', post)('tour_view');
+    expect(calls).toBe(2);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['?aideaguy:tour_view']);
+    await tick(); await tick(); await tick();
+  });
+
   it('posts nothing when the site has no engine address', async () => {
     let calls = 0;
     const post = (async () => { calls += 1; return { ok: true } as Response; }) as unknown as typeof fetch;
