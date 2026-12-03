@@ -91,7 +91,7 @@ export default function MyPaiPage() {
       setAnswer(data.answer.trim());
       setModel([data.provider, data.model_served ?? data.model].filter(Boolean).join(' · '));
       setFixing(false); setFix('');
-      countEvent(store(), corrected ? 'first_result_corrected' : 'first_result_shown', refSink(store(), REPID_ENGINE_URL));
+      countEvent(store(), corrected ? 'first_result_corrected' : 'first_result_shown', phase === 'ask' ? refSink(store(), REPID_ENGINE_URL) : undefined); // a later plan from the home screen is not a first plan on the ledger
       if (phase === 'ask') setPhase('result');
     } catch {
       setError('Could not reach the engine, so no plan came back. Try again in a minute.');
