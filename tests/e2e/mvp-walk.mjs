@@ -280,6 +280,15 @@ try {
   body = await page.locator('body').innerText();
   note(/actor=founder/i.test(body), 'Founder Mode states the tagging before you act');
 
+  // The other half of the rule: once this browser has the mode on, a plain visit keeps the button,
+  // or the founder could never switch it off again without knowing the address.
+  const plain = await ctx.newPage();
+  await plain.goto(`${base}/pai`, { waitUntil: 'networkidle' });
+  await plain.waitForTimeout(1500);
+  note((await plain.getByRole('button', { name: /Founder Mode ON/i }).count()) === 1,
+    'with Founder Mode already on, a plain visit to /pai still shows the button');
+  await plain.close();
+
   // Two properties that are pure regression risk: both were correct when written, and both
   // are the kind of thing a later edit undoes without any test noticing.
   const keylessCount = (body.match(/Agents don.t hold your keys/g) || []).length;
