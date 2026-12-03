@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { BTN_MAIN, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { SIGNUP_TABLE } from '@/components/gateway-join';
 import { createClient } from '@/lib/supabase';
-import { MAX_PRO_NOTE, PRO_SENT_KEY, REF_KEY, countEvent, proLeadRow } from '@/lib/onboarding';
+import { MAX_PRO_NOTE, PRO_MAIL_PATH, PRO_SENT_KEY, REF_KEY, ackWasSent, countEvent, proLeadRow } from '@/lib/onboarding';
+import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 
 type Status = 'idle' | 'sending' | 'saved' | 'failed';
 
@@ -20,6 +21,7 @@ export default function ProfessionalPage() {
   const [email, setEmail] = useState('');
   const [note, setNote] = useState('');
   const [status, setStatus] = useState<Status>('idle');
+  const [mailed, setMailed] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,6 +39,17 @@ export default function ProfessionalPage() {
       try { localStorage.setItem(PRO_SENT_KEY, row.email); } catch { /* blocked storage */ }
       countEvent(localStorage, 'professional_lead_received');
       setStatus('saved');
+      // The record above is what counts. The confirmation email is extra: if the engine is off, slow or
+      // in test mode, the page keeps saying no email was sent, which is then true.
+      if (REPID_ENGINE_URL) {
+        try {
+          const res = await fetch(`${REPID_ENGINE_URL}${PRO_MAIL_PATH}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+            body: JSON.stringify({ name: row.metadata.name, email: row.email, note: row.metadata.note ?? '', ref: row.metadata.ref ?? null }),
+          });
+          if (res.ok && ackWasSent(await res.json())) setMailed(true);
+        } catch { /* no email went out; the page already says so */ }
+      }
     } catch {
       countEvent(localStorage, 'professional_lead_failed');
       setStatus('failed');
@@ -52,7 +65,9 @@ export default function ProfessionalPage() {
         {status === 'saved' ? (
           <div data-testid="pro-saved" role="status" className="mt-6 rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-100">
             <p>Saved. Thank you, {name.trim() || 'and welcome'}.</p>
-            <p className="mt-2 text-sm">No automatic email is sent yet, so do not wait for one. We will write to the address you gave.</p>
+            {mailed
+              ? <p data-testid="pro-mailed" className="mt-2 text-sm">We just sent a short email to confirm. If you do not see it, check your spam folder.</p>
+              : <p data-testid="pro-not-mailed" className="mt-2 text-sm">No automatic email is sent yet, so do not wait for one. We will write to the address you gave.</p>}
             <Link href="/my-pai" className="mt-3 block underline">While you wait, try the free Personal AI</Link>
           </div>
         ) : (

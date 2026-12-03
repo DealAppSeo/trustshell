@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BANNED, COUNTS_KEY, EVENTS, LEAVING_REASONS, TOUR, bannedIn, countEvent, firstResultPrompt, isCrisis, newRefId, proLeadRow,
-  readCounts, readRef, shareLink, shareText,
+  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink,
 } from '../lib/onboarding';
 
 const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx'];
@@ -68,7 +68,7 @@ describe('onboarding: the first-result prompt', () => {
 
 describe('onboarding: the safety pause', () => {
   it('catches plain and indirect phrases', () => {
-    for (const t of ['I want to kill myself', 'thinking about suicide', "I don't want to be here anymore", 'everyone is better off without me', 'I might hurt myself'])
+    for (const t of ['I want to kill myself', 'thinking about suicide', "I don't want to be here anymore", 'everyone is better off without me', 'I might hurt myself', 'No one would miss me', 'I do not want to be here anymore', 'I cannot go on', "Life isn't worth living", 'I just want to disappear', "I can't go on like this"])
       expect({ t, hit: isCrisis(t) }).toEqual({ t, hit: true });
   });
   it('lets ordinary requests through', () => {
@@ -112,7 +112,21 @@ describe('onboarding: tell a friend', () => {
   });
 });
 
+describe('onboarding: the gift class link', () => {
+  it('draws nothing until a real https address is set', () => {
+    for (const bad of ['', 'not a url', 'http://aideaguy.dev/gift', 'javascript:alert(1)']) expect(giftLink(bad, null)).toBeNull();
+  });
+  it('carries where the visitor came from, and falls back to trustshell', () => {
+    expect(giftLink('https://www.aideaguy.dev/gift.html', null)).toBe('https://www.aideaguy.dev/gift.html?ref=trustshell');
+    expect(giftLink('https://www.aideaguy.dev/gift.html', '<script>')).toBe('https://www.aideaguy.dev/gift.html?ref=trustshell');
+  });
+});
+
 describe('onboarding: Professional enquiries', () => {
+  it('says an email went out only when the engine says it sent one', () => {
+    expect(ackWasSent({ ok: true, acknowledgment: 'sent' })).toBe(true);
+    for (const no of [null, 'sent', {}, { ok: true, mode: 'test', acknowledgment: 'not_sent' }, { acknowledgment: true }]) expect(ackWasSent(no)).toBe(false);
+  });
   it('builds one row for the signup table, with the note and ref in metadata', () => {
     expect(proLeadRow({ name: ' Dana ', email: ' Dana@Corp.com ', note: ' Board packs ', ref: 'aideaguy' })).toEqual({
       email: 'dana@corp.com', source: 'trustshell.dev/professional', metadata: { kind: 'professional', name: 'Dana', note: 'Board packs', ref: 'aideaguy' },

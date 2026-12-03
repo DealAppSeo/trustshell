@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
 import {
-  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, shareLink, shareText,
+  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, shareLink, shareText, GIFT_URL, giftLink,
   type FirstAsk,
 } from '@/lib/onboarding';
 import {
@@ -26,6 +26,7 @@ const shown = (p: PaiProfile, f: Field): string => {
   return Array.isArray(v) ? v.join('; ') : String(v);
 };
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
+const gift = giftLink(GIFT_URL, null);
 
 /**
  * The Personal AI interview: one thing you want help with, a first plan, a chance to correct it,
@@ -267,6 +268,14 @@ export default function MyPaiPage() {
               <button type="button" className={BTN_QUIET} data-testid="share" onClick={() => void share()}>Send this to someone you thought of</button>
               <p className="text-xs text-slate-500">The message carries a link and none of your answers.</p>
             </div>
+
+            {gift && (
+              <div className="rounded-lg border border-slate-700 p-4" data-testid="gift">
+                <p className="font-medium text-white">Know someone who would like a guide?</p>
+                <p className="mt-1 text-sm text-slate-400">Build Your Own AI Assistant is a live four-week class you can give as a gift. It is sold by AIdeaGuy, a separate site.</p>
+                <a href={gift} rel="noopener" className="mt-2 inline-block min-h-11 underline" onClick={() => countEvent(store(), 'gift_tap')}>See the class</a>
+              </div>
+            )}
 
             <details className="rounded-lg border border-slate-700 p-4" data-testid="email">
               <summary className="min-h-11 cursor-pointer font-medium text-white">Add your email (optional)</summary>

@@ -63,6 +63,8 @@ try {
   const engineCalls = [];
   let engineMode = 'ok';
   let verifyMode = 'ok';
+  let mailMode = 'test';
+  const mails = [];
   await page.route(`${ENGINE}/**`, async (route) => {
     const req = route.request();
     const u = new URL(req.url()).pathname;
@@ -77,6 +79,10 @@ try {
     }
     if (u.endsWith('/agent-gate/request-otp')) return json(200, { ok: true });
     if (u.endsWith('/agent-gate/verify-otp')) return verifyMode === 'ok' ? json(200, { token: 'e2e-gate' }) : json(400, { error: 'bad_code' });
+    if (u.endsWith('/leads/professional')) {
+      mails.push(JSON.parse(req.postData() || '{}'));
+      return mailMode === 'sent' ? json(200, { ok: true, mode: 'live', acknowledgment: 'sent', owner_alert: 'sent' }) : json(200, { ok: true, mode: 'test', acknowledgment: 'not_sent', owner_alert: 'not_sent' });
+    }
     return json(404, { error: 'not stubbed' });
   });
   const posts = [];
@@ -250,6 +256,7 @@ try {
   check('professional: the row has the email, the source, and name, note and ref in metadata',
     row?.email === 'dana@corp.com' && row.source === 'trustshell.dev/professional' && row.metadata?.kind === 'professional' && row.metadata.name === 'Dana' && row.metadata.note === 'Board packs' && row.metadata.ref === 'aideaguy', last?.body);
   check('professional: it says no automatic email is sent', /No automatic email is sent yet/.test(await page.getByTestId('pro-saved').innerText()));
+  check('professional: the engine was asked once for the confirmation, and a refused save asked for none', mails.length === 1 && mails[0].email === 'dana@corp.com', JSON.stringify(mails));
   const before = posts.length;
   await page.reload({ waitUntil: 'networkidle' });
   await page.locator('#pro-name').fill('Dana');
@@ -257,6 +264,15 @@ try {
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await page.getByTestId('pro-saved').waitFor();
   check('professional: the same address sent twice is one enquiry', posts.length === before, `${posts.length - before} extra`);
+  check('professional: and one confirmation request, not two', mails.length === 1, `${mails.length}`);
+  // Only when the engine says the email really went out does the page say so.
+  mailMode = 'sent';
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.locator('#pro-name').fill('Lee');
+  await page.locator('#pro-email').fill('lee@corp.com');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByTestId('pro-mailed').waitFor();
+  check('professional: with mail switched on it says a confirmation was sent', (await page.getByTestId('pro-not-mailed').count()) === 0);
   check('professional: fits 375 px', await noSideScroll());
 
   check('no runtime errors across the whole walk', errs.length === 0, errs.slice(0, 3).join('; '));

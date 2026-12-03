@@ -137,7 +137,10 @@ export function firstResultPrompt(a: FirstAsk): string {
 /** Phrases that pause the interview and show a helpline. Deliberately wide; a false pause costs one tap. */
 const CRISIS = [
   /suicid/i, /kill(ing)? myself/i, /end (it all|my life)/i, /hurt(ing)? myself/i, /self[- ]harm/i,
-  /don'?t want to (live|be here|wake up)/i, /no reason to live/i, /better off without me/i, /take my own life/i,
+  /(don'?t|do not) want to (live|be here|wake up)/i, /no reason to live/i, /better off without me/i, /take my own life/i,
+  // Indirect phrases a free-model reviewer listed as missed (T12 artifact 201582). A wrong pause costs one tap;
+  // a missed one costs more, so these lean wide.
+  /no one would miss me/i, /(isn'?t|not) worth living/i, /want to disappear/i, /burden to every/i, /(can'?t|cannot) go on/i, /no way out/i,
 ];
 export function isCrisis(text: string): boolean {
   return CRISIS.some((r) => r.test(text));
@@ -149,7 +152,7 @@ export function isCrisis(text: string): boolean {
 export const EVENTS = [
   'tour_view', 'tour_more', 'tour_get_pai', 'choice_personal', 'choice_professional', 'interview_started',
   'first_result_shown', 'first_result_corrected', 'profile_saved', 'return_resumed', 'export_click', 'delete_click',
-  'share_tap', 'email_code_sent', 'email_verified', 'professional_lead_received', 'professional_lead_failed', 'crisis_pause',
+  'share_tap', 'gift_tap', 'email_code_sent', 'email_verified', 'professional_lead_received', 'professional_lead_failed', 'crisis_pause',
   ...LEAVING_REASONS.map((r) => `exit_${r.id}` as const),
 ] as const;
 export type FunnelEvent = (typeof EVENTS)[number];
@@ -205,12 +208,34 @@ export function shareText(link: string): string {
   return `I thought of you. This asks one thing you want help with and gives you a first plan in a few minutes: ${link}`;
 }
 
+// --- the gift class -----------------------------------------------------------------------------
+
+/**
+ * The live class is sold on another site, and its page is not public yet. Until NEXT_PUBLIC_GIFT_URL
+ * is set at build time this returns null and no card is drawn, so nobody is sent to a missing page.
+ */
+export const GIFT_URL = process.env.NEXT_PUBLIC_GIFT_URL ?? '';
+export function giftLink(base: string, ref: string | null): string | null {
+  let u: URL;
+  try { u = new URL(base); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  u.searchParams.set('ref', ref && REF_RE.test(ref) ? ref : 'trustshell');
+  return u.toString();
+}
+
 // --- Professional enquiries ---------------------------------------------------------------------
 
 export const PRO_SOURCE = 'trustshell.dev/professional';
 export const PRO_SENT_KEY = 'trustshell.pro-sent.v1';
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 export const MAX_PRO_NOTE = 300;
+
+/** Engine path that sends the confirmation and the owner alert. It answers mode 'test' until mail is switched on. */
+export const PRO_MAIL_PATH = '/api/v1/leads/professional';
+/** True only when the engine says a confirmation email really went out. Anything else is treated as not sent. */
+export function ackWasSent(body: unknown): boolean {
+  return !!body && typeof body === 'object' && (body as { acknowledgment?: unknown }).acknowledgment === 'sent';
+}
 
 export interface ProLead { name: string; email: string; note: string; ref: string | null }
 
