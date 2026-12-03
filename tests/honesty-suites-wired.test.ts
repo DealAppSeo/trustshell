@@ -40,7 +40,7 @@ const workflow = readFileSync(WORKFLOW, 'utf8');
 const honestySuites = Object.keys(pkg.scripts).filter((s) => /^test:.+-honesty$/.test(s));
 
 /** Suites that are not `-honesty` but are wired anyway; asserted so removing one goes red. */
-const ALSO_WIRED = ['test:mvp-walk', 'test:grants-fail-closed', 'test:full-journey'];
+const ALSO_WIRED = ['test:mvp-walk', 'test:grants-fail-closed', 'test:full-journey', 'test:onboarding-walk'];
 
 describe('e2e-honesty.yml runs every honesty suite', () => {
   it('finds honesty suites at all (not vacuously green)', () => {

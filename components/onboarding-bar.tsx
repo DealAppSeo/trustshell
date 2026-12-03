@@ -1,0 +1,52 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+
+const MENU = [
+  { href: '/welcome', label: 'What is TrustShell' },
+  { href: '/privacy.html', label: 'How my data is used' },
+  { href: '/get-pai', label: 'Get my PAI' },
+  { href: '/professional', label: 'Talk to a human' },
+  { href: '/', label: 'For builders' },
+];
+
+/**
+ * The one top bar of the plain-language path: name, back, where you are, menu. No forward button:
+ * "Tell me more" is the way forward. Back is the browser's own history and is never intercepted.
+ */
+export function OnboardingBar({ step, of, onBack }: { step?: number; of?: number; onBack?: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/95">
+      <div className="mx-auto flex max-w-xl items-center justify-between px-4">
+        <button type="button" data-testid="bar-back" onClick={onBack ?? (() => window.history.back())} className="min-h-11 min-w-11 text-left text-sm text-slate-300">
+          ← Back
+        </button>
+        <Link href="/welcome" className="font-semibold text-white">TrustShell</Link>
+        <button type="button" data-testid="bar-menu" aria-expanded={open} aria-controls="onboarding-menu" onClick={() => setOpen((o) => !o)} className="min-h-11 min-w-11 text-right text-sm text-slate-300">
+          Menu
+        </button>
+      </div>
+      {step && of ? (
+        <div className="mx-auto max-w-xl px-4 pb-2" role="progressbar" aria-label={`Step ${step} of ${of}`} aria-valuemin={1} aria-valuemax={of} aria-valuenow={step}>
+          <div className="h-1 rounded bg-slate-800"><div className="h-1 rounded bg-amber-500" style={{ width: `${(step / of) * 100}%` }} /></div>
+          <p className="mt-1 text-xs text-slate-500">{step} of {of}</p>
+        </div>
+      ) : null}
+      {open && (
+        <nav id="onboarding-menu" aria-label="More" className="mx-auto max-w-xl border-t border-slate-800 px-4 py-2">
+          <ul>
+            {MENU.map((m) => (
+              <li key={m.href}><a href={m.href} className="block min-h-11 py-3 text-slate-200">{m.label}</a></li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </header>
+  );
+}
+
+export const BTN_MAIN = 'block w-full min-h-12 rounded-lg bg-amber-500 px-5 py-3 text-center text-base font-semibold text-slate-950 disabled:opacity-50';
+export const BTN_QUIET = 'block w-full min-h-12 rounded-lg border border-slate-600 px-5 py-3 text-center text-base font-medium text-slate-100 disabled:opacity-50';
+export const FIELD = 'w-full min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/60';

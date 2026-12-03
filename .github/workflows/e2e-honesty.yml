@@ -178,6 +178,14 @@ jobs:
         if: ${{ always() }}
         run: npm run test:full-journey
 
+      # Added 2026-12-03. The plain-language path, phone width, stub engine and stub signup table
+      # (tests/e2e/onboarding-walk.mjs): tour, first plan, correction, name, saved in the browser,
+      # return, forget, delete, share, email code, safety pause, and the Professional enquiry.
+      - name: Onboarding walk
+        id: onboardingwalk
+        if: ${{ always() }}
+        run: npm run test:onboarding-walk
+
       # Exit 2 is this repo's NOT_CHECKED, and it must never be read as a pass.
       # If a suite reports it here — where a browser and a server are both
       # present — the environment did not do what this workflow exists to
@@ -228,9 +236,10 @@ jobs:
           roles='${{ steps.roles.outcome }}'
           onboarding='${{ steps.onboarding.outcome }}'
           fulljourney='${{ steps.fulljourney.outcome }}'
-          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
+          onboardingwalk='${{ steps.onboardingwalk.outcome }}'
+          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | onboarding-walk: $onboardingwalk | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
           failed=''
-          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
+          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "onboarding-walk:$onboardingwalk" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
             name="${pair%%:*}"; outcome="${pair#*:}"
             [ "$outcome" = 'success' ] || failed="$failed $name($outcome)"
           done
