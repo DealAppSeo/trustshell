@@ -74,6 +74,18 @@ describe('/about-me', () => {
     expect(page).toMatch(/Nothing is sent anywhere unless you press/);
   });
 
+  // The button and the privacy page must say the same thing: the engine keeps part of the text.
+  it('the privacy page covers the send button, and the button links to it', () => {
+    const privacy = readFileSync(join(__dirname, '..', 'public/privacy.html'), 'utf8');
+    const para = privacy.split('<p id="about-me">')[1]?.split('</p>')[0] ?? '';
+    for (const name of ['Groq', 'Cerebras', 'Z.AI', 'SambaNova', 'Google Gemini', 'Cohere', 'DeepSeek', 'OpenRouter']) expect(para).toContain(name);
+    expect(para).toContain('keeps the first 500 characters');
+    const button = readFileSync(join(__dirname, '..', 'app/about-me/EarnIdeas.tsx'), 'utf8');
+    expect(button).toContain('href="/privacy.html#about-me"');
+    expect(button).toContain('keeps the first 500 characters');
+    expect(button).not.toMatch(/does not cover this yet|one free AI model/);
+  });
+
   // The interview itself still sends and saves nothing. This is what holds it to that.
   it('has no network or storage call in the page or its builder', () => {
     for (const f of ['app/about-me/page.tsx', 'lib/about-me.ts']) {

@@ -55,8 +55,8 @@ export function EarnIdeas({ prompt }: { prompt: string }) {
       <p className="mt-2 text-sm text-[#ff9f43]">This one sends your answers off this computer. Nothing above does.</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-[#a1a1a1]">
         <li>What is sent: the text in the first box plus the earning question. Nothing else, and no key of yours.</li>
-        <li>Where: TrustShell&apos;s engine, which passes it to one free AI model. The result names which one.</li>
-        <li>Our privacy page does not cover this yet, so assume both can keep a log of it.</li>
+        <li>Where: TrustShell&apos;s engine, which passes it to one outside AI model at no cost to you. The result names which one.</li>
+        <li>Our engine keeps the first 500 characters you send, and the model&apos;s company can keep its own log. <a className="underline" href="/privacy.html#about-me">What happens to it</a>.</li>
         <li>What comes back is that model&apos;s ideas, unchecked: not advice and not a promise of income.</li>
       </ul>
       <button data-tour="earn-send" className="mt-4 rounded-md border border-[#ff9f43] px-5 py-2 text-sm font-medium disabled:opacity-50" disabled={busy} onClick={() => void send()}>
