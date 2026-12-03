@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { composeRunPrompt } from '@/lib/agent-rules';
+import { composeHistory, composeRunPrompt } from '@/lib/agent-rules';
 import { localDb, Agent } from '@/lib/db';
 import { tokenHeader, fetchGateStatus } from '@/lib/agent-gate';
 import {
@@ -307,7 +307,9 @@ export default function PaiPage() {
               decision_text: data.answer,
               outcome: 'success',
               task_domain: 'general',
-              prompt: text,
+              // The checker gets the earlier turns too. Until 2026-12-02 it got the new question
+              // alone, so a right answer whose only source was the conversation was vetoed.
+              prompt: [composeHistory(msgs.map(({ role, text: t }) => ({ role, text: t }))), text].filter(Boolean).join('\n\n'),
             }),
           });
           const scoreData = await scoreRes.json();

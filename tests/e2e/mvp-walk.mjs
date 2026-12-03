@@ -93,6 +93,7 @@ const PREVIEW_ACTIONS = [
     reason: 'computed by the challenge scorer from certainty asserted at claim time' },
 ];
 const prompts = [];
+const scored = [];
 const engine = createServer((req, res) => {
   seen.push(`${req.method} ${req.url.split('?')[0]}`);
   const cors = {
@@ -116,7 +117,13 @@ const engine = createServer((req, res) => {
       tokens_in: 42, tokens_out: 61, latency_ms: 180, cost_estimate_usd: 0,
     });
   }
-  if (u.includes('/score-event')) return json(200, { delta: 0, hal_decision: 'clean', purpose_suppressed: true });
+  if (u.includes('/score-event')) {
+    // Keep what the scorer was SENT: a follow-up must be judged with the turns it depends on.
+    let sent = '';
+    req.on('data', (c) => { sent += c; });
+    req.on('end', () => { try { scored.push(String(JSON.parse(sent).prompt ?? '')); } catch { scored.push(''); } });
+    return json(200, { delta: 0, hal_decision: 'clean', purpose_suppressed: true });
+  }
   if (u.includes('/gate/status')) return json(200, { enabled: true, verified: false, remaining: 4, limit: 5 });
   if (u.startsWith('/api/v1/grants?')) {
     const n = Date.now();
@@ -291,6 +298,13 @@ try {
       'the second message carries the first question and its answer');
     note(second.trimEnd().endsWith('Which of those did you say was unchecked?'),
       'the new question still comes last, after the history');
+    // The scorer must see the same turns. Sent the question alone, a right answer that quotes the
+    // conversation has no visible source and is vetoed (seen on trustshell.dev, 2026-12-02).
+    const lastScored = scored[scored.length - 1] ?? '';
+    note(lastScored.includes('Find me three suppliers') && lastScored.includes('suppliers matched'),
+      'the scorer is sent the first question and its answer with the follow-up');
+    note(lastScored.trimEnd().endsWith('Which of those did you say was unchecked?'),
+      'the scorer still gets the new question last');
   }
 
   // --- Founder Mode: does filing actually tag as founder?
