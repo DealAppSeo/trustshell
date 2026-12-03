@@ -231,7 +231,12 @@ const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 
 try {
+  // A visitor must not be offered Founder Mode. It appears only with ?founder (or once on).
   await page.goto(`${base}/pai`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(1500);
+  note((await page.getByRole('button', { name: /Founder Mode/i }).count()) === 0,
+    'a plain visit to /pai shows no Founder Mode button');
+  await page.goto(`${base}/pai?founder`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1500);
 
   // --- The constitution interview, answered as a real person would.
