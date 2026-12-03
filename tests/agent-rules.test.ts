@@ -25,7 +25,9 @@ describe('composeRunPrompt with earlier turns', () => {
     const many = Array.from({ length: 40 }, () => ({ role: 'you', text: 'x'.repeat(192) }) as const);
     const block = composeHistory(many);
     expect(block.length).toBeLessThanOrEqual(MAX_HISTORY_CHARS);
-    expect(block.length).toBeGreaterThan(MAX_HISTORY_CHARS - 500);
+    // Nine 199-character lines fit beside the heading; the tenth would not. Exact, so a wrong budget shows.
+    expect(block.split('\n').filter((l) => l.startsWith('Owner: ')).length).toBe(9);
+    expect(block.length).toBe(HISTORY_HEADING.length + 2 + 9 * 199 + 8);
   });
 
   const turns = [
