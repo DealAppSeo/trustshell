@@ -209,6 +209,7 @@ try {
   await page.waitForTimeout(300);
   const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
   const shared = clip || (await page.getByTestId('note').innerText().catch(() => ''));
+  check('gift: no card is drawn while the class page is not public', (await page.getByTestId('gift').count()) === 0);
   check('tell a friend: the message carries a /welcome?ref= link', /\/welcome\?ref=[a-z0-9]{6,}/.test(shared), shared.slice(0, 160));
   check('tell a friend: it carries none of the visitor\'s answers', !/Plan my week|Alexandra|nights/.test(shared));
 
