@@ -39,7 +39,8 @@ export const HISTORY_HEADING =
  */
 export function composeHistory(history: readonly Turn[] | undefined | null): string {
   const lines: string[] = [];
-  let used = 0;
+  // The heading and its blank line count against the cap, so the string this returns never exceeds it.
+  let used = HISTORY_HEADING.length + 2;
   for (const t of [...(history ?? [])].reverse()) {
     const flat = String(t?.text ?? '').replace(/\s+/g, ' ').trim();
     if (!flat) continue;

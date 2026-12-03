@@ -20,6 +20,14 @@ describe('composeRunPrompt', () => {
 });
 
 describe('composeRunPrompt with earlier turns', () => {
+  it('the whole history block, heading included, never exceeds the cap', () => {
+    // 199-character lines: ten of them fill 2000 exactly, so a cap that forgot the heading would overshoot.
+    const many = Array.from({ length: 40 }, () => ({ role: 'you', text: 'x'.repeat(192) }) as const);
+    const block = composeHistory(many);
+    expect(block.length).toBeLessThanOrEqual(MAX_HISTORY_CHARS);
+    expect(block.length).toBeGreaterThan(MAX_HISTORY_CHARS - 500);
+  });
+
   const turns = [
     { role: 'you' as const, text: 'I repair bicycles.' },
     { role: 'pai' as const, text: 'Noted: bicycles.' },
