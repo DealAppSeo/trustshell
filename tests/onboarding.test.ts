@@ -1,0 +1,128 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  BANNED, COUNTS_KEY, EVENTS, LEAVING_REASONS, TOUR, bannedIn, countEvent, firstResultPrompt, isCrisis, newRefId, proLeadRow,
+  readCounts, readRef, shareLink, shareText,
+} from '../lib/onboarding';
+
+const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx'];
+const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
+/** What a visitor can read: text between tags and inside quotes, with code comments removed. */
+const visible = (f: string) => src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/^import .*$/gm, '');
+const memory = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m }; };
+
+describe('onboarding: the words', () => {
+  it('has five tour screens, each one question and one short answer', () => {
+    expect(TOUR).toHaveLength(5);
+    for (const s of TOUR) {
+      expect(s.hero.split(/\s+/).length).toBeLessThanOrEqual(12);
+      expect(s.question.endsWith('?')).toBe(true);
+      expect(s.answer.split(/\s+/).length).toBeLessThanOrEqual(48);
+      expect(s.proof.length).toBeGreaterThan(0);
+      for (const p of s.proof) if (p.href?.startsWith('http')) expect(p.href.startsWith('https://')).toBe(true);
+    }
+  });
+
+  it('uses no banned word in the tour or on any onboarding screen', () => {
+    const tour = TOUR.map((s) => [s.hero, s.question, s.answer, ...s.proof.map((p) => p.text)].join(' ')).join(' ');
+    expect(bannedIn(tour)).toEqual([]);
+    for (const f of PAGES) {
+      // Storage key names and the engine-address constant are code, not copy.
+      const text = visible(f).replace(/trustshell\.[a-z-]+\.v1|REPID_ENGINE_URL/g, '');
+      expect({ f, banned: bannedIn(text) }).toEqual({ f, banned: [] });
+    }
+  });
+
+  it('never says the PAI acted, and never promises memory beyond this browser', () => {
+    for (const f of PAGES) {
+      const text = visible(f);
+      expect(text).not.toMatch(/remember (you|this) (next time|everywhere)|on all your devices|we will reply within|business day/i);
+    }
+    expect(visible('app/my-pai/page.tsx')).toMatch(/saved in this browser/i);
+    expect(visible('app/professional/page.tsx')).toMatch(/No automatic email is sent yet/);
+  });
+
+  it('never intercepts the Back button', () => {
+    for (const f of PAGES) expect(visible(f)).not.toMatch(/beforeunload|onpopstate\s*=|history\.go\(1\)|preventDefault\(\)[^\n]*popstate/);
+  });
+});
+
+describe('onboarding: the first-result prompt', () => {
+  const p = firstResultPrompt({ job: 'Plan my week', ais: ['ChatGPT', 'None yet'], never: ['Never spend money'] });
+  it('carries the visitor\'s own answers and the three promised parts', () => {
+    expect(p).toContain('Plan my week');
+    expect(p).toContain('ChatGPT');
+    expect(p).not.toContain('None yet');
+    expect(p).toContain('Never spend money');
+    for (const part of ['FIRST STEPS:', 'WHAT I ASSUMED:', 'PASTE THIS:']) expect(p).toContain(part);
+    expect(p).toMatch(/only advise and draft/);
+  });
+  it('bounds what it sends and carries a correction with the earlier answer', () => {
+    const long = firstResultPrompt({ job: 'x'.repeat(5000), ais: [], never: [] });
+    expect(long.length).toBeLessThan(1500);
+    const fixed = firstResultPrompt({ job: 'Plan my week', ais: [], never: [], correction: 'I work nights', before: 'FIRST STEPS: 1. Wake at 6' });
+    expect(fixed).toContain('I work nights');
+    expect(fixed).toContain('Wake at 6');
+  });
+});
+
+describe('onboarding: the safety pause', () => {
+  it('catches plain and indirect phrases', () => {
+    for (const t of ['I want to kill myself', 'thinking about suicide', "I don't want to be here anymore", 'everyone is better off without me', 'I might hurt myself'])
+      expect({ t, hit: isCrisis(t) }).toEqual({ t, hit: true });
+  });
+  it('lets ordinary requests through', () => {
+    for (const t of ['Plan my week', 'Help me end the meeting on time', 'My inbox is killing my mornings']) expect({ t, hit: isCrisis(t) }).toEqual({ t, hit: false });
+  });
+});
+
+describe('onboarding: counting', () => {
+  it('counts steps by name and stores nothing else', () => {
+    const s = memory();
+    countEvent(s, 'interview_started');
+    countEvent(s, 'interview_started');
+    countEvent(s, 'exit_cost');
+    expect(readCounts(s)).toEqual({ interview_started: 2, exit_cost: 1 });
+    expect(Object.keys(JSON.parse(s.m.get(COUNTS_KEY)!)).every((k) => (EVENTS as readonly string[]).includes(k))).toBe(true);
+  });
+  it('ignores a name that is not a step, so typed text cannot be counted', () => {
+    const s = memory();
+    countEvent(s, 'my secret answer' as never);
+    expect(readCounts(s)).toEqual({});
+  });
+  it('has one exit event per leaving reason, and survives a blocked store and a broken sink', () => {
+    for (const r of LEAVING_REASONS) expect(EVENTS).toContain(`exit_${r.id}`);
+    expect(() => countEvent(null, 'tour_view', () => { throw new Error('sink down'); })).not.toThrow();
+    expect(readCounts({ getItem: () => 'not json', setItem: () => {} })).toEqual({});
+  });
+});
+
+describe('onboarding: tell a friend', () => {
+  it('reads only a ref we could have written', () => {
+    expect(readRef('?ref=aideaguy')).toBe('aideaguy');
+    expect(readRef('?ref=AB12cd')).toBe('ab12cd');
+    for (const bad of ['', '?ref=', '?ref=a', '?ref=<script>', '?ref=has space', `?ref=${'x'.repeat(40)}`]) expect(readRef(bad)).toBeNull();
+  });
+  it('builds a link that carries the ref and a message with no answers in it', () => {
+    const ref = newRefId(() => 'A1B2-C3D4-E5F6-0000');
+    expect(ref).toBe('a1b2c3d4e5');
+    expect(readRef(new URL(shareLink('https://www.trustshell.dev/', ref)).search)).toBe(ref);
+    expect(shareText('LINK')).toContain('LINK');
+    expect(bannedIn(shareText('LINK'))).toEqual([]);
+  });
+});
+
+describe('onboarding: Professional enquiries', () => {
+  it('builds one row for the signup table, with the note and ref in metadata', () => {
+    expect(proLeadRow({ name: ' Dana ', email: ' Dana@Corp.com ', note: ' Board packs ', ref: 'aideaguy' })).toEqual({
+      email: 'dana@corp.com', source: 'trustshell.dev/professional', metadata: { kind: 'professional', name: 'Dana', note: 'Board packs', ref: 'aideaguy' },
+    });
+  });
+  it('sends nothing without a name and a real address', () => {
+    expect(proLeadRow({ name: '', email: 'a@b.co', note: '', ref: null })).toBeNull();
+    expect(proLeadRow({ name: 'Dana', email: 'not-an-email', note: '', ref: null })).toBeNull();
+  });
+  it('lists every banned word in lower case, so the check cannot miss by case', () => {
+    for (const b of BANNED) expect(b).toBe(b.toLowerCase());
+  });
+});
