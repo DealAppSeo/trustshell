@@ -243,21 +243,37 @@ export function refStepRow(store: RefStore | null | undefined, event: FunnelEven
 }
 
 /**
- * A sink for countEvent. A step is marked sent only after the engine accepted it, so a failed
- * request is tried again on the next visit instead of being lost. It never throws and nothing
- * waits on it.
+ * Sending. Before a row is posted its code is written to the browser as pending ("?" in front),
+ * and the "?" is removed only after the engine accepted it. A request that failed therefore stays
+ * pending, and refRetry sends it again on a later visit: a saved PAI happens once, so without this
+ * a single failed request would lose the count for good. Nothing here throws or is waited on.
  */
+const PENDING = '?';
 const refInFlight = new Set<string>(); // a step fired twice before the first answer is one request, not two
+const setMarks = (store: RefStore | null | undefined, marks: string[]) => { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...new Set(marks)])); } catch { /* blocked store */ } };
+
+function refSend(store: RefStore | null | undefined, engineUrl: string, row: RefStepRow, post: typeof fetch): void {
+  if (!engineUrl || refInFlight.has(row.ref_code)) return;
+  refInFlight.add(row.ref_code);
+  setMarks(store, [...refStepsSent(store), PENDING + row.ref_code]);
+  const accepted = (r: Response) => { if (r.ok) setMarks(store, [...refStepsSent(store).filter((m) => m !== PENDING + row.ref_code), row.ref_code]); };
+  const staysPending = () => undefined; // offline or engine down: the pending mark is the record, refRetry acts on it
+  void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row), keepalive: true })
+    .then(accepted, staysPending).finally(() => refInFlight.delete(row.ref_code));
+}
+
+/** A sink for countEvent: posts the step's row if it is one of the three and not yet sent under this tag. */
 export function refSink(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch): (e: FunnelEvent) => void {
-  return (e) => {
-    const row = refStepRow(store, e);
-    if (!row || !engineUrl || refInFlight.has(row.ref_code)) return;
-    refInFlight.add(row.ref_code);
-    void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row), keepalive: true })
-      .then((r) => { if (r.ok) { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...refStepsSent(store), row.ref_code])); } catch { /* blocked store */ } } })
-      .catch(() => { /* offline or engine down: counted next time */ })
-      .finally(() => refInFlight.delete(row.ref_code));
-  };
+  return (e) => { const row = refStepRow(store, e); if (row) refSend(store, engineUrl, row, post); };
+}
+
+/** Sends again every row still pending in this browser. Call it when a page opens. */
+export function refRetry(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch, sessionId: () => string = () => crypto.randomUUID()): void {
+  for (const m of refStepsSent(store)) {
+    if (!m.startsWith(PENDING)) continue;
+    const ref_code = m.slice(PENDING.length);
+    refSend(store, engineUrl, { ref_code, source_type: 'share_link', ...(ref_code.endsWith(':profile_saved') ? { session_id: sessionId() } : {}) }, post);
+  }
 }
 
 /** Everything this path keeps in the browser besides the profile. Delete everything removes all of it. */

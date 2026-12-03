@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BANNED, COUNTS_KEY, EVENTS, LEAVING_REASONS, TOUR, bannedIn, countEvent, firstResultPrompt, isCrisis, newRefId, proLeadRow,
-  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY, REF_SENT_KEY, REF_STEPS, REF_TRACK_PATH, refStepRow, refSink,
+  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY, REF_SENT_KEY, REF_STEPS, REF_TRACK_PATH, refRetry, refStepRow, refSink,
 } from '../lib/onboarding';
 
 const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx'];
@@ -130,7 +130,7 @@ describe('onboarding: counting a shared link', () => {
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe('https://engine.example' + REF_TRACK_PATH);
     expect(JSON.parse(calls[0][1].body)).toEqual({ ref_code: 'aideaguy:tour_view', source_type: 'share_link' });
-    expect(s.m.has(REF_SENT_KEY)).toBe(false); // refused: not marked, so it goes again
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['?aideaguy:tour_view']); // refused: pending, so it goes again
     ok = true;
     sink('tour_view'); await tick();
     sink('tour_view'); await tick();
@@ -160,6 +160,25 @@ describe('onboarding: counting a shared link', () => {
     expect(() => refSink({ getItem: () => { throw new Error('blocked'); }, setItem: () => {} }, 'https://e', down)('tour_view')).not.toThrow();
     await tick();
     expect(() => refSink(s, 'https://e', down)('my secret answer' as never)).not.toThrow();
+  });
+});
+
+describe('onboarding: a count whose request failed', () => {
+  const mem = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('a saved PAI whose request failed is sent again on a later visit, once', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    const bodies: any[] = [];
+    let up = false;
+    const post = (async (_u: string, init: any) => { if (!up) throw new Error('offline'); bodies.push(JSON.parse(init.body)); return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('profile_saved'); await tick();
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['?aideaguy:profile_saved']);
+    up = true;
+    refRetry(s, 'https://e', post, () => 'sid'); await tick();
+    refRetry(s, 'https://e', post, () => 'sid'); await tick();
+    expect(bodies).toEqual([{ ref_code: 'aideaguy:profile_saved', source_type: 'share_link', session_id: 'sid' }]);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:profile_saved']);
   });
 });
 
