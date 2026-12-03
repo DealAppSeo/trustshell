@@ -173,12 +173,32 @@ describe('onboarding: a count whose request failed', () => {
     let up = false;
     const post = (async (_u: string, init: any) => { if (!up) throw new Error('offline'); bodies.push(JSON.parse(init.body)); return { ok: true } as Response; }) as unknown as typeof fetch;
     refSink(s, 'https://e', post)('profile_saved'); await tick();
-    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['?aideaguy:profile_saved']);
+    const [pending] = JSON.parse(s.m.get(REF_SENT_KEY)!) as string[];
+    expect(pending).toMatch(/^\?aideaguy:profile_saved#.+/);
     up = true;
-    refRetry(s, 'https://e', post, () => 'sid'); await tick();
-    refRetry(s, 'https://e', post, () => 'sid'); await tick();
-    expect(bodies).toEqual([{ ref_code: 'aideaguy:profile_saved', source_type: 'share_link', session_id: 'sid' }]);
+    refRetry(s, 'https://e', post); await tick();
+    refRetry(s, 'https://e', post); await tick();
+    // the retry carries the id the first attempt made, not a new one
+    expect(bodies).toEqual([{ ref_code: 'aideaguy:profile_saved', source_type: 'share_link', session_id: pending.split('#')[1] }]);
     expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:profile_saved']);
+  });
+
+  it('an answer that arrives after Delete everything writes nothing back', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    const post = (async () => { await tick(); return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('tour_view');
+    forgetOnboarding({ removeItem: (k: string) => void s.m.delete(k) } as never);
+    await tick(); await tick();
+    expect(s.m.has(REF_SENT_KEY)).toBe(false);
+  });
+
+  it('posts nothing when the site has no engine address', async () => {
+    let calls = 0;
+    const post = (async () => { calls += 1; return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(mem({ [REF_KEY]: 'aideaguy' }), '', post)('tour_view'); await tick();
+    expect(calls).toBe(0);
+    refSink(mem({ [REF_KEY]: 'aideaguy' }), 'https://e', post)('tour_view'); await tick();
+    expect(calls).toBe(1); // the same call with an address does post, so the zero above is the guard
   });
 });
 

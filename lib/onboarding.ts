@@ -252,13 +252,24 @@ const PENDING = '?';
 const refInFlight = new Set<string>(); // a step fired twice before the first answer is one request, not two
 const setMarks = (store: RefStore | null | undefined, marks: string[]) => { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...new Set(marks)])); } catch { /* blocked store */ } };
 
+// A pending mark is "?<tag>:<step>" and, for a saved PAI, "#<id>" after it, so a retry sends the
+// same id as the first attempt: if the engine recorded the row and only its answer was lost, the
+// second row carries the same session id instead of looking like a second saved PAI.
+const pendingOf = (store: RefStore | null | undefined, refCode: string) => refStepsSent(store).find((m) => m === PENDING + refCode || m.startsWith(`${PENDING}${refCode}#`));
+
 function refSend(store: RefStore | null | undefined, engineUrl: string, row: RefStepRow, post: typeof fetch): void {
   if (!engineUrl || refInFlight.has(row.ref_code)) return;
   refInFlight.add(row.ref_code);
-  setMarks(store, [...refStepsSent(store), PENDING + row.ref_code]);
-  const accepted = (r: Response) => { if (r.ok) setMarks(store, [...refStepsSent(store).filter((m) => m !== PENDING + row.ref_code), row.ref_code]); };
+  const earlier = pendingOf(store, row.ref_code);
+  const mark = earlier ?? PENDING + row.ref_code + (row.session_id ? `#${row.session_id}` : '');
+  const sid = mark.split('#')[1];
+  const body: RefStepRow = { ref_code: row.ref_code, source_type: 'share_link', ...(sid ? { session_id: sid } : {}) };
+  if (!earlier) setMarks(store, [...refStepsSent(store), mark]);
+  // Written only while the pending mark is still there: after Delete everything it is gone, and a
+  // late answer must not put a mark back.
+  const accepted = (r: Response) => { const marks = refStepsSent(store); if (r.ok && marks.includes(mark)) setMarks(store, [...marks.filter((m) => m !== mark), row.ref_code]); };
   const staysPending = () => undefined; // offline or engine down: the pending mark is the record, refRetry acts on it
-  void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row), keepalive: true })
+  void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
     .then(accepted, staysPending).finally(() => refInFlight.delete(row.ref_code));
 }
 
@@ -268,11 +279,9 @@ export function refSink(store: RefStore | null | undefined, engineUrl: string, p
 }
 
 /** Sends again every row still pending in this browser. Call it when a page opens. */
-export function refRetry(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch, sessionId: () => string = () => crypto.randomUUID()): void {
+export function refRetry(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch): void {
   for (const m of refStepsSent(store)) {
-    if (!m.startsWith(PENDING)) continue;
-    const ref_code = m.slice(PENDING.length);
-    refSend(store, engineUrl, { ref_code, source_type: 'share_link', ...(ref_code.endsWith(':profile_saved') ? { session_id: sessionId() } : {}) }, post);
+    if (m.startsWith(PENDING)) refSend(store, engineUrl, { ref_code: m.slice(PENDING.length).split('#')[0], source_type: 'share_link' }, post);
   }
 }
 

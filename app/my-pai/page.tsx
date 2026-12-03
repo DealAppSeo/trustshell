@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
 import {
-  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
+  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refRetry, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
   type FirstAsk,
 } from '@/lib/onboarding';
 import {
@@ -57,6 +57,7 @@ export default function MyPaiPage() {
   useEffect(() => {
     // After the first paint, as /pai does: storage is read in the browser only.
     void Promise.resolve().then(() => {
+      refRetry(store(), REPID_ENGINE_URL); // a count whose request failed last time
       const p = loadProfile(store());
       if (p && p.paiName) {
         setProfile(p);
