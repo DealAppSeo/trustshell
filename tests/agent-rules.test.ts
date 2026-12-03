@@ -38,6 +38,9 @@ describe('composeRunPrompt with earlier turns', () => {
     for (const none of [undefined, null, [], [{ role: 'you' as const, text: '  \n ' }]]) {
       expect(composeRunPrompt('Cite a source.', 'Q?', null, none)).toBe(composeRunPrompt('Cite a source.', 'Q?'));
       expect(composeRunPrompt(null, 'Q?', null, none)).toBe('Q?');
+      // The line above also held before this change (a guard for old callers). This one did not:
+      // composeHistory is new, and a whitespace-only turn must add no heading and no block.
+      expect(composeHistory(none)).toBe('');
     }
   });
   it('sends turns oldest first, before the rules, with the new message last', () => {
