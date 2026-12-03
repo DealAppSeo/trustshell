@@ -78,7 +78,7 @@ describe('/about-me', () => {
   it('the privacy page covers the send button, and the button links to it', () => {
     const privacy = readFileSync(join(__dirname, '..', 'public/privacy.html'), 'utf8');
     const para = privacy.split('<p id="about-me">')[1]?.split('</p>')[0] ?? '';
-    for (const name of ['Groq', 'Cerebras', 'Z.AI', 'SambaNova', 'Google Gemini', 'Cohere', 'DeepSeek', 'OpenRouter']) expect(para).toContain(name);
+    for (const name of ['Groq', 'Cerebras', 'Z.AI', 'SambaNova', 'NVIDIA', 'Google Gemini', 'Cohere', 'DeepSeek', 'OpenRouter']) expect(para).toContain(name);
     expect(para).toContain('keeps the first 500 characters');
     const button = readFileSync(join(__dirname, '..', 'app/about-me/EarnIdeas.tsx'), 'utf8');
     expect(button).toContain('href="/privacy.html#about-me"');
