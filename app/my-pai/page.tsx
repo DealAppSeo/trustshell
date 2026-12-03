@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
 import {
-  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
+  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
   type FirstAsk,
 } from '@/lib/onboarding';
 import {
@@ -90,7 +90,7 @@ export default function MyPaiPage() {
       setAnswer(data.answer.trim());
       setModel([data.provider, data.model_served ?? data.model].filter(Boolean).join(' · '));
       setFixing(false); setFix('');
-      countEvent(store(), corrected ? 'first_result_corrected' : 'first_result_shown');
+      countEvent(store(), corrected ? 'first_result_corrected' : 'first_result_shown', refSink(store(), REPID_ENGINE_URL));
       if (phase === 'ask') setPhase('result');
     } catch {
       setError('Could not reach the engine, so no plan came back. Try again in a minute.');
@@ -213,7 +213,7 @@ export default function MyPaiPage() {
             e.preventDefault();
             const p = { ...profile, paiName: profile.paiName.trim().slice(0, 30), first: profile.first.trim(), nick: profile.nick.trim(), firstJob: job.trim().slice(0, MAX_JOB), ais, never };
             if (!p.paiName) return;
-            keep(p); countEvent(store(), 'profile_saved'); setPhase('home');
+            keep(p); countEvent(store(), 'profile_saved', refSink(store(), REPID_ENGINE_URL)); setPhase('home');
           }}>
             <p className="text-lg text-slate-200">Rule 1 is written: I advise and draft, and I never act for you. Now make me yours.</p>
             <div>

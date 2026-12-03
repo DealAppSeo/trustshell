@@ -208,10 +208,54 @@ export function shareText(link: string): string {
   return `I thought of you. This asks one thing you want help with and gives you a first plan in a few minutes: ${link}`;
 }
 
+// --- counting a shared link -----------------------------------------------------------------------
+
+/**
+ * A visit that arrived on someone's link (`?ref=<tag>`) reports three steps to the engine's
+ * referral ledger, so "how many PAIs came from this link" has an answer on the server. A row is
+ * the tag, the step and the time. It never carries anything a person typed, a name or an email
+ * address, and a visit with no tag sends nothing. The privacy page says the same (#my-pai).
+ */
+export const REF_STEPS = ['tour_view', 'first_result_shown', 'profile_saved'] as const;
+export const REF_SENT_KEY = 'trustshell.ref-sent.v1';
+export const REF_TRACK_PATH = '/api/v1/track';
+
+type RefStore = Pick<Storage, 'getItem' | 'setItem'>;
+export type RefStepRow = { ref_code: string; source_type: 'share_link'; session_id?: string };
+
+function refStepsSent(store: RefStore | null | undefined): string[] {
+  try { const v = JSON.parse(store?.getItem(REF_SENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+
+/** The ledger row for this step, or null: no tag, not a reported step, or already sent from this browser. */
+export function refStepRow(store: RefStore | null | undefined, event: FunnelEvent, sessionId: () => string = () => crypto.randomUUID()): RefStepRow | null {
+  if (!(REF_STEPS as readonly string[]).includes(event)) return null;
+  let ref = '';
+  try { ref = store?.getItem(REF_KEY) ?? ''; } catch { return null; }
+  if (!REF_RE.test(ref) || refStepsSent(store).includes(event)) return null;
+  // The ledger marks a row "converted" when it carries a session id. Only a saved PAI is one.
+  return { ref_code: `${ref}:${event}`, source_type: 'share_link', ...(event === 'profile_saved' ? { session_id: sessionId() } : {}) };
+}
+
+/**
+ * A sink for countEvent. A step is marked sent only after the engine accepted it, so a failed
+ * request is tried again on the next visit instead of being lost. It never throws and nothing
+ * waits on it.
+ */
+export function refSink(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch): (e: FunnelEvent) => void {
+  return (e) => {
+    const row = refStepRow(store, e);
+    if (!row || !engineUrl) return;
+    void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row), keepalive: true })
+      .then((r) => { if (r.ok) { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...refStepsSent(store), e])); } catch { /* blocked store */ } } })
+      .catch(() => { /* offline or engine down: counted next time */ });
+  };
+}
+
 /** Everything this path keeps in the browser besides the profile. Delete everything removes all of it. */
 export const MY_REF_KEY = 'trustshell.my-ref.v1';
 export function forgetOnboarding(store: Pick<Storage, 'removeItem'> | null | undefined): void {
-  for (const k of [COUNTS_KEY, REF_KEY, MY_REF_KEY, PRO_SENT_KEY]) { try { store?.removeItem(k); } catch { /* blocked store */ } }
+  for (const k of [COUNTS_KEY, REF_KEY, MY_REF_KEY, PRO_SENT_KEY, REF_SENT_KEY]) { try { store?.removeItem(k); } catch { /* blocked store */ } }
 }
 
 // --- the gift class -----------------------------------------------------------------------------
