@@ -174,6 +174,15 @@ export function readCounts(store: CountStore | null | undefined): Partial<Record
  * leaves the device; `sink` is where one plugs in. The signature takes a name from EVENTS and
  * nothing else, so an answer or an email address cannot be passed by mistake.
  */
+/**
+ * The browser's storage, or null when the browser refuses it. Reading `localStorage` itself throws
+ * when cookies are blocked, so a page must never pass the bare name to a helper: the throw happens
+ * before the helper's own guard runs, inside a click handler or an effect, and the page stops.
+ */
+export function browserStore(): Storage | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; }
+}
+
 export function countEvent(store: CountStore | null | undefined, event: FunnelEvent, sink?: (e: FunnelEvent) => void): void {
   if (!(EVENTS as readonly string[]).includes(event)) return;
   try {

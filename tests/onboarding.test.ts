@@ -267,3 +267,33 @@ describe('onboarding: Professional enquiries', () => {
     for (const b of BANNED) expect(b).toBe(b.toLowerCase());
   });
 });
+
+describe('onboarding: a browser that refuses storage', () => {
+  const fs = require('fs') as typeof import('fs');
+  const { browserStore } = require('../lib/onboarding') as typeof import('../lib/onboarding');
+  const gate = require('../lib/agent-gate') as typeof import('../lib/agent-gate');
+  const boom = () => { throw new Error('SecurityError'); };
+  const refusals: Record<string, object> = {
+    'reading localStorage throws': Object.defineProperty({}, 'localStorage', { get: boom }),
+    'every localStorage call throws': { localStorage: { getItem: boom, setItem: boom, removeItem: boom } },
+  };
+  afterEach(() => { delete (globalThis as { window?: unknown }).window; });
+
+  for (const [how, win] of Object.entries(refusals)) {
+    it(`${how}: the plan request still gets its headers and nothing throws`, () => {
+      (globalThis as { window?: unknown }).window = win;
+      (globalThis as { localStorage?: unknown }).localStorage = undefined;
+      expect(() => browserStore()).not.toThrow();
+      expect(gate.getGateToken()).toBeNull();
+      expect(gate.getGateEmail()).toBeNull();
+      expect(gate.tokenHeader()).toEqual({});
+      expect(() => countEvent(browserStore(), 'tour_view')).not.toThrow();
+    });
+  }
+
+  it('no onboarding page hands the bare localStorage name to a helper', () => {
+    for (const page of ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/professional/page.tsx', 'app/my-pai/page.tsx']) {
+      expect(fs.readFileSync(page, 'utf8')).not.toMatch(/\((?:window\.)?localStorage\s*[,)]/);
+    }
+  });
+});

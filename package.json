@@ -85,6 +85,7 @@
     "test:journey-walk": "node tests/e2e/journey-walk.mjs",
     "test:full-journey": "node tests/e2e/full-journey-walk.mjs",
     "test:mvp-walk": "node tests/e2e/mvp-walk.mjs",
+    "test:first-visit-live": "node tests/e2e/first-visit-live.mjs",
     "test:extension-e2e": "node tests/e2e/extension-load.mjs",
     "test:create-walk": "node tests/e2e/create-walk.mjs",
     "test:home-stats-walk": "node tests/e2e/home-stats-walk.mjs",
