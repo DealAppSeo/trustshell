@@ -239,6 +239,10 @@ try {
   check('delete everything: back to the start, nothing left in storage', (await page.evaluate(() => localStorage.getItem('trustshell.pai-profile.v1'))) === null);
 
   // --- Professional ------------------------------------------------------------------------
+  // Delete everything (above) also forgot where this visitor came from, as the privacy page says it does.
+  check('delete: the ref and the step counts are gone too', await page.evaluate(() => !localStorage.getItem('trustshell.ref.v1') && !localStorage.getItem('trustshell.funnel-counts.v1')));
+  // A fresh arrival from AIdeaGuy, so the enquiry below can carry that ref.
+  await page.goto(`${BASE}/welcome?ref=aideaguy`, { waitUntil: 'networkidle' });
   await page.goto(`${BASE}/professional`, { waitUntil: 'networkidle' });
   check('professional: it promises no reply time', !/business day|within \d|24 hours/i.test(await text()));
   await page.locator('#pro-name').fill('Dana');
