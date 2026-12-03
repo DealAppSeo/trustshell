@@ -66,7 +66,7 @@ export default function ProfessionalPage() {
           <div data-testid="pro-saved" role="status" className="mt-6 rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-100">
             <p>Saved. Thank you, {name.trim() || 'and welcome'}.</p>
             {mailed
-              ? <p data-testid="pro-mailed" className="mt-2 text-sm">We just sent a short email to confirm. If you do not see it, check your spam folder.</p>
+              ? <p data-testid="pro-mailed" className="mt-2 text-sm">If this is your first note today, a short confirmation email is on its way. If you do not see it, check your spam folder.</p>
               : <p data-testid="pro-not-mailed" className="mt-2 text-sm">No automatic email is sent yet, so do not wait for one. We will write to the address you gave.</p>}
             <Link href="/my-pai" className="mt-3 block underline">While you wait, try the free Personal AI</Link>
           </div>

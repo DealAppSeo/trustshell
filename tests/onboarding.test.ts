@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BANNED, COUNTS_KEY, EVENTS, LEAVING_REASONS, TOUR, bannedIn, countEvent, firstResultPrompt, isCrisis, newRefId, proLeadRow,
-  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink,
+  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY,
 } from '../lib/onboarding';
 
 const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx'];
@@ -85,6 +85,11 @@ describe('onboarding: counting', () => {
     expect(readCounts(s)).toEqual({ interview_started: 2, exit_cost: 1 });
     expect(Object.keys(JSON.parse(s.m.get(COUNTS_KEY)!)).every((k) => (EVENTS as readonly string[]).includes(k))).toBe(true);
   });
+  it('Delete everything leaves no count, ref or sent marker behind', () => {
+    const m = new Map<string, string>([[COUNTS_KEY, '{}'], [REF_KEY, 'a'], [MY_REF_KEY, 'b'], ['trustshell.pro-sent.v1', 'c'], ['other', 'kept']]);
+    forgetOnboarding({ removeItem: (k: string) => void m.delete(k) });
+    expect([...m.keys()]).toEqual(['other']);
+  });
   it('ignores a name that is not a step, so typed text cannot be counted', () => {
     const s = memory();
     countEvent(s, 'my secret answer' as never);
@@ -132,9 +137,9 @@ describe('onboarding: the gift class link', () => {
 });
 
 describe('onboarding: Professional enquiries', () => {
-  it('says an email went out only when the engine says it sent one', () => {
-    expect(ackWasSent({ ok: true, acknowledgment: 'sent' })).toBe(true);
-    for (const no of [null, 'sent', {}, { ok: true, mode: 'test', acknowledgment: 'not_sent' }, { acknowledgment: true }]) expect(ackWasSent(no)).toBe(false);
+  it('mentions a confirmation email only when the engine says mail is switched on', () => {
+    expect(ackWasSent({ ok: true, mode: 'live' })).toBe(true);
+    for (const no of [null, 'live', {}, { ok: true, mode: 'test' }, { ok: false, mode: 'live' }, { mode: 'live' }]) expect(ackWasSent(no)).toBe(false);
   });
   it('builds one row for the signup table, with the note and ref in metadata', () => {
     expect(proLeadRow({ name: ' Dana ', email: ' Dana@Corp.com ', note: ' Board packs ', ref: 'aideaguy' })).toEqual({

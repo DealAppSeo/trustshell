@@ -81,7 +81,7 @@ try {
     if (u.endsWith('/agent-gate/verify-otp')) return verifyMode === 'ok' ? json(200, { token: 'e2e-gate' }) : json(400, { error: 'bad_code' });
     if (u.endsWith('/leads/professional')) {
       mails.push(JSON.parse(req.postData() || '{}'));
-      return mailMode === 'sent' ? json(200, { ok: true, mode: 'live', acknowledgment: 'sent', owner_alert: 'sent' }) : json(200, { ok: true, mode: 'test', acknowledgment: 'not_sent', owner_alert: 'not_sent' });
+      return mailMode === 'sent' ? json(200, { ok: true, mode: 'live' }) : json(200, { ok: true, mode: 'test' });
     }
     return json(404, { error: 'not stubbed' });
   });

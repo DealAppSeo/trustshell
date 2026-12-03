@@ -208,6 +208,12 @@ export function shareText(link: string): string {
   return `I thought of you. This asks one thing you want help with and gives you a first plan in a few minutes: ${link}`;
 }
 
+/** Everything this path keeps in the browser besides the profile. Delete everything removes all of it. */
+export const MY_REF_KEY = 'trustshell.my-ref.v1';
+export function forgetOnboarding(store: Pick<Storage, 'removeItem'> | null | undefined): void {
+  for (const k of [COUNTS_KEY, REF_KEY, MY_REF_KEY, PRO_SENT_KEY]) { try { store?.removeItem(k); } catch { /* blocked store */ } }
+}
+
 // --- the gift class -----------------------------------------------------------------------------
 
 /**
@@ -232,9 +238,12 @@ export const MAX_PRO_NOTE = 300;
 
 /** Engine path that sends the confirmation and the owner alert. It answers mode 'test' until mail is switched on. */
 export const PRO_MAIL_PATH = '/api/v1/leads/professional';
-/** True only when the engine says a confirmation email really went out. Anything else is treated as not sent. */
+/**
+ * True only when the engine says mail is switched on. The engine never says whether this address's email
+ * went out (that would tell a stranger who else wrote in), so the page words it as "if this is your first note today".
+ */
 export function ackWasSent(body: unknown): boolean {
-  return !!body && typeof body === 'object' && (body as { acknowledgment?: unknown }).acknowledgment === 'sent';
+  return !!body && typeof body === 'object' && (body as { ok?: unknown }).ok === true && (body as { mode?: unknown }).mode === 'live';
 }
 
 export interface ProLead { name: string; email: string; note: string; ref: string | null }

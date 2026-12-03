@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
 import {
-  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, shareLink, shareText, GIFT_URL, giftLink,
+  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
   type FirstAsk,
 } from '@/lib/onboarding';
 import {
@@ -15,7 +15,6 @@ import {
 import { REPID_ENGINE_URL, engineFetch } from '@/lib/repid-engine';
 
 type Phase = 'load' | 'intro' | 'ask' | 'result' | 'name' | 'home';
-const MY_REF_KEY = 'trustshell.my-ref.v1';
 const LABEL: Record<Field, string> = {
   paiName: "Your PAI's name", first: 'Your first name', nick: 'What it calls you', ais: 'AI tools you use', firstJob: 'First thing you wanted help with',
   never: 'Rules you set', superpower: 'Your one-line strength', habits: 'Habits', energy: 'What gives you energy',
@@ -259,7 +258,7 @@ export default function MyPaiPage() {
               <div className="mt-3 flex flex-wrap gap-4 text-sm">
                 <button type="button" className="min-h-11 underline" onClick={download}>Download a backup</button>
                 <button type="button" className="min-h-11 underline" onClick={() => fileRef.current?.click()}>Load a backup</button>
-                <button type="button" data-testid="delete-all" className="min-h-11 text-red-300 underline" onClick={() => { countEvent(store(), 'delete_click'); deleteAll(store()); setProfile(emptyProfile()); setAnswer(''); setJob(''); setPhase('intro'); }}>Delete everything</button>
+                <button type="button" data-testid="delete-all" className="min-h-11 text-red-300 underline" onClick={() => { deleteAll(store()); forgetOnboarding(store()); setProfile(emptyProfile()); setAnswer(''); setJob(''); setPhase('intro'); }}>Delete everything</button>
               </div>
               <p className="mt-2 text-xs text-slate-500">Saved in this browser only. Another phone or computer will not have it, and some browsers clear it after a week away. A backup keeps it safe.</p>
             </details>
