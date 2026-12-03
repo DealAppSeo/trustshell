@@ -262,7 +262,12 @@ export default function PaiPage() {
         // Its rules go with every message, as on /run (lib/agent-rules.ts). Until 2026-10-07 this
         // sent the text alone, while the welcome line said it was "working under the constitution
         // you wrote".
-        body: JSON.stringify({ prompt: composeRunPrompt(agent?.constitution, text), tier_preference: 'tier0_first' }),
+        // Earlier turns go too (bounded, lib/agent-rules.ts composeHistory); until 2026-12-02 each
+        // message was sent alone, so it could not answer a follow-up.
+        body: JSON.stringify({
+          prompt: composeRunPrompt(agent?.constitution, text, null, msgs.map(({ role, text: t }) => ({ role, text: t }))),
+          tier_preference: 'tier0_first',
+        }),
       });
       const data = await res.json();
 

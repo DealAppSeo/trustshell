@@ -92,6 +92,7 @@ const PREVIEW_ACTIONS = [
   { eventType: 'CHALLENGE_WIN', verdict: 'NOT_CHECKED', delta: null, contingentOnEvidence: false,
     reason: 'computed by the challenge scorer from certainty asserted at claim time' },
 ];
+const prompts = [];
 const engine = createServer((req, res) => {
   seen.push(`${req.method} ${req.url.split('?')[0]}`);
   const cors = {
@@ -105,6 +106,10 @@ const engine = createServer((req, res) => {
 
   if (u.includes('/agents/register')) return json(200, { agent_id: AGENT_ID, api_key: 'k_dogfood_test' });
   if (u.includes('/llm/complete')) {
+    // Keep what the page SENT: the turn-memory check below reads the second prompt.
+    let sent = '';
+    req.on('data', (c) => { sent += c; });
+    req.on('end', () => { try { prompts.push(String(JSON.parse(sent).prompt ?? '')); } catch { prompts.push(''); } });
     return json(200, {
       answer: 'Three suppliers matched your criteria. I could not verify pricing for the third — its site was unreachable, so treat that row as unchecked.',
       provider: 'mock-tier0', model: 'mock-1', tier: 0,
@@ -272,6 +277,20 @@ try {
     note(/suppliers matched/i.test(body), 'the answer renders');
     note(/Measured|Not checked/i.test(body), 'the answer carries a trust verdict, not a bare reply');
     note(seen.some((s) => s.includes('/llm/complete')), 'the completion hit the real endpoint');
+
+    // --- Turn memory. A second message must carry the first exchange, or a two-way interview
+    // cannot work past one turn. The stub answers the same text either way, so the only honest
+    // probe is what the page sent.
+    const before = prompts.length;
+    await ask.fill('Which of those did you say was unchecked?');
+    await page.getByRole('button', { name: /^Send$/ }).click();
+    await page.waitForTimeout(3000);
+    const second = prompts[before] ?? '';
+    note(prompts.length === before + 1, 'the second message reaches the engine', `saw ${prompts.length - before} request(s)`);
+    note(second.includes('Find me three suppliers') && second.includes('suppliers matched'),
+      'the second message carries the first question and its answer');
+    note(second.trimEnd().endsWith('Which of those did you say was unchecked?'),
+      'the new question still comes last, after the history');
   }
 
   // --- Founder Mode: does filing actually tag as founder?
