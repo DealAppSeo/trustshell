@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, OnboardingBar } from '@/components/onboarding-bar';
-import { LEAVING_REASONS, REF_KEY, TAGLINE, TOUR, countEvent, readRef } from '@/lib/onboarding';
+import { LEAVING_REASONS, REF_KEY, TAGLINE, TOUR, browserStore, countEvent, readRef } from '@/lib/onboarding';
 
 /**
  * The short tour: one question and one answer per screen, two buttons, nothing else to decide.
@@ -23,7 +23,7 @@ export default function WelcomePage() {
     read();
     const ref = readRef(window.location.search);
     try { if (ref) localStorage.setItem(REF_KEY, ref); } catch { /* blocked storage: the visit still works */ }
-    countEvent(localStorage, 'tour_view');
+    countEvent(browserStore(), 'tour_view');
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);
   }, []);
@@ -31,7 +31,7 @@ export default function WelcomePage() {
   const screen = TOUR[i];
   const last = i === TOUR.length - 1;
   const more = () => {
-    countEvent(localStorage, 'tour_more');
+    countEvent(browserStore(), 'tour_more');
     window.history.pushState(null, '', `?s=${i + 2}`);
     setI(i + 1);
     window.scrollTo(0, 0);
@@ -54,7 +54,7 @@ export default function WelcomePage() {
           ))}
         </ul>
         <div className="mt-8 space-y-3">
-          <Link href="/get-pai" className={BTN_MAIN} data-testid="get-pai" onClick={() => countEvent(localStorage, 'tour_get_pai')}>Get my PAI</Link>
+          <Link href="/get-pai" className={BTN_MAIN} data-testid="get-pai" onClick={() => countEvent(browserStore(), 'tour_get_pai')}>Get my PAI</Link>
           {!last && <button type="button" className={BTN_QUIET} data-testid="tell-me-more" onClick={more}>Tell me more</button>}
         </div>
         <div className="mt-6 text-center">
@@ -68,7 +68,7 @@ export default function WelcomePage() {
               <ul className="mt-2">
                 {LEAVING_REASONS.map((r) => (
                   <li key={r.id}>
-                    <button type="button" className="min-h-11 w-full text-left text-slate-200" onClick={() => { countEvent(localStorage, `exit_${r.id}`); setAsking(false); setThanked(true); }}>{r.label}</button>
+                    <button type="button" className="min-h-11 w-full text-left text-slate-200" onClick={() => { countEvent(browserStore(), `exit_${r.id}`); setAsking(false); setThanked(true); }}>{r.label}</button>
                   </li>
                 ))}
               </ul>
