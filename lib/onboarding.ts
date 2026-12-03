@@ -227,12 +227,17 @@ function refStepsSent(store: RefStore | null | undefined): string[] {
   try { const v = JSON.parse(store?.getItem(REF_SENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
 }
 
-/** The ledger row for this step, or null: no tag, not a reported step, or already sent from this browser. */
+/**
+ * The ledger row for this step, or null: no tag, not a reported step, or already sent from this
+ * browser under this tag. The mark is tag and step together, so a second person's link is counted
+ * too: the ledger records who touched the visit and when, and which link earns credit is decided
+ * from those rows later, not here.
+ */
 export function refStepRow(store: RefStore | null | undefined, event: FunnelEvent, sessionId: () => string = () => crypto.randomUUID()): RefStepRow | null {
   if (!(REF_STEPS as readonly string[]).includes(event)) return null;
   let ref = '';
   try { ref = store?.getItem(REF_KEY) ?? ''; } catch { return null; }
-  if (!REF_RE.test(ref) || refStepsSent(store).includes(event)) return null;
+  if (!REF_RE.test(ref) || refStepsSent(store).includes(`${ref}:${event}`)) return null;
   // The ledger marks a row "converted" when it carries a session id. Only a saved PAI is one.
   return { ref_code: `${ref}:${event}`, source_type: 'share_link', ...(event === 'profile_saved' ? { session_id: sessionId() } : {}) };
 }
@@ -242,13 +247,16 @@ export function refStepRow(store: RefStore | null | undefined, event: FunnelEven
  * request is tried again on the next visit instead of being lost. It never throws and nothing
  * waits on it.
  */
+const refInFlight = new Set<string>(); // a step fired twice before the first answer is one request, not two
 export function refSink(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch): (e: FunnelEvent) => void {
   return (e) => {
     const row = refStepRow(store, e);
-    if (!row || !engineUrl) return;
+    if (!row || !engineUrl || refInFlight.has(row.ref_code)) return;
+    refInFlight.add(row.ref_code);
     void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(row), keepalive: true })
-      .then((r) => { if (r.ok) { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...refStepsSent(store), e])); } catch { /* blocked store */ } } })
-      .catch(() => { /* offline or engine down: counted next time */ });
+      .then((r) => { if (r.ok) { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...refStepsSent(store), row.ref_code])); } catch { /* blocked store */ } } })
+      .catch(() => { /* offline or engine down: counted next time */ })
+      .finally(() => refInFlight.delete(row.ref_code));
   };
 }
 

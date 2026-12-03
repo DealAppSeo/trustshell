@@ -66,7 +66,7 @@ export default function MyPaiPage() {
     });
   }, []);
 
-  const keep = (p: PaiProfile) => { setProfile(p); setSaved(saveProfile(store(), { ...p, lastVisit: new Date().toISOString() })); };
+  const keep = (p: PaiProfile) => { setProfile(p); const ok = saveProfile(store(), { ...p, lastVisit: new Date().toISOString() }); setSaved(ok); return ok; };
 
   async function run(ask: FirstAsk, corrected = false) {
     if ([ask.job, ask.correction ?? ''].some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; }
@@ -213,7 +213,7 @@ export default function MyPaiPage() {
             e.preventDefault();
             const p = { ...profile, paiName: profile.paiName.trim().slice(0, 30), first: profile.first.trim(), nick: profile.nick.trim(), firstJob: job.trim().slice(0, MAX_JOB), ais, never };
             if (!p.paiName) return;
-            keep(p); countEvent(store(), 'profile_saved', refSink(store(), REPID_ENGINE_URL)); setPhase('home');
+            const kept = keep(p); countEvent(store(), 'profile_saved', kept ? refSink(store(), REPID_ENGINE_URL) : undefined); setPhase('home'); // a save that failed is not a saved PAI on the ledger
           }}>
             <p className="text-lg text-slate-200">Rule 1 is written: I advise and draft, and I never act for you. Now make me yours.</p>
             <div>

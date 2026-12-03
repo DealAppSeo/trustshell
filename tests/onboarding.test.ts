@@ -135,7 +135,21 @@ describe('onboarding: counting a shared link', () => {
     sink('tour_view'); await tick();
     sink('tour_view'); await tick();
     expect(calls).toHaveLength(2);
-    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['tour_view']);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:tour_view']);
+  });
+
+  it('counts a second link in the same browser, and one request for a step fired twice at once', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy', [REF_SENT_KEY]: JSON.stringify(['aideaguy:tour_view']) });
+    expect(refStepRow(s, 'tour_view')).toBeNull();
+    s.m.set(REF_KEY, 'friend-b');
+    expect(refStepRow(s, 'tour_view')).toEqual({ ref_code: 'friend-b:tour_view', source_type: 'share_link' });
+    const calls: string[] = [];
+    const post = (async (_u: string, init: any) => { calls.push(init.body); await tick(); return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('tour_view');
+    refSink(s, 'https://e', post)('tour_view');
+    await tick(); await tick();
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:tour_view', 'friend-b:tour_view']);
   });
 
   it('never throws and sends nothing typed: no engine address, a dead network, a blocked store', async () => {
