@@ -77,6 +77,10 @@ export default function PaiPage() {
   */
   const [hasRun, setHasRun] = useState(false);
   const [founderOn, setFounderOn] = useState(false);
+  // The Founder Mode button is for the person building this, not for visitors. It is drawn only
+  // when this browser already has the mode on, or the address carries ?founder. This hides a
+  // control; it is not access control: the mode only tags notes kept in this browser.
+  const [founderShown, setFounderShown] = useState(false);
   const [runsLeft, setRunsLeft] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -93,7 +97,10 @@ export default function PaiPage() {
     let cancelled = false;
     (async () => {
       const on = await founderMode.isOn();
-      if (!cancelled) setFounderOn(on);
+      if (!cancelled) {
+        setFounderOn(on);
+        setFounderShown(on || new URLSearchParams(window.location.search).has('founder'));
+      }
 
       fetchGateStatus()
         .then((s) => {
@@ -374,7 +381,7 @@ export default function PaiPage() {
           </p>
         </div>
 
-        <button
+        {founderShown && <button
           type="button"
           onClick={toggleFounder}
           aria-pressed={founderOn}
@@ -385,7 +392,7 @@ export default function PaiPage() {
           }`}
         >
           Founder Mode {founderOn ? 'ON' : 'off'}
-        </button>
+        </button>}
       </header>
 
       {/* The same "where you are" bar as /bind (2026-10-16): the PAI is step 1 of the agent path. */}
