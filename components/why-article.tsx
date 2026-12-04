@@ -22,7 +22,7 @@ export function WhyArticle({ slug, children }: { slug: WhyQuestion['slug']; chil
             Check a sentence
           </a>
           <a
-            href="/#add-agent"
+            href="/#install"
             className="inline-flex items-center justify-center rounded-lg border border-amber-600 px-5 py-3 text-sm font-bold text-amber-400 hover:bg-amber-600 hover:text-black transition-colors"
           >
             Add it to the agent you already use
