@@ -28,7 +28,10 @@ export function getGateToken(): string | null { return read(TOKEN_KEY); }
 export function getGateEmail(): string | null { return read(EMAIL_KEY); }
 
 export function clearGate(): void {
-  try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(EMAIL_KEY); } catch { /* blocked storage: nothing was kept */ }
+  // Not guarded, on purpose: if a token could not be removed, sign-out did not happen and the
+  // caller must hear about it. A browser that refuses storage never held a token to sign out of.
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(EMAIL_KEY);
   // Signing out of the inbox signs you out of the account it earned. Leaving a
   // live login token behind after a visible "sign out" is the kind of thing
   // people are right to be angry about.
