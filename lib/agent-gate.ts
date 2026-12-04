@@ -19,6 +19,8 @@ const EMAIL_KEY = 'trustshell_gate_email';
 // A browser can refuse storage (cookies blocked, some private modes). That visitor simply has no
 // saved token: it must never throw, because tokenHeader() runs inside every plan request and a
 // throw there was reported to the visitor as "Could not reach the engine".
+// Returning null here grants nothing: a request with no token is an anonymous visitor to the engine,
+// which gives it the smaller daily allowance and decides that itself.
 function read(key: string): string | null {
   try { return typeof window === 'undefined' ? null : window.localStorage.getItem(key); } catch { return null; }
 }
