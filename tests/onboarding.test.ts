@@ -293,6 +293,17 @@ describe('onboarding: a browser that refuses storage', () => {
     });
   }
 
+  // Storage that works, reached the way a browser offers it: on window. This runs under node, which has no
+  // bare localStorage name, so a read that skips window fails here as well as in the refused cases above.
+  it('with working storage the saved token and address are read back and sent', () => {
+    const kept: Record<string, string> = { trustshell_gate_token: 'tok-1', trustshell_gate_email: 'a@b.co' };
+    const working = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => { kept[k] = v; }, removeItem: (k: string) => { delete kept[k]; } };
+    (globalThis as { window?: unknown }).window = { localStorage: working };
+    expect(browserStore()).toBe(working);
+    expect(gate.getGateToken()).toBe('tok-1');
+    expect(gate.getGateEmail()).toBe('a@b.co');
+    expect(gate.tokenHeader()).toEqual({ 'x-agent-gate-token': 'tok-1' });
+  });
   it('no onboarding page hands the bare localStorage name to a helper', () => {
     for (const page of ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/professional/page.tsx', 'app/my-pai/page.tsx']) {
       expect(fs.readFileSync(page, 'utf8')).not.toMatch(/\((?:window\.)?localStorage\s*[,)]/);
