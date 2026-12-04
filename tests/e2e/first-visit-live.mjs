@@ -7,7 +7,8 @@
 // real plan requests to the free model pool on each run. It enters no email address and no
 // payment detail. It is the check the stubbed suites cannot make: that production answers.
 //
-// Exit 0 = every step passed. Exit 1 = a step failed. Exit 2 = NOT_CHECKED (no Playwright).
+// Exit 0 = every step passed and no page reported an error. Exit 1 = a step failed, or a page
+// logged a console error, threw, or got an HTTP 4xx or 5xx. Exit 2 = NOT_CHECKED (no Playwright).
 import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +33,7 @@ async function scenario(name, opts, fn) {
   const step = async (label, f) => {
     const t = Date.now();
     try { const note = await f(); steps.push({ label, ok: true, ms: Date.now() - t, note }); return true; }
-    catch (e) { steps.push({ label, ok: false, ms: Date.now() - t, note: String(e).split('\n')[0].slice(0, 220) }); await page.screenshot({ path: `${OUT}/fail-${name}-${label}.png` }).catch(() => {}); return false; }
+    catch (e) { steps.push({ label, ok: false, ms: Date.now() - t, note: String(e).split('\n')[0].slice(0, 220) }); await page.screenshot({ path: join(OUT, `fail-${name}-${label}`.replace(/[^a-z0-9-]+/gi, '_') + '.png') }).catch((e) => console.log('   ! no screenshot: ' + String(e).split('\n')[0])); return false; }
   };
   try { await fn(page, step); } finally { results.push({ name, steps, problems }); await ctx.close(); }
 }
@@ -148,7 +149,7 @@ let failed = 0;
 for (const r of results) {
   console.log(`\n== ${r.name}`);
   for (const s of r.steps) { if (!s.ok) failed += 1; console.log(`${s.ok ? 'OK  ' : 'FAIL'} ${s.label} (${(s.ms / 1000).toFixed(1)}s)${s.note ? ' — ' + s.note : ''}`); }
-  for (const p of [...new Set(r.problems)]) console.log('   ! ' + p);
+  for (const p of [...new Set(r.problems)]) { failed += 1; console.log('   ! ' + p); }
 }
-console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'}: ${results.reduce((n, r) => n + r.steps.length, 0)} steps, ${failed} failed, against ${BASE}`);
+console.log(`\n${failed === 0 ? 'PASS' : 'FAIL'}: ${results.reduce((n, r) => n + r.steps.length, 0)} steps, ${failed} failures (failed steps plus page errors), against ${BASE}`);
 process.exit(failed === 0 ? 0 : 1);
