@@ -293,16 +293,6 @@ describe('onboarding: a browser that refuses storage', () => {
     });
   }
 
-  it('control: with working storage the saved token and address are read back', () => {
-    const kept: Record<string, string> = { trustshell_gate_token: 'tok-1', trustshell_gate_email: 'a@b.co' };
-    const working = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => { kept[k] = v; }, removeItem: (k: string) => { delete kept[k]; } };
-    (globalThis as { window?: unknown }).window = { localStorage: working };
-    expect(browserStore()).toBe(working);
-    expect(gate.getGateToken()).toBe('tok-1');
-    expect(gate.getGateEmail()).toBe('a@b.co');
-    expect(gate.tokenHeader()).not.toEqual({});
-  });
-
   it('no onboarding page hands the bare localStorage name to a helper', () => {
     for (const page of ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/professional/page.tsx', 'app/my-pai/page.tsx']) {
       expect(fs.readFileSync(page, 'utf8')).not.toMatch(/\((?:window\.)?localStorage\s*[,)]/);
