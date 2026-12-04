@@ -208,10 +208,88 @@ export function shareText(link: string): string {
   return `I thought of you. This asks one thing you want help with and gives you a first plan in a few minutes: ${link}`;
 }
 
+// --- counting a shared link -----------------------------------------------------------------------
+
+/**
+ * A visit that arrived on someone's link (`?ref=<tag>`) reports three steps to the engine's
+ * referral ledger, so "how many PAIs came from this link" has an answer on the server. A row is
+ * the tag, the step and the time. It never carries anything a person typed, a name or an email
+ * address, and a visit with no tag sends nothing. The privacy page says the same (#my-pai).
+ */
+export const REF_STEPS = ['tour_view', 'first_result_shown', 'profile_saved'] as const;
+export const REF_SENT_KEY = 'trustshell.ref-sent.v1';
+export const REF_TRACK_PATH = '/api/v1/track';
+
+type RefStore = Pick<Storage, 'getItem' | 'setItem'>;
+export type RefStepRow = { ref_code: string; source_type: 'share_link'; session_id?: string };
+
+function refStepsSent(store: RefStore | null | undefined): string[] {
+  try { const v = JSON.parse(store?.getItem(REF_SENT_KEY) || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+
+/**
+ * The ledger row for this step, or null: no tag, not a reported step, or already sent from this
+ * browser under this tag. The mark is tag and step together, so a second person's link is counted
+ * too: the ledger records who touched the visit and when, and which link earns credit is decided
+ * from those rows later, not here.
+ */
+export function refStepRow(store: RefStore | null | undefined, event: FunnelEvent, sessionId: () => string = () => crypto.randomUUID()): RefStepRow | null {
+  if (!(REF_STEPS as readonly string[]).includes(event)) return null;
+  let ref = '';
+  try { ref = store?.getItem(REF_KEY) ?? ''; } catch { return null; }
+  if (!REF_RE.test(ref) || refStepsSent(store).includes(`${ref}:${event}`)) return null;
+  // The ledger marks a row "converted" when it carries a session id. Only a saved PAI is one.
+  return { ref_code: `${ref}:${event}`, source_type: 'share_link', ...(event === 'profile_saved' ? { session_id: sessionId() } : {}) };
+}
+
+/**
+ * Sending. Before a row is posted its code is written to the browser as pending ("?" in front),
+ * and the "?" is removed only after the engine accepted it. A request that failed therefore stays
+ * pending, and refRetry sends it again on a later visit: a saved PAI happens once, so without this
+ * a single failed request would lose the count for good. Nothing here throws or is waited on.
+ */
+const PENDING = '?';
+const refInFlight = new Set<string>(); // a step fired twice before the first answer is one request, not two
+const setMarks = (store: RefStore | null | undefined, marks: string[]) => { try { store?.setItem(REF_SENT_KEY, JSON.stringify([...new Set(marks)])); } catch { /* blocked store */ } };
+
+// A pending mark is "?<tag>:<step>" and, for a saved PAI, "#<id>" after it, so a retry sends the
+// same id as the first attempt: if the engine recorded the row and only its answer was lost, the
+// second row carries the same session id instead of looking like a second saved PAI.
+const pendingOf = (store: RefStore | null | undefined, refCode: string) => refStepsSent(store).find((m) => m === PENDING + refCode || m.startsWith(`${PENDING}${refCode}#`));
+
+function refSend(store: RefStore | null | undefined, engineUrl: string, row: RefStepRow, post: typeof fetch): void {
+  if (!engineUrl || refInFlight.has(row.ref_code)) return;
+  refInFlight.add(row.ref_code);
+  const earlier = pendingOf(store, row.ref_code);
+  const mark = earlier ?? PENDING + row.ref_code + (row.session_id ? `#${row.session_id}` : '');
+  const sid = mark.split('#')[1];
+  const body: RefStepRow = { ref_code: row.ref_code, source_type: 'share_link', ...(sid ? { session_id: sid } : {}) };
+  if (!earlier) setMarks(store, [...refStepsSent(store), mark]);
+  // Written only while the pending mark is still there: after Delete everything it is gone, and a
+  // late answer must not put a mark back.
+  const accepted = (r: Response) => { const marks = refStepsSent(store); if (r.ok && marks.includes(mark)) setMarks(store, [...marks.filter((m) => m !== mark), row.ref_code]); };
+  const staysPending = () => undefined; // offline or engine down: the pending mark is the record, refRetry acts on it
+  void post(`${engineUrl.replace(/\/+$/, '')}${REF_TRACK_PATH}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true })
+    .then(accepted, staysPending).finally(() => refInFlight.delete(row.ref_code));
+}
+
+/** A sink for countEvent: posts the step's row if it is one of the three and not yet sent under this tag. */
+export function refSink(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch): (e: FunnelEvent) => void {
+  return (e) => { const row = refStepRow(store, e); if (row) refSend(store, engineUrl, row, post); };
+}
+
+/** Sends again every row still pending in this browser. Call it when a page opens. */
+export function refRetry(store: RefStore | null | undefined, engineUrl: string, post: typeof fetch = fetch): void {
+  for (const m of refStepsSent(store)) {
+    if (m.startsWith(PENDING)) refSend(store, engineUrl, { ref_code: m.slice(PENDING.length).split('#')[0], source_type: 'share_link' }, post);
+  }
+}
+
 /** Everything this path keeps in the browser besides the profile. Delete everything removes all of it. */
 export const MY_REF_KEY = 'trustshell.my-ref.v1';
 export function forgetOnboarding(store: Pick<Storage, 'removeItem'> | null | undefined): void {
-  for (const k of [COUNTS_KEY, REF_KEY, MY_REF_KEY, PRO_SENT_KEY]) { try { store?.removeItem(k); } catch { /* blocked store */ } }
+  refInFlight.clear(); // a step reached again after the delete is a new count, not a repeat of one still in flight
+  for (const k of [COUNTS_KEY, REF_KEY, MY_REF_KEY, PRO_SENT_KEY, REF_SENT_KEY]) { try { store?.removeItem(k); } catch { /* blocked store */ } }
 }
 
 // --- the gift class -----------------------------------------------------------------------------

@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, OnboardingBar } from '@/components/onboarding-bar';
-import { LEAVING_REASONS, REF_KEY, TAGLINE, TOUR, countEvent, readRef } from '@/lib/onboarding';
+import { LEAVING_REASONS, REF_KEY, TAGLINE, TOUR, countEvent, readRef, refRetry, refSink } from '@/lib/onboarding';
+import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 
 /**
  * The short tour: one question and one answer per screen, two buttons, nothing else to decide.
@@ -23,7 +24,8 @@ export default function WelcomePage() {
     read();
     const ref = readRef(window.location.search);
     try { if (ref) localStorage.setItem(REF_KEY, ref); } catch { /* blocked storage: the visit still works */ }
-    countEvent(localStorage, 'tour_view');
+    refRetry(localStorage, REPID_ENGINE_URL);
+    countEvent(localStorage, 'tour_view', refSink(localStorage, REPID_ENGINE_URL));
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);
   }, []);

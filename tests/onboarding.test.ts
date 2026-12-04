@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BANNED, COUNTS_KEY, EVENTS, LEAVING_REASONS, TOUR, bannedIn, countEvent, firstResultPrompt, isCrisis, newRefId, proLeadRow,
-  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY,
+  readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY, REF_SENT_KEY, REF_STEPS, REF_TRACK_PATH, refRetry, refStepRow, refSink,
 } from '../lib/onboarding';
 
 const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx'];
@@ -86,7 +86,7 @@ describe('onboarding: counting', () => {
     expect(Object.keys(JSON.parse(s.m.get(COUNTS_KEY)!)).every((k) => (EVENTS as readonly string[]).includes(k))).toBe(true);
   });
   it('Delete everything leaves no count, ref or sent marker behind', () => {
-    const m = new Map<string, string>([[COUNTS_KEY, '{}'], [REF_KEY, 'a'], [MY_REF_KEY, 'b'], ['trustshell.pro-sent.v1', 'c'], ['other', 'kept']]);
+    const m = new Map<string, string>([[COUNTS_KEY, '{}'], [REF_KEY, 'a'], [MY_REF_KEY, 'b'], ['trustshell.pro-sent.v1', 'c'], [REF_SENT_KEY, '[]'], ['other', 'kept']]);
     forgetOnboarding({ removeItem: (k: string) => void m.delete(k) });
     expect([...m.keys()]).toEqual(['other']);
   });
@@ -99,6 +99,119 @@ describe('onboarding: counting', () => {
     for (const r of LEAVING_REASONS) expect(EVENTS).toContain(`exit_${r.id}`);
     expect(() => countEvent(null, 'tour_view', () => { throw new Error('sink down'); })).not.toThrow();
     expect(readCounts({ getItem: () => 'not json', setItem: () => {} })).toEqual({});
+  });
+});
+
+describe('onboarding: counting a shared link', () => {
+  const mem = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('a visit with no tag, or with a tag we would not write, sends nothing', () => {
+    expect(refStepRow(mem(), 'tour_view')).toBeNull();
+    expect(refStepRow(mem({ [REF_KEY]: 'Bad Tag!' }), 'tour_view')).toBeNull();
+  });
+
+  it('reports only the three steps, as tag and step, and marks only a saved PAI as converted', () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    expect(REF_STEPS).toEqual(['tour_view', 'first_result_shown', 'profile_saved']);
+    expect(refStepRow(s, 'tour_view')).toEqual({ ref_code: 'aideaguy:tour_view', source_type: 'share_link' });
+    expect(refStepRow(s, 'first_result_shown')).toEqual({ ref_code: 'aideaguy:first_result_shown', source_type: 'share_link' });
+    expect(refStepRow(s, 'profile_saved', () => 'sid')).toEqual({ ref_code: 'aideaguy:profile_saved', source_type: 'share_link', session_id: 'sid' });
+    for (const e of ['share_tap', 'first_result_corrected', 'exit_cost'] as const) expect(refStepRow(s, e)).toBeNull();
+  });
+
+  it('sends a step once: marked after the engine accepts it, tried again after a failure', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    const calls: Array<[string, any]> = [];
+    let ok = false;
+    const post = (async (u: string, init: any) => { calls.push([u, init]); return { ok } as Response; }) as unknown as typeof fetch;
+    const sink = refSink(s, 'https://engine.example/', post);
+    sink('tour_view'); await tick();
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toBe('https://engine.example' + REF_TRACK_PATH);
+    expect(JSON.parse(calls[0][1].body)).toEqual({ ref_code: 'aideaguy:tour_view', source_type: 'share_link' });
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['?aideaguy:tour_view']); // refused: pending, so it goes again
+    ok = true;
+    sink('tour_view'); await tick();
+    sink('tour_view'); await tick();
+    expect(calls).toHaveLength(2);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:tour_view']);
+  });
+
+  it('counts a second link in the same browser, and one request for a step fired twice at once', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy', [REF_SENT_KEY]: JSON.stringify(['aideaguy:tour_view']) });
+    expect(refStepRow(s, 'tour_view')).toBeNull();
+    s.m.set(REF_KEY, 'friend-b');
+    expect(refStepRow(s, 'tour_view')).toEqual({ ref_code: 'friend-b:tour_view', source_type: 'share_link' });
+    const calls: string[] = [];
+    const post = (async (_u: string, init: any) => { calls.push(init.body); await tick(); return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('tour_view');
+    refSink(s, 'https://e', post)('tour_view');
+    await tick(); await tick();
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:tour_view', 'friend-b:tour_view']);
+  });
+
+  it('never throws and sends nothing typed: no engine address, a dead network, a blocked store', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    const down = (async () => { throw new Error('offline'); }) as unknown as typeof fetch;
+    expect(() => refSink(s, '', down)('tour_view')).not.toThrow();
+    expect(() => refSink(s, 'https://e', down)('tour_view')).not.toThrow();
+    expect(() => refSink({ getItem: () => { throw new Error('blocked'); }, setItem: () => {} }, 'https://e', down)('tour_view')).not.toThrow();
+    await tick();
+    expect(() => refSink(s, 'https://e', down)('my secret answer' as never)).not.toThrow();
+  });
+});
+
+describe('onboarding: a count whose request failed', () => {
+  const mem = (init: Record<string, string> = {}) => { const m = new Map(Object.entries(init)); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  it('a saved PAI whose request failed is sent again on a later visit, once', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    const bodies: any[] = [];
+    let up = false;
+    const post = (async (_u: string, init: any) => { if (!up) throw new Error('offline'); bodies.push(JSON.parse(init.body)); return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('profile_saved'); await tick();
+    const [pending] = JSON.parse(s.m.get(REF_SENT_KEY)!) as string[];
+    expect(pending).toMatch(/^\?aideaguy:profile_saved#.+/);
+    up = true;
+    refRetry(s, 'https://e', post); await tick();
+    refRetry(s, 'https://e', post); await tick();
+    // the retry carries the id the first attempt made, not a new one
+    expect(bodies).toEqual([{ ref_code: 'aideaguy:profile_saved', source_type: 'share_link', session_id: pending.split('#')[1] }]);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['aideaguy:profile_saved']);
+  });
+
+  it('an answer that arrives after Delete everything writes nothing back', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    const post = (async () => { await tick(); return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('tour_view');
+    forgetOnboarding({ removeItem: (k: string) => void s.m.delete(k) } as never);
+    await tick(); await tick();
+    expect(s.m.has(REF_SENT_KEY)).toBe(false);
+  });
+
+  it('the same step reached again right after Delete everything is posted and kept as pending', async () => {
+    const s = mem({ [REF_KEY]: 'aideaguy' });
+    let calls = 0;
+    const post = (async () => { calls += 1; await tick(); await tick(); return { ok: false } as Response; }) as unknown as typeof fetch;
+    refSink(s, 'https://e', post)('tour_view');
+    forgetOnboarding({ removeItem: (k: string) => void s.m.delete(k) } as never);
+    s.m.set(REF_KEY, 'aideaguy');
+    refSink(s, 'https://e', post)('tour_view');
+    expect(calls).toBe(2);
+    expect(JSON.parse(s.m.get(REF_SENT_KEY)!)).toEqual(['?aideaguy:tour_view']);
+    await tick(); await tick(); await tick();
+  });
+
+  it('posts nothing when the site has no engine address', async () => {
+    let calls = 0;
+    const post = (async () => { calls += 1; return { ok: true } as Response; }) as unknown as typeof fetch;
+    refSink(mem({ [REF_KEY]: 'aideaguy' }), '', post)('tour_view'); await tick();
+    expect(calls).toBe(0);
+    refSink(mem({ [REF_KEY]: 'aideaguy' }), 'https://e', post)('tour_view'); await tick();
+    expect(calls).toBe(1); // the same call with an address does post, so the zero above is the guard
   });
 });
 
