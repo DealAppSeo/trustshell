@@ -270,7 +270,7 @@ describe('onboarding: Professional enquiries', () => {
 
 describe('onboarding: a browser that refuses storage', () => {
   const fs = require('fs') as typeof import('fs');
-  const { browserStore } = require('../lib/onboarding') as typeof import('../lib/onboarding');
+  const { browserStore, countEvent } = require('../lib/onboarding') as typeof import('../lib/onboarding');
   const gate = require('../lib/agent-gate') as typeof import('../lib/agent-gate');
   const boom = () => { throw new Error('SecurityError'); };
   const refusals: Record<string, object> = {
@@ -283,13 +283,25 @@ describe('onboarding: a browser that refuses storage', () => {
     it(`${how}: the plan request still gets its headers and nothing throws`, () => {
       (globalThis as { window?: unknown }).window = win;
       (globalThis as { localStorage?: unknown }).localStorage = undefined;
-      // the first refusal gives no store at all; the second gives one whose calls throw
-      if (how.startsWith('reading')) expect(browserStore()).toBeNull(); else expect(browserStore()).not.toBeNull();
+      // what each page now does on open: this line threw before the page passed browserStore()
+      let sunk = 0;
+      expect(() => countEvent(browserStore(), 'tour_view', () => { sunk += 1; })).not.toThrow();
+      expect(sunk).toBe(1);
       expect(gate.getGateToken()).toBeNull();
       expect(gate.getGateEmail()).toBeNull();
       expect(gate.tokenHeader()).toEqual({});
     });
   }
+
+  it('control: with working storage the saved token and address are read back', () => {
+    const kept: Record<string, string> = { trustshell_gate_token: 'tok-1', trustshell_gate_email: 'a@b.co' };
+    const working = { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => { kept[k] = v; }, removeItem: (k: string) => { delete kept[k]; } };
+    (globalThis as { window?: unknown }).window = { localStorage: working };
+    expect(browserStore()).toBe(working);
+    expect(gate.getGateToken()).toBe('tok-1');
+    expect(gate.getGateEmail()).toBe('a@b.co');
+    expect(gate.tokenHeader()).not.toEqual({});
+  });
 
   it('no onboarding page hands the bare localStorage name to a helper', () => {
     for (const page of ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/professional/page.tsx', 'app/my-pai/page.tsx']) {
