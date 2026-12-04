@@ -81,6 +81,7 @@ const ENDPOINTS = [
   { path: '/api/version', status: [200] },
   { path: '/api/agent-leaderboard', status: [200] },
   { path: '/api/hal-providers', status: [200] },
+  { path: '/api/lab/try', status: [405] }, // POST only: a GET must be refused, not answered
   { path: '/b/walk/cmo', status: [404] },
   { path: '/robots.txt', status: [200] },
   { path: '/sitemap.xml', status: [200] },
@@ -88,14 +89,14 @@ const ENDPOINTS = [
   { path: '/favicon.ico', status: [200] },
   { path: '/llms.txt', status: [200] },
 ];
-const HANDLER_ROUTES = ['/api/agent-leaderboard', '/api/hal-providers', '/api/version', '/b/[key]/[role]'];
+const HANDLER_ROUTES = ['/api/agent-leaderboard', '/api/hal-providers', '/api/lab/try', '/api/version', '/b/[key]/[role]'];
 
 /**
  * Known-and-accepted noise. Each entry says WHY, so it cannot quietly become a silencer. Empty is the goal.
  * { kind: 'console'|'http'|'requestfailed'|'pageerror', match: RegExp on the detail, route?: exact path, why }
  */
 /** Routes that are a deliberate 404 on production (VERCEL_ENV=production) and a page everywhere else. */
-const PREVIEW_ONLY = new Set(['/lab/talk']);
+const PREVIEW_ONLY = new Set(['/lab/talk', '/lab/test-agent']);
 
 const EXPECTED = [
   // /settings "Look it up" asks the engine for an agent it has never seen (the walk types the all-zero UUID). 404 is the engine's
@@ -236,7 +237,8 @@ const PAGE_PROBE = () => {
     if (loading.length >= 3) break;
     if (el.children.length === 0 && LOADING.test(el.textContent || '') && visible(el)) loading.push((el.textContent || '').trim());
   }
-  for (const el of document.querySelectorAll('[aria-busy="true"], [role="progressbar"], .animate-spin')) {
+  // A progress bar that states its value ("step 2 of 5") is a position, not a wait. Only one with no value is a spinner.
+  for (const el of document.querySelectorAll('[aria-busy="true"], [role="progressbar"]:not([aria-valuenow]), .animate-spin')) {
     if (visible(el) && loading.length < 3) loading.push(`spinner ${label(el)}`);
   }
 
