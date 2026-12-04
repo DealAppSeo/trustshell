@@ -906,8 +906,9 @@ let dealReceipt = null; // the public receipt JSON, reused by leg 2 as its point
 
 // 3. THE zkRepID ANCHOR. The sample agent's latest real proof must verify CLIENT-SIDE with the
 // verifier a stranger installs, and the EAS attestation it names must resolve on Base Sepolia:
-// unexpired, unrevoked, under the pinned schema, by the pinned attester, about the same agent and
-// tier, attested no earlier than the proof and within 7 days by its block time.
+// unexpired, unrevoked, under the pinned schema, by the pinned attester, attested no earlier than
+// the proof and within 7 days by its block time. The agent and tier written in the attestation are
+// the batch's first proof, so they are reported, not required to match (onchain-checks.mjs checkAnchor).
 //
 // WHAT THIS DOES NOT CHECK, stated so the MEASURED cannot be over-read: the attestation is a BATCH
 // anchor (schema repid-real-proof-batch-v1: agentId, tier, merkleRoot, repidSnapshot, proofType,
@@ -941,12 +942,12 @@ let dealReceipt = null; // the public receipt JSON, reused by leg 2 as its point
       const evidence = {
         agent: AGENT, verifier: verifierVersion, uid, proof_created_at: pr.created_at,
         attested_at: att ? new Date(Number(att.time) * 1000).toISOString() : null, attester: att?.attester ?? null,
-        schema_uid: att?.schema ?? null, proof_type: c.payload?.[4] ?? null, batch_inclusion: 'NOT_CHECKED (no inclusion path served)',
+        schema_uid: att?.schema ?? null, proof_type: c.payload?.[4] ?? null, batch_representative: c.representative, batch_inclusion: 'NOT_CHECKED (no inclusion path served)',
       };
       if (c.wrong.length) record('onchain.zkrepid_eas_anchor', 'FAILED', c.wrong.join('; '), evidence);
       else record('onchain.zkrepid_eas_anchor', 'MEASURED',
         `${AGENT}'s latest proof verified client-side by @hyperdag/proof-verifier ${verifierVersion ?? '(version unread)'}; EAS ${short(uid)} resolves on Base Sepolia: ` +
-        `unexpired, unrevoked, pinned schema and attester, same agent and tier, attested ${evidence.attested_at} (${c.ageD.toFixed(1)}d ago); batch inclusion not checked`, evidence);
+        `unexpired, unrevoked, pinned schema and attester, batch led by ${c.representative}, attested ${evidence.attested_at} (${c.ageD.toFixed(1)}d ago); batch inclusion not checked`, evidence);
     } catch (e) {
       record('onchain.zkrepid_eas_anchor', 'FAILED', String(e.message).slice(0, 200));
     }
