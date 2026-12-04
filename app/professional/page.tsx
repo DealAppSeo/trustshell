@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { BTN_MAIN, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { SIGNUP_TABLE } from '@/components/gateway-join';
 import { createClient } from '@/lib/supabase';
-import { MAX_PRO_NOTE, PRO_MAIL_PATH, PRO_SENT_KEY, REF_KEY, ackWasSent, countEvent, proLeadRow } from '@/lib/onboarding';
+import { MAX_PRO_NOTE, PRO_MAIL_PATH, PRO_SENT_KEY, REF_KEY, ackWasSent, browserStore, countEvent, proLeadRow } from '@/lib/onboarding';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 
 type Status = 'idle' | 'sending' | 'saved' | 'failed';
@@ -37,7 +37,7 @@ export default function ProfessionalPage() {
       const { error } = await createClient().from(SIGNUP_TABLE).insert(row);
       if (error) throw new Error('refused');
       try { localStorage.setItem(PRO_SENT_KEY, row.email); } catch { /* blocked storage */ }
-      countEvent(localStorage, 'professional_lead_received');
+      countEvent(browserStore(), 'professional_lead_received');
       setStatus('saved');
       // The record above is what counts. The confirmation email is extra: if the engine is off, slow or
       // in test mode, the page keeps saying no email was sent, which is then true.
@@ -51,7 +51,7 @@ export default function ProfessionalPage() {
         } catch { /* no email went out; the page already says so */ }
       }
     } catch {
-      countEvent(localStorage, 'professional_lead_failed');
+      countEvent(browserStore(), 'professional_lead_failed');
       setStatus('failed');
     }
   }

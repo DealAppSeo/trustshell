@@ -16,17 +16,22 @@ const ENGINE_URL =
 const TOKEN_KEY = 'trustshell_gate_token';
 const EMAIL_KEY = 'trustshell_gate_email';
 
-export function getGateToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(TOKEN_KEY);
+// A browser can refuse storage (cookies blocked, some private modes). That visitor simply has no
+// saved token: it must never throw, because tokenHeader() runs inside every plan request and a
+// throw there was reported to the visitor as "Could not reach the engine".
+// Returning null here grants nothing: a request with no token is an anonymous visitor to the engine,
+// which gives it the smaller daily allowance and decides that itself.
+function read(key: string): string | null {
+  try { return typeof window === 'undefined' ? null : window.localStorage.getItem(key); } catch { return null; }
 }
 
-export function getGateEmail(): string | null {
-  if (typeof window === 'undefined') return null;
-  return localStorage.getItem(EMAIL_KEY);
-}
+export function getGateToken(): string | null { return read(TOKEN_KEY); }
+
+export function getGateEmail(): string | null { return read(EMAIL_KEY); }
 
 export function clearGate(): void {
+  // Not guarded, on purpose: if a token could not be removed, sign-out did not happen and the
+  // caller must hear about it. A browser that refuses storage never held a token to sign out of.
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(EMAIL_KEY);
   // Signing out of the inbox signs you out of the account it earned. Leaving a
