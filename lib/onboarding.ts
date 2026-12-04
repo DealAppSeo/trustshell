@@ -79,7 +79,9 @@ export const TOUR: TourScreen[] = [
 export const BANNED = [
   'earn money', 'make money', 'income', 'financial freedom', 'passive income', 'get rich', 'quit your job',
   'guaranteed', 'science-based', 'powered by trustshell', 'no lock-in', 'pay as you go', '90%', 'verified by',
-  'repid', 'wallet', 'testnet', 'usdc', 'stake', 'on-chain',
+  // 'repid' was on this list until 2026-12-04, when the PAI page began showing its public record under
+  // that name (Sean's brief for the first PAI loop). The words around it stay plain.
+  'wallet', 'testnet', 'usdc', 'stake', 'on-chain',
 ] as const;
 
 export function bannedIn(text: string): string[] {
@@ -108,7 +110,7 @@ export const NAME_IDEAS = ['Juno', 'Sage', 'Atlas'] as const;
 
 export const MAX_JOB = 300;
 
-export interface FirstAsk { job: string; ais: readonly string[]; never: readonly string[]; correction?: string; before?: string; called?: string }
+export interface FirstAsk { job: string; ais: readonly string[]; never: readonly string[]; correction?: string; before?: string; called?: string; progress?: string; lessons?: readonly string[] }
 
 /**
  * The words sent to the model for the first result. Built from the visitor's own answers and
@@ -122,7 +124,9 @@ export function firstResultPrompt(a: FirstAsk): string {
     a.called ? `The person likes to be called ${a.called}.` : '',
     `What they want help with: ${a.job.trim().slice(0, MAX_JOB)}`,
     uses.length ? `AI tools they already use: ${uses.join(', ')}.` : 'They do not use an AI tool yet.',
+    a.progress?.trim() ? `What they would count as progress: ${a.progress.trim().slice(0, MAX_JOB)}` : '',
     a.never.length ? `Rules they set for you: ${a.never.join('; ')}.` : '',
+    a.lessons?.length ? `Lessons they have approved for any AI they use: ${a.lessons.map((l) => l.slice(0, 160)).join(' | ')}` : '',
     a.before ? `Your earlier answer was:\n${a.before.slice(0, 1200)}` : '',
     a.correction ? `They corrected you: ${a.correction.trim().slice(0, MAX_JOB)}\nWrite the answer again with that fixed.` : '',
     'Answer with exactly these three parts:',
@@ -152,6 +156,7 @@ export function isCrisis(text: string): boolean {
 export const EVENTS = [
   'tour_view', 'tour_more', 'tour_get_pai', 'choice_personal', 'choice_professional', 'interview_started',
   'first_result_shown', 'first_result_corrected', 'profile_saved', 'return_resumed', 'export_click', 'delete_click',
+  'pai_id_created', 'talk_done', 'draft_checked', 'lesson_saved', 'prompt_copied', 'checkin_saved',
   'share_tap', 'gift_tap', 'email_code_sent', 'email_verified', 'professional_lead_received', 'professional_lead_failed', 'crisis_pause',
   ...LEAVING_REASONS.map((r) => `exit_${r.id}` as const),
 ] as const;

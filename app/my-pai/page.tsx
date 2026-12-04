@@ -3,75 +3,136 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
+import { DraftCheck } from '@/components/pai/draft-check';
+import { Interview, type Kept } from '@/components/pai/interview';
+import { RecordCard } from '@/components/pai/record-card';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
+import { localDb } from '@/lib/db';
 import {
   AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refRetry, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
   type FirstAsk,
 } from '@/lib/onboarding';
+import { buildPaiExport, parsePaiExport, PAI_EXPORT_WARNING } from '@/lib/pai-export';
+import { outcomeChoices, scriptedStep } from '@/lib/pai-interview';
 import {
-  FIELDS, calledName, deleteAll, deleteField, emptyProfile, exportProfile, loadProfile, parseProfile, saveProfile,
+  FIELDS, addLog, calledName, deleteAll, deleteField, emptyProfile, loadProfile, saveProfile,
   type Field, type PaiProfile,
 } from '@/lib/pai-profile';
+import { createPaiId, receiptOf, type SignedReceipt } from '@/lib/pai-receipt';
 import { REPID_ENGINE_URL, engineFetch } from '@/lib/repid-engine';
 
-type Phase = 'load' | 'intro' | 'ask' | 'result' | 'name' | 'home';
+type Phase = 'load' | 'intro' | 'name' | 'talk' | 'act' | 'result' | 'home';
+const RECEIPTS_KEY = 'trustshell.pai-receipts.v1';
 const LABEL: Record<Field, string> = {
-  paiName: "Your PAI's name", first: 'Your first name', nick: 'What it calls you', ais: 'AI tools you use', firstJob: 'First thing you wanted help with',
+  paiName: "Your PAI's name", first: 'Your first name', nick: 'What it calls you', ais: 'The AI you paste into', firstJob: 'What you asked for help with',
   never: 'Rules you set', superpower: 'Your one-line strength', habits: 'Habits', energy: 'What gives you energy',
+  talk: 'Your interview answers', ikigai: 'Your working statement', experiment: 'Your experiment for this week', outcome: 'The outcome you chose', progress: 'What counts as progress',
+  lessons: 'Lessons you approved', checkins: 'Your check-ins', log: 'Private progress',
 };
 const shown = (p: PaiProfile, f: Field): string => {
-  const v = p[f];
   if (f === 'habits') return p.habits.map((h) => `${h.kind}: ${h.text}`).join('; ');
+  if (f === 'talk') return [p.talk.gives, p.talk.asked, p.talk.who, p.talk.change, p.talk.followA].filter((s) => s.trim()).join(' · ');
+  if (f === 'lessons') return p.lessons.map((l) => l.text).join(' · ');
+  if (f === 'checkins') return p.checkins.map((c) => `${c.at.slice(0, 10)}: ${c.tried}`).join(' · ');
+  if (f === 'log') return p.log.length ? `${p.log.length} line${p.log.length === 1 ? '' : 's'}` : '';
+  const v = p[f];
   return Array.isArray(v) ? v.join('; ') : String(v);
 };
 const store = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 const gift = giftLink(GIFT_URL, null);
+/** Stored receipts, each re-checked for shape and for naming this ID: a hand-edited store draws nothing. */
+const readReceipts = (agentId: string): SignedReceipt[] => { try { const v = JSON.parse(store()?.getItem(RECEIPTS_KEY) || '[]'); return Array.isArray(v) ? v.flatMap((r) => receiptOf(r, agentId) ?? []) : []; } catch { return []; } };
+const AI_LINK: Record<string, string> = { ChatGPT: 'https://chatgpt.com/', Claude: 'https://claude.ai/new', Gemini: 'https://gemini.google.com/app', Copilot: 'https://copilot.microsoft.com/' };
 
 /**
- * The Personal AI interview: one thing you want help with, a first plan, a chance to correct it,
- * then a name. Nothing is asked for before the first plan is on screen. What the PAI keeps is saved
- * in this browser only (lib/pai-profile.ts); the words of a request go to the engine and one
- * outside model, which the page says before the first question. Every answer is plain text.
+ * The first PAI loop, in a browser and nothing else: make a PAI with a public ID, a short interview,
+ * one next step, one draft checked and the lesson carried forward, and the record that shows what
+ * somebody else has checked. No extension, no terminal, no key and no payment details.
+ *
+ * WHERE THINGS GO, and the page says each before it happens:
+ *   - making the PAI asks the engine for a public ID. A random name is sent; nothing the person typed.
+ *   - the interview and the draft check are scripts that run here and send nothing.
+ *   - a plan sends the words of that request to the engine and one outside model.
+ *   - what the PAI remembers is saved in this browser only (lib/pai-profile.ts); the key for the
+ *     public ID is saved here too (lib/db.ts) and travels in the backup file.
+ * Every answer is shown as plain text.
  */
 export default function MyPaiPage() {
   const [phase, setPhase] = useState<Phase>('load');
   const [profile, setProfile] = useState<PaiProfile>(() => emptyProfile());
   const [saved, setSaved] = useState(true);
   const [adult, setAdult] = useState(false);
+  const [agent, setAgent] = useState<{ id: string; apiKey?: string; createdAt: number } | null>(null);
+  const [receipts, setReceipts] = useState<SignedReceipt[]>([]);
+  const [making, setMaking] = useState(false);
+  const [idNote, setIdNote] = useState('');
   const [job, setJob] = useState('');
+  const [own, setOwn] = useState('');
+  const [progress, setProgress] = useState('');
   const [ais, setAis] = useState<string[]>([]);
   const [never, setNever] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState('');
   const [model, setModel] = useState('');
+  const [scripted, setScripted] = useState<{ step: string; prompt: string } | null>(null);
   const [fixing, setFixing] = useState(false);
   const [fix, setFix] = useState('');
   const [paused, setPaused] = useState(false);
   const [note, setNote] = useState('');
+  const [copied, setCopied] = useState('');
+  const [checkin, setCheckin] = useState({ tried: '', happened: '', change: '' });
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [mail, setMail] = useState<'idle' | 'sent' | 'done' | 'failed'>('idle');
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const findAgent = async (id: string) => {
+    if (!id) return null;
+    try { const a = (await localDb.getAgents()).find((x) => x.id === id); return a ? { id: a.id, apiKey: a.apiKey, createdAt: a.createdAt } : { id, createdAt: Date.now() }; } catch { return { id, createdAt: Date.now() }; }
+  };
+
   useEffect(() => {
     // After the first paint, as /pai does: storage is read in the browser only.
-    void Promise.resolve().then(() => {
+    void Promise.resolve().then(async () => {
       refRetry(store(), REPID_ENGINE_URL); // a count whose request failed last time
       const p = loadProfile(store());
       if (p && p.paiName) {
-        setProfile(p);
+        setProfile(p); setAis(p.ais); setNever(p.never); setReceipts(readReceipts(p.agentId));
+        setAgent(await findAgent(p.agentId));
         setPhase('home');
         countEvent(store(), 'return_resumed');
       } else setPhase('intro');
     });
   }, []);
 
-  const keep = (p: PaiProfile) => { setProfile(p); const ok = saveProfile(store(), { ...p, lastVisit: new Date().toISOString() }); setSaved(ok); return ok; };
+  const live = useRef(profile); // what was last kept, for a handler that finishes after a slow request
+  const keep = (p: PaiProfile) => { live.current = p; setProfile(p); const ok = saveProfile(store(), { ...p, lastVisit: new Date().toISOString() }); setSaved(ok); return ok; };
+
+  /** Ask the engine for a public ID. A failure is said plainly and never stops the walk. */
+  async function makeId(p: PaiProfile): Promise<PaiProfile> {
+    setMaking(true); setIdNote('');
+    const made = await createPaiId();
+    setMaking(false);
+    if (!made.ok) {
+      setIdNote(made.why === 'limit' ? 'The engine has made as many new IDs as it allows from this connection for now, so your PAI has no public ID yet. Everything else works, and you can ask again later from the record box.'
+        : made.why === 'no_engine' ? 'This copy of the site has no engine address, so your PAI has no public ID.'
+          : 'The engine could not be reached, so your PAI has no public ID yet. Everything else works, and you can ask again from the record box.');
+      return p;
+    }
+    const a = { id: made.id, apiKey: made.apiKey, createdAt: Date.now() };
+    try { await localDb.saveAgent({ id: a.id, name: p.paiName || 'My PAI', description: 'Personal AI created in the browser.', createdAt: a.createdAt, totalPrompts: 0, lastUsedAt: a.createdAt, apiKey: a.apiKey }); }
+    catch { setIdNote('This browser would not store the key for your public ID, so it will be lost when you close the page. Download a backup now.'); }
+    setAgent(a);
+    countEvent(store(), 'pai_id_created');
+    return { ...p, agentId: a.id };
+  }
 
   async function run(ask: FirstAsk, corrected = false) {
-    if ([ask.job, ask.correction ?? ''].some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; }
-    if (!REPID_ENGINE_URL) { setError('This copy of the site has no engine address, so nothing was sent.'); return; }
+    if ([ask.job, ask.correction ?? '', ask.progress ?? ''].some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; }
+    const fallback = () => setScripted(scriptedStep(ask.job, ask.progress ?? '', profile.experiment));
+    setScripted(null);
+    if (!REPID_ENGINE_URL) { setError('This copy of the site has no engine address, so nothing was sent.'); fallback(); if (phase === 'act') setPhase('result'); return; }
     setBusy(true); setError('');
     try {
       const res = await engineFetch(`${REPID_ENGINE_URL}/api/v1/llm/complete`, {
@@ -86,20 +147,33 @@ export default function MyPaiPage() {
             : data.error === 'verification_required' ? 'The free plans for visitors without an email are used up for today. Add your email below, or come back tomorrow.'
               : 'No plan came back: the engine did not run it. Your words were sent. Try again in a minute.',
         );
+        if (!corrected) { fallback(); if (phase === 'act') setPhase('result'); }
         return;
       }
       setAnswer(data.answer.trim());
       setModel([data.provider, data.model_served ?? data.model].filter(Boolean).join(' · '));
       setFixing(false); setFix('');
-      countEvent(store(), corrected ? 'first_result_corrected' : 'first_result_shown', phase === 'ask' ? refSink(store(), REPID_ENGINE_URL) : undefined); // a later plan from the home screen is not a first plan on the ledger
-      if (phase === 'ask') setPhase('result');
+      countEvent(store(), corrected ? 'first_result_corrected' : 'first_result_shown', phase === 'act' ? refSink(store(), REPID_ENGINE_URL) : undefined); // a later plan from the home screen is not a first plan on the ledger
+      if (phase === 'act') setPhase('result');
     } catch {
       setError('Could not reach the engine, so no plan came back. Try again in a minute.');
+      if (!corrected) { fallback(); if (phase === 'act') setPhase('result'); }
     } finally { setBusy(false); }
   }
 
-  const asked = (): FirstAsk => ({ job: job || profile.firstJob, ais: ais.length ? ais : profile.ais, never: never.length ? never : profile.never, called: calledName(profile) || undefined });
+  const chosen = () => (job === 'own' ? own : job).trim().slice(0, MAX_JOB);
+  const asked = (): FirstAsk => ({
+    job: chosen() || profile.outcome || profile.firstJob, progress: progress || profile.progress, ais: ais.length ? ais : profile.ais, never: never.length ? never : profile.never,
+    called: calledName(profile) || undefined, lessons: profile.lessons.map((l) => l.text),
+  });
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const pasteThis = () => scripted?.prompt ?? (answer.split(/PASTE THIS:\s*/i)[1] ?? '').trim();
+
+  async function copyPrompt() {
+    const text = pasteThis();
+    try { await navigator.clipboard.writeText(text); setCopied('Copied.'); countEvent(store(), 'prompt_copied'); }
+    catch { setCopied('This browser would not copy it. Select the words and copy them by hand.'); }
+  }
 
   async function share() {
     let ref = '';
@@ -112,10 +186,10 @@ export default function MyPaiPage() {
     } catch { setNote(`Copy this link: ${link}`); }
   }
 
-  function download() {
+  async function download() {
     countEvent(store(), 'export_click');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([exportProfile(profile)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([await buildPaiExport(profile, agent, receipts)], { type: 'application/json' }));
     a.download = `my-pai-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -123,13 +197,36 @@ export default function MyPaiPage() {
 
   async function load(file: File | undefined) {
     if (!file) return;
-    const parsed = parseProfile(await file.text());
-    if (!parsed.ok) { setNote(parsed.error); return; }
-    keep(parsed.profile); setNote('Loaded your backup.'); setPhase('home');
+    const got = await parsePaiExport(await file.text());
+    if (!got.ok) { setNote(got.error); return; }
+    if (got.agent) {
+      try { const all = await localDb.getAgents(); if (!all.some((x) => x.id === got.agent!.id)) await localDb.saveAgent({ id: got.agent.id, name: got.profile.paiName || 'My PAI', createdAt: got.agent.createdAt, totalPrompts: 0, lastUsedAt: Date.now(), apiKey: got.agent.apiKey }); } catch { /* the ID still loads; the key could not be stored here */ }
+    }
+    try { store()?.setItem(RECEIPTS_KEY, JSON.stringify(got.receipts)); } catch { /* blocked store */ }
+    setReceipts(got.receipts);
+    setAgent(got.agent ?? (await findAgent(got.profile.agentId)));
+    keep(got.profile); setAis(got.profile.ais); setNever(got.profile.never);
+    setNote(got.checked ? 'Loaded your backup. Its contents matched its fingerprint.' : 'Loaded your backup. It is an older file with no fingerprint, so it could not be checked for changes.');
+    setPhase('home');
   }
+
+  async function forgetAll() {
+    deleteAll(store()); forgetOnboarding(store());
+    try { store()?.removeItem(RECEIPTS_KEY); } catch { /* blocked store */ }
+    if (agent) { try { await localDb.putAgents((await localDb.getAgents()).filter((x) => x.id !== agent.id)); } catch { /* nothing stored */ } }
+    setProfile(emptyProfile()); setAgent(null); setReceipts([]); setAnswer(''); setScripted(null); setJob(''); setOwn(''); setProgress(''); setAis([]); setNever([]); setPhase('intro');
+  }
+
+  const onReceipt = (r: SignedReceipt) => {
+    const next = [r, ...receipts.filter((x) => x.receipt.id !== r.receipt.id)].slice(0, 50);
+    setReceipts(next);
+    try { store()?.setItem(RECEIPTS_KEY, JSON.stringify(next)); } catch { /* blocked store */ }
+  };
 
   const title = phase === 'home' ? `${profile.paiName}` : 'Your Personal AI';
   const hello = calledName(profile);
+  const choices = outcomeChoices(profile.talk, profile);
+  const handoff = (ais.length ? ais : profile.ais).find((a) => AI_LINK[a]);
 
   if (paused) {
     return (
@@ -145,6 +242,30 @@ export default function MyPaiPage() {
     );
   }
 
+  const plan = (answer || scripted) && (
+    <section data-testid="result" className="mt-4">
+      {answer ? (
+        <>
+          <p className="text-sm text-slate-400">A next step from {model || 'an AI model'}. It is a draft, not advice, and nobody has checked it.</p>
+          <pre data-testid="plan" className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 p-4 text-sm leading-relaxed text-slate-100">{answer}</pre>
+        </>
+      ) : scripted && (
+        <div data-testid="scripted-step" className="rounded-lg bg-slate-900 p-4 text-sm leading-relaxed text-slate-100">
+          <p className="text-slate-400">No AI model wrote this. It is a plain next step built from your own words, so you are not left waiting.</p>
+          <p className="mt-2"><span className="font-semibold text-white">Next step:</span> {scripted.step}</p>
+          <p className="mt-2"><span className="font-semibold text-white">A prompt for the AI you use:</span> {scripted.prompt}</p>
+        </div>
+      )}
+      {pasteThis() && (
+        <div className="mt-3 space-y-2">
+          <button type="button" className={BTN_QUIET} data-testid="copy-plan-prompt" onClick={() => void copyPrompt()}>Copy the prompt</button>
+          {handoff && <a className="block min-h-11 text-sm underline" href={AI_LINK[handoff]} target="_blank" rel="noopener noreferrer" data-testid="handoff">Open {handoff} to paste it</a>}
+          {copied && <p role="status" className="text-sm text-slate-300">{copied}</p>}
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <OnboardingBar />
@@ -154,67 +275,27 @@ export default function MyPaiPage() {
 
         {phase === 'intro' && (
           <section data-testid="intro" className="mt-4 space-y-4">
-            <p className="text-lg text-slate-300">Tell me one thing you want help with. You get a first plan, then you can correct me. Free. No payment details. Stop any time.</p>
-            <p className="text-sm text-slate-400">Your words are sent to our engine and one outside AI model to write the plan. What I remember is saved in this browser only. <a className="underline" href="/privacy.html">What is sent and kept</a>.</p>
+            <p className="text-lg text-slate-300">Make your PAI, answer a few questions one at a time, and leave with one small thing to try. Free. No payment details. Stop any time.</p>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-slate-400" data-testid="disclosure">
+              <li>Making your PAI asks our engine for a public ID. No name or answer of yours is sent with it.</li>
+              <li>The interview and the draft check run in this browser. Nothing you type in them is sent.</li>
+              <li>When you ask for a next step, your words are sent to our engine and one outside AI model to write it.</li>
+              <li>What your PAI remembers is saved in this browser only. You can see it, change it, download it and delete it from this page.</li>
+            </ul>
+            <p className="text-sm text-slate-400"><a className="underline" href="/privacy.html#my-pai">What is sent and kept</a></p>
             <label className="flex min-h-11 items-center gap-3 text-slate-200"><input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="h-5 w-5" /> I&apos;m 18 or older</label>
-            <button type="button" className={BTN_MAIN} disabled={!adult} onClick={() => { countEvent(store(), 'interview_started'); setPhase('ask'); }}>Start</button>
+            <button type="button" className={BTN_MAIN} disabled={!adult} onClick={() => { countEvent(store(), 'interview_started'); setPhase('name'); }}>Create my PAI</button>
             <button type="button" className="min-h-11 text-sm text-slate-400 underline" onClick={() => fileRef.current?.click()}>I have a backup to load</button>
           </section>
         )}
 
-        {phase === 'ask' && (
-          <form data-testid="ask" className="mt-4 space-y-5" onSubmit={(e) => { e.preventDefault(); if (job.trim()) void run({ job, ais, never }); }}>
-            <div>
-              <label htmlFor="job" className="mb-1 block font-medium text-white">1. What&apos;s the first thing you&apos;d like help with?</label>
-              <textarea id="job" required rows={3} maxLength={MAX_JOB} value={job} onChange={(e) => setJob(e.target.value)} className={FIELD} placeholder="For example: plan my week, or write a hard email." />
-            </div>
-            <fieldset>
-              <legend className="mb-1 font-medium text-white">2. Which AI tools do you use today?</legend>
-              <div className="flex flex-wrap gap-2">
-                {AI_CHOICES.map((c) => (
-                  <button key={c} type="button" aria-pressed={ais.includes(c)} onClick={() => toggle(ais, setAis, c)} className={`min-h-11 rounded-full border px-4 text-sm ${ais.includes(c) ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset>
-              <legend className="mb-1 font-medium text-white">3. What should I never do?</legend>
-              <div className="flex flex-col gap-2">
-                {NEVER_CHOICES.map((c) => (
-                  <button key={c} type="button" aria-pressed={never.includes(c)} onClick={() => toggle(never, setNever, c)} className={`min-h-11 rounded-lg border px-4 text-left text-sm ${never.includes(c) ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
-                ))}
-              </div>
-            </fieldset>
-            <button type="submit" className={BTN_MAIN} disabled={busy || !job.trim()}>{busy ? 'Writing your plan…' : 'Show my first plan'}</button>
-          </form>
-        )}
-
-        {(phase === 'result' || (phase === 'home' && answer)) && (
-          <section data-testid="result" className="mt-4">
-            <p className="text-sm text-slate-400">A first plan from {model || 'an AI model'}. It is a draft, not advice, and nobody has checked it.</p>
-            <pre data-testid="plan" className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 p-4 text-sm leading-relaxed text-slate-100">{answer}</pre>
-            {phase === 'result' && !fixing && (
-              <div className="mt-4 space-y-3">
-                <p className="font-medium text-white">Did I get that right?</p>
-                <button type="button" className={BTN_MAIN} onClick={() => setPhase('name')}>Yes, that&apos;s right</button>
-                <button type="button" className={BTN_QUIET} onClick={() => setFixing(true)}>Not quite</button>
-              </div>
-            )}
-            {fixing && (
-              <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); if (fix.trim()) void run({ ...asked(), correction: fix, before: answer }, true); }}>
-                <label htmlFor="fix" className="block font-medium text-white">What did I get wrong?</label>
-                <input id="fix" maxLength={MAX_JOB} value={fix} onChange={(e) => setFix(e.target.value)} className={FIELD} />
-                <button type="submit" className={BTN_MAIN} disabled={busy || !fix.trim()}>{busy ? 'Fixing it…' : 'Fix my plan'}</button>
-              </form>
-            )}
-          </section>
-        )}
-
         {phase === 'name' && (
-          <form data-testid="name" className="mt-6 space-y-4" onSubmit={(e) => {
+          <form data-testid="name" className="mt-6 space-y-4" onSubmit={async (e) => {
             e.preventDefault();
-            const p = { ...profile, paiName: profile.paiName.trim().slice(0, 30), first: profile.first.trim(), nick: profile.nick.trim(), firstJob: job.trim().slice(0, MAX_JOB), ais, never };
+            const p = { ...profile, paiName: profile.paiName.trim().slice(0, 30), first: profile.first.trim(), nick: profile.nick.trim() };
             if (!p.paiName) return;
-            const kept = keep(p); countEvent(store(), 'profile_saved', kept ? refSink(store(), REPID_ENGINE_URL) : undefined); setPhase('home'); // a save that failed is not a saved PAI on the ledger
+            const withId = await makeId(p);
+            const kept = keep(withId); countEvent(store(), 'profile_saved', kept ? refSink(store(), REPID_ENGINE_URL) : undefined); setPhase('talk'); // a save that failed is not a saved PAI on the ledger
           }}>
             <p className="text-lg text-slate-200">Rule 1 is written: I advise and draft, and I never act for you. Now make me yours.</p>
             <div>
@@ -225,14 +306,87 @@ export default function MyPaiPage() {
               <input id="pai-name" required maxLength={30} value={profile.paiName} onChange={(e) => setProfile({ ...profile, paiName: e.target.value })} className={FIELD} />
             </div>
             <div>
-              <label htmlFor="first" className="mb-1 block font-medium text-white">Your first name</label>
+              <label htmlFor="first" className="mb-1 block font-medium text-white">Your first name (optional)</label>
               <input id="first" maxLength={80} autoComplete="given-name" value={profile.first} onChange={(e) => setProfile({ ...profile, first: e.target.value })} className={FIELD} />
             </div>
             <div>
               <label htmlFor="nick" className="mb-1 block font-medium text-white">A nickname you&apos;d rather I use (optional)</label>
               <input id="nick" maxLength={80} value={profile.nick} onChange={(e) => setProfile({ ...profile, nick: e.target.value })} className={FIELD} />
             </div>
-            <button type="submit" className={BTN_MAIN}>Save my PAI in this browser</button>
+            <button type="submit" className={BTN_MAIN} disabled={making}>{making ? 'Making your PAI…' : 'Make my PAI'}</button>
+            <p className="text-xs text-slate-500">These names stay in this browser. The engine is asked for an ID under a random name.</p>
+          </form>
+        )}
+
+        {phase === 'talk' && (
+          <>
+            <RecordCard agentId={profile.agentId} receipts={receipts} retrying={making} onRetry={async () => { const { agentId } = await makeId(profile); if (agentId) keep({ ...live.current, agentId }); }} />
+            {idNote && <p role="status" data-testid="id-note" className="mt-2 text-sm text-amber-200">{idNote}</p>}
+            <Interview start={profile.talk} onDone={(k: Kept) => {
+              if (Object.values(k.talk).some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; }
+              // Skipping everything on a second pass keeps what was saved before; it does not wipe it.
+              keep(Object.values(k.talk).some((v) => v.trim()) || k.ikigai || k.experiment ? { ...profile, ...k } : profile); countEvent(store(), 'talk_done'); setJob(''); setPhase('act'); }} />
+          </>
+        )}
+
+        {phase === 'act' && (
+          <form data-testid="act" className="mt-4 space-y-5" onSubmit={(e) => {
+            e.preventDefault();
+            if (!chosen()) return;
+            if ([chosen(), progress].some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; } // before anything is saved or sent
+            keep({ ...profile, outcome: chosen(), progress: progress.trim().slice(0, MAX_JOB), firstJob: profile.firstJob || chosen(), ais, never });
+            void run({ ...asked(), job: chosen(), progress });
+          }}>
+            <fieldset>
+              <legend className="mb-1 font-medium text-white">Pick one outcome to work on first.</legend>
+              <div className="flex flex-col gap-2">
+                {choices.map((c) => (
+                  <button key={c} type="button" aria-pressed={job === c} onClick={() => setJob(c)} className={`min-h-11 rounded-lg border px-4 py-2 text-left text-sm ${job === c ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
+                ))}
+                <button type="button" aria-pressed={job === 'own'} onClick={() => setJob('own')} className={`min-h-11 rounded-lg border px-4 py-2 text-left text-sm ${job === 'own' ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>Something else</button>
+              </div>
+              {job === 'own' && <textarea id="job" aria-label="The outcome, in your words" rows={2} maxLength={MAX_JOB} value={own} onChange={(e) => setOwn(e.target.value)} className={`${FIELD} mt-2`} placeholder="For example: plan my week, or write a hard email." />}
+            </fieldset>
+            <div>
+              <label htmlFor="progress" className="mb-1 block font-medium text-white">What would count as progress?</label>
+              <input id="progress" maxLength={MAX_JOB} value={progress} onChange={(e) => setProgress(e.target.value)} className={FIELD} placeholder="For example: one person tells me it helped." />
+            </div>
+            <fieldset>
+              <legend className="mb-1 font-medium text-white">Which AI do you use today?</legend>
+              <div className="flex flex-wrap gap-2">
+                {AI_CHOICES.map((c) => (
+                  <button key={c} type="button" aria-pressed={ais.includes(c)} onClick={() => toggle(ais, setAis, c)} className={`min-h-11 rounded-full border px-4 text-sm ${ais.includes(c) ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="mb-1 font-medium text-white">What should I never do?</legend>
+              <div className="flex flex-col gap-2">
+                {NEVER_CHOICES.map((c) => (
+                  <button key={c} type="button" aria-pressed={never.includes(c)} onClick={() => toggle(never, setNever, c)} className={`min-h-11 rounded-lg border px-4 text-left text-sm ${never.includes(c) ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
+                ))}
+              </div>
+            </fieldset>
+            <p className="text-sm text-slate-400">Pressing the button sends the outcome, what counts as progress and your choices above to our engine and one outside AI model.</p>
+            <button type="submit" className={BTN_MAIN} disabled={busy || !chosen()}>{busy ? 'Writing your next step…' : 'Show my next step'}</button>
+            <button type="button" className="min-h-11 text-sm text-slate-400 underline" onClick={() => setPhase('home')}>Skip this for now</button>
+          </form>
+        )}
+
+        {(phase === 'result' || phase === 'home') && plan}
+        {phase === 'result' && !fixing && (
+          <div className="mt-4 space-y-3">
+            {answer && <p className="font-medium text-white">Did I get that right?</p>}
+            <button type="button" className={BTN_MAIN} onClick={() => setPhase('home')}>{answer ? "Yes, that's right" : 'Carry on'}</button>
+            {answer && <button type="button" className={BTN_QUIET} onClick={() => setFixing(true)}>Not quite</button>}
+            {!answer && <button type="button" className={BTN_QUIET} disabled={busy} data-testid="ask-again" onClick={() => void run(asked())}>{busy ? 'Asking…' : 'Ask the AI model again'}</button>}
+          </div>
+        )}
+        {fixing && (
+          <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); if (fix.trim()) void run({ ...asked(), correction: fix, before: answer }, true); }}>
+            <label htmlFor="fix" className="block font-medium text-white">What did I get wrong?</label>
+            <input id="fix" maxLength={MAX_JOB} value={fix} onChange={(e) => setFix(e.target.value)} className={FIELD} />
+            <button type="submit" className={BTN_MAIN} disabled={busy || !fix.trim()}>{busy ? 'Fixing it…' : 'Fix my plan'}</button>
           </form>
         )}
 
@@ -240,11 +394,70 @@ export default function MyPaiPage() {
           <section data-testid="home" className="mt-4 space-y-6">
             <p className="text-lg text-slate-200" data-testid="greeting">{hello ? `Good to see you, ${hello}.` : 'Good to see you.'} I&apos;m {profile.paiName}. {saved ? 'What you told me is saved in this browser.' : ''}</p>
 
-            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (job.trim()) void run({ ...asked(), job }); }}>
+            <RecordCard agentId={profile.agentId} receipts={receipts} retrying={making} onRetry={async () => { const { agentId } = await makeId(profile); if (agentId) keep({ ...live.current, agentId }); }} />
+            {idNote && <p role="status" data-testid="id-note" className="text-sm text-amber-200">{idNote}</p>}
+
+            {(profile.outcome || profile.experiment || profile.ikigai) && (
+              <div data-testid="working-on" className="rounded-lg border border-slate-700 p-4 text-sm text-slate-200">
+                <h2 className="text-lg font-semibold text-white">What you are working on</h2>
+                {profile.ikigai && <p className="mt-2"><span className="text-slate-400">Working statement:</span> {profile.ikigai}</p>}
+                {profile.outcome && <p className="mt-2"><span className="text-slate-400">Outcome:</span> {profile.outcome}{profile.progress ? ` (progress: ${profile.progress})` : ''}</p>}
+                {profile.experiment && <p className="mt-2"><span className="text-slate-400">This week:</span> {profile.experiment}</p>}
+                <button type="button" className="mt-2 min-h-11 underline" onClick={() => { setJob(''); setPhase('talk'); }}>Change my answers</button>
+              </div>
+            )}
+
+            {(profile.outcome || profile.experiment) && (
+              <form data-testid="checkin" className="space-y-3 rounded-lg border border-slate-700 p-4" onSubmit={(e) => {
+                e.preventDefault();
+                const c = { at: new Date().toISOString(), tried: checkin.tried.trim().slice(0, 300), happened: checkin.happened.trim().slice(0, 300), change: checkin.change.trim().slice(0, 300) };
+                if (!c.tried) return;
+                keep(addLog({ ...profile, checkins: [c, ...profile.checkins].slice(0, 10) }, { kind: 'checkin', verdict: '', note: 'You said what you tried. This is your own report, not checked by anyone.' }));
+                countEvent(store(), 'checkin_saved'); setCheckin({ tried: '', happened: '', change: '' }); setNote('Saved your check-in in this browser.');
+              }}>
+                <h2 className="text-lg font-semibold text-white">Back again? Tell me how it went.</h2>
+                <label htmlFor="ci-tried" className="block text-sm text-slate-300">What did you try?</label>
+                <input id="ci-tried" maxLength={300} value={checkin.tried} onChange={(e) => setCheckin({ ...checkin, tried: e.target.value })} className={FIELD} />
+                <label htmlFor="ci-happened" className="block text-sm text-slate-300">What happened?</label>
+                <input id="ci-happened" maxLength={300} value={checkin.happened} onChange={(e) => setCheckin({ ...checkin, happened: e.target.value })} className={FIELD} />
+                <label htmlFor="ci-change" className="block text-sm text-slate-300">What do you want to change?</label>
+                <input id="ci-change" maxLength={300} value={checkin.change} onChange={(e) => setCheckin({ ...checkin, change: e.target.value })} className={FIELD} />
+                <button type="submit" className={BTN_QUIET} disabled={!checkin.tried.trim()}>Save this check-in</button>
+                <p className="text-xs text-slate-500">Saved only if you press the button. It is your own report, so it stays private and adds nothing to your public record.</p>
+              </form>
+            )}
+
+            <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (own.trim()) void run({ ...asked(), job: own }); }}>
               <label htmlFor="next-job" className="block font-medium text-white">What would you like help with now?</label>
-              <textarea id="next-job" rows={2} maxLength={MAX_JOB} value={job} onChange={(e) => setJob(e.target.value)} className={FIELD} />
-              <button type="submit" className={BTN_MAIN} disabled={busy || !job.trim()}>{busy ? 'Writing your plan…' : 'Show a plan'}</button>
+              <textarea id="next-job" rows={2} maxLength={MAX_JOB} value={own} onChange={(e) => setOwn(e.target.value)} className={FIELD} />
+              <button type="submit" className={BTN_MAIN} disabled={busy || !own.trim()}>{busy ? 'Writing your plan…' : 'Show a plan'}</button>
             </form>
+
+            <DraftCheck profile={profile} keep={keep} agent={agent} onReceipt={onReceipt} />
+
+            {profile.lessons.length > 0 && (
+              <div data-testid="lessons" className="rounded-lg border border-slate-700 p-4">
+                <h2 className="text-lg font-semibold text-white">Lessons you approved</h2>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {profile.lessons.map((l, i) => (
+                    <li key={l.at + i} className="flex items-start justify-between gap-3">
+                      <span className="text-slate-100">{l.text}</span>
+                      <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => keep({ ...profile, lessons: profile.lessons.filter((_, j) => j !== i) })}>Remove</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {profile.log.length > 0 && (
+              <details data-testid="progress" className="rounded-lg border border-slate-700 p-4">
+                <summary className="min-h-11 cursor-pointer font-medium text-white">Private progress ({profile.log.length})</summary>
+                <p className="mt-1 text-xs text-slate-500">Only on this device. None of this is on your public record, because nobody but you has checked it.</p>
+                <ul className="mt-2 space-y-1 text-sm text-slate-300">
+                  {profile.log.map((l, i) => <li key={l.at + i}>{l.at.slice(0, 10)} · {l.note}</li>)}
+                </ul>
+              </details>
+            )}
 
             <details data-testid="memory" className="rounded-lg border border-slate-700 p-4">
               <summary className="min-h-11 cursor-pointer font-medium text-white">See what I know about you</summary>
@@ -257,11 +470,13 @@ export default function MyPaiPage() {
                 ))}
               </ul>
               <div className="mt-3 flex flex-wrap gap-4 text-sm">
-                <button type="button" className="min-h-11 underline" onClick={download}>Download a backup</button>
+                <button type="button" className="min-h-11 underline" data-testid="download" onClick={() => void download()}>Download a backup</button>
                 <button type="button" className="min-h-11 underline" onClick={() => fileRef.current?.click()}>Load a backup</button>
-                <button type="button" data-testid="delete-all" className="min-h-11 text-red-300 underline" onClick={() => { deleteAll(store()); forgetOnboarding(store()); setProfile(emptyProfile()); setAnswer(''); setJob(''); setPhase('intro'); }}>Delete everything</button>
+                <button type="button" data-testid="delete-all" className="min-h-11 text-red-300 underline" onClick={() => void forgetAll()}>Delete everything</button>
               </div>
-              <p className="mt-2 text-xs text-slate-500">Saved in this browser only. Another phone or computer will not have it, and some browsers clear it after a week away. A backup keeps it safe.</p>
+              <p className="mt-2 text-xs text-slate-500">Saved in this browser only. Another phone or computer will not have it, and some browsers clear it after a week away. A backup keeps it safe and moves it: load it in another browser and your PAI, its public ID and its record come with it.</p>
+              <p className="mt-1 text-xs text-slate-500">{PAI_EXPORT_WARNING}</p>
+              <p className="mt-1 text-xs text-slate-500">Delete everything clears this browser. The public ID stays on the engine with its score; it holds no name or answer of yours, and nothing here can remove it yet.</p>
             </details>
 
             <div className="space-y-3">
@@ -301,7 +516,7 @@ export default function MyPaiPage() {
 
         {error && <p role="alert" data-testid="error" className="mt-4 text-sm text-red-300">{error}</p>}
         {note && <p role="status" data-testid="note" className="mt-4 text-sm text-slate-300">{note}</p>}
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void load(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void load(f); }} />
       </main>
     </div>
   );

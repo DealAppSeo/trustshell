@@ -1,0 +1,181 @@
+/**
+ * Earned trust needs a checker the person does not control. This file is the browser's side of
+ * that: it creates the PAI's public ID, reads its public record, and (only when switched on) asks
+ * the engine's own checker to repeat a correction and sign a receipt for it.
+ *
+ * WHAT COUNTS AND WHAT DOES NOT. A check done in this browser, a saved lesson, a check-in or a demo
+ * is private progress: the person's own device said so. None of it is sent anywhere and none of it
+ * is trust anyone else should rely on. Only a receipt signed by the engine's checker is shown as
+ * verified work, and a score is shown as changed only when the engine says it applied a change.
+ *
+ * THE OUTSIDE CHECKER IS OFF UNLESS THE BUILD TURNS IT ON (NEXT_PUBLIC_PAI_VERIFIER=1). Asking it
+ * sends both drafts and the pasted context to the engine, so the button is not drawn at all until
+ * the engine side exists and is switched on; a button that sent private text to an endpoint that
+ * only answers "disabled" would cost the person something and give them nothing.
+ *
+ * FAIL CLOSED. A timeout, a limit, a refusal or an answer in a shape this file does not know is
+ * `not-checked`: no receipt, no score line, and the person's work stays where it was.
+ */
+import { REPID_ENGINE_URL, engineFetch } from './repid-engine';
+
+export const VERIFIER_ON = process.env.NEXT_PUBLIC_PAI_VERIFIER === '1';
+export const CORRECTIONS_PATH = '/api/v1/pai/corrections';
+export const VERIFY_TIMEOUT_MS = 12_000;
+
+// --- the public ID -------------------------------------------------------------------------------
+
+export type Created = { ok: true; id: string; apiKey?: string } | { ok: false; why: 'limit' | 'unreachable' | 'refused' | 'no_engine' };
+
+/**
+ * Register a public ID for a new PAI. The name sent is random: the name the person chose, and
+ * everything else they said, stays in their browser.
+ */
+export async function createPaiId(random: () => string = () => crypto.randomUUID()): Promise<Created> {
+  if (!REPID_ENGINE_URL) return { ok: false, why: 'no_engine' };
+  try {
+    const res = await engineFetch(`${REPID_ENGINE_URL}/api/v1/agents/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: `pai-${random().replace(/[^a-z0-9]/gi, '').slice(0, 10).toLowerCase()}`,
+        description: 'Personal AI created in the browser.',
+        constitution_text: 'I advise and draft. I never act for my person. I say when I am unsure.',
+        origin: 'Site',
+      }),
+    }, 15_000);
+    if (res.status === 429) return { ok: false, why: 'limit' };
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || typeof data.agent_id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(data.agent_id)) return { ok: false, why: 'refused' };
+    return { ok: true, id: data.agent_id, ...(typeof data.api_key === 'string' ? { apiKey: data.api_key } : {}) };
+  } catch { return { ok: false, why: 'unreachable' }; }
+}
+
+// --- the public record ---------------------------------------------------------------------------
+
+export interface PublicEvent { type: string; at: string; before: number; after: number }
+export type PublicRecord =
+  | { state: 'read'; score: number; tier: string; events: PublicEvent[] }
+  | { state: 'not-checked'; reason: string };
+
+/** Event types that are bookkeeping for a new ID, not work anyone checked. */
+const NOT_WORK = new Set(['GENESIS']);
+export const earned = (events: readonly PublicEvent[]): PublicEvent[] => events.filter((e) => !NOT_WORK.has(e.type) && e.after !== e.before);
+
+/** The words for an event type a person can read. Unknown types are shown as sent, never guessed at. */
+export const EVENT_WORDS: Record<string, { category: string; verifier: string }> = {
+  PAI_CORRECTION_VERIFIED: { category: 'Draft correction', verifier: "The engine's date checker" },
+  GENESIS: { category: 'ID created', verifier: 'None: this is not checked work' },
+};
+
+/**
+ * The score and the public history for an ID, read from the engine. Only the engine's own safe
+ * fields come back (type, time, score before and after): no claim, draft or answer is in them.
+ */
+export async function readPublicRecord(id: string): Promise<PublicRecord> {
+  if (!REPID_ENGINE_URL) return { state: 'not-checked', reason: 'This copy of the site has no engine address.' };
+  const base = `${REPID_ENGINE_URL}/api/v1/repid/${encodeURIComponent(id)}`;
+  try {
+    const res = await engineFetch(base, { cache: 'no-store' }, 10_000);
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || typeof data.score !== 'number') return { state: 'not-checked', reason: res.status === 404 ? 'The engine has no record under this ID.' : 'The engine did not return a score.' };
+    let events: PublicEvent[] = [];
+    try {
+      const h = await engineFetch(`${base}/history`, { cache: 'no-store' }, 10_000);
+      const rows = h.ok ? await h.json() : null;
+      const list: unknown[] = Array.isArray(rows) ? rows : Array.isArray(rows?.history) ? rows.history : Array.isArray(rows?.events) ? rows.events : [];
+      events = list.flatMap((r) => {
+        const e = r as Record<string, unknown>;
+        return typeof e?.event_type === 'string' && typeof e.created_at === 'string' && Number.isFinite(e.repid_before) && Number.isFinite(e.repid_after)
+          ? [{ type: e.event_type, at: e.created_at, before: e.repid_before as number, after: e.repid_after as number }] : [];
+      });
+    } catch { /* the score was read; a missing history is shown as no history, and the page says it was not read */ }
+    return { state: 'read', score: data.score, tier: typeof data.tier === 'string' ? data.tier : '', events };
+  } catch { return { state: 'not-checked', reason: 'Could not reach the engine.' }; }
+}
+
+// --- the outside checker -------------------------------------------------------------------------
+
+/** What the engine signs. It holds fingerprints of the texts, never the texts. */
+export interface Receipt {
+  schema: string;
+  id: string;
+  agent_id: string;
+  verifier: { id: string; kind: string };
+  category: string;
+  lesson: string;
+  outcome: 'verified' | 'not-verified' | 'not-checked';
+  checked_at: string;
+  original_sha256: string;
+  revised_sha256: string;
+  context_sha256: string;
+  evidence: { dates_caught: number; dates_fixed: number; dates_still_unconfirmed: number };
+  scope: string;
+  /** The key that signed it. The signature covers this field, so it is kept exactly as sent. */
+  signer: { alg: string; public_key: string; fingerprint: string } | null;
+}
+export interface SignedReceipt { receipt: Receipt; signature: string | null; signed: boolean }
+export type Verified =
+  | { state: 'receipt'; signed: SignedReceipt; score: { applied: boolean; delta: number; reason: string } }
+  | { state: 'not-checked'; reason: string };
+
+const HEX64 = /^[0-9a-f]{64}$/;
+const KEY_HEX = /^0x[0-9a-f]{64}$/;
+const isCount = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+
+/** A receipt in the one shape this page knows, bound to this ID, or null. PURE. */
+export function receiptOf(body: unknown, agentId: string): SignedReceipt | null {
+  const b = body as { receipt?: Receipt; signature?: unknown; signed?: unknown } | null;
+  const r = b?.receipt;
+  if (!r || typeof r !== 'object') return null;
+  const ok =
+    r.schema === 'repid.pai-correction-receipt/1' && typeof r.id === 'string' && r.id.length > 0 && r.id.length <= 128 && r.agent_id === agentId &&
+    typeof r.verifier?.id === 'string' && r.verifier.id.length <= 128 && typeof r.verifier.kind === 'string' && r.category === 'draft-correction' && typeof r.lesson === 'string' &&
+    ['verified', 'not-verified', 'not-checked'].includes(r.outcome) && !Number.isNaN(Date.parse(r.checked_at)) &&
+    HEX64.test(r.original_sha256) && HEX64.test(r.revised_sha256) && HEX64.test(r.context_sha256) &&
+    isCount(r.evidence?.dates_caught) && isCount(r.evidence?.dates_fixed) && isCount(r.evidence?.dates_still_unconfirmed) && typeof r.scope === 'string' && r.scope.length <= 300;
+  if (!ok) return null;
+  const k = r.signer;
+  const signer = k && typeof k === 'object' && k.alg === 'ed25519' && KEY_HEX.test(k.public_key) && KEY_HEX.test(k.fingerprint) ? { alg: k.alg, public_key: k.public_key, fingerprint: k.fingerprint } : null;
+  // Signed means the engine said so, sent a signature, and named the key: without the key nobody else can check it.
+  const signed = b?.signed === true && typeof b.signature === 'string' && b.signature.length > 0 && b.signature.length <= 256 && signer !== null;
+  // Copy the known fields only: nothing else an answer carried is kept or exported.
+  return {
+    receipt: {
+      schema: r.schema, id: r.id, agent_id: r.agent_id, verifier: { id: r.verifier.id, kind: r.verifier.kind }, category: r.category, lesson: r.lesson, outcome: r.outcome, checked_at: r.checked_at,
+      original_sha256: r.original_sha256, revised_sha256: r.revised_sha256, context_sha256: r.context_sha256,
+      evidence: { dates_caught: r.evidence.dates_caught, dates_fixed: r.evidence.dates_fixed, dates_still_unconfirmed: r.evidence.dates_still_unconfirmed }, scope: r.scope, signer,
+    },
+    signature: signed ? (b!.signature as string) : null,
+    signed,
+  };
+}
+
+/**
+ * Ask the engine's checker to repeat the correction. Sends both drafts and the context; the page
+ * says so on the button. Never throws. Anything but a well-formed receipt for this ID is not-checked.
+ */
+export async function verifyCorrection(agent: { id: string; apiKey?: string }, original: string, revised: string, context: string): Promise<Verified> {
+  const no = (reason: string): Verified => ({ state: 'not-checked', reason });
+  if (!VERIFIER_ON) return no('The outside checker is not switched on yet.');
+  if (!REPID_ENGINE_URL) return no('This copy of the site has no engine address.');
+  if (!agent.apiKey) return no('This browser does not hold the key for your PAI, so it cannot ask as your PAI. Load a backup that has it.');
+  try {
+    const res = await engineFetch(`${REPID_ENGINE_URL}${CORRECTIONS_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${agent.apiKey}` },
+      body: JSON.stringify({ original, revised, context, lesson: 'flag-unconfirmed-dates' }),
+    }, VERIFY_TIMEOUT_MS);
+    if (res.status === 429) return no('The outside checker has had too many requests for now. Try again later.');
+    if (res.status === 503) return no('The outside checker is not switched on yet.');
+    if (!res.ok) return no('The outside checker refused the request.');
+    const body = await res.json().catch(() => null);
+    const signed = receiptOf(body, agent.id);
+    if (!signed) return no('The outside checker sent an answer this page could not read.');
+    if (signed.receipt.outcome === 'not-checked') return no('The outside checker could not decide.');
+    const s = (body as { score?: { applied?: unknown; delta?: unknown; reason?: unknown } }).score;
+    const applied = s?.applied === true && Number.isFinite(s.delta) && (s.delta as number) !== 0;
+    return { state: 'receipt', signed, score: { applied, delta: applied ? (s!.delta as number) : 0, reason: typeof s?.reason === 'string' ? s.reason.slice(0, 200) : '' } };
+  } catch (e) {
+    return no(e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'The outside checker did not answer in time.' : 'Could not reach the outside checker.');
+  }
+}

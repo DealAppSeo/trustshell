@@ -186,6 +186,15 @@ jobs:
         if: ${{ always() }}
         run: npm run test:onboarding-walk
 
+      # Added 2026-12-04. The first PAI loop with two synthetic people and a stub engine
+      # (tests/e2e/pai-loop-walk.mjs): public ID, interview, a draft caught and the lesson carried
+      # forward, the outside checker's receipt counted once, failures that read Not checked, and a
+      # backup restored in a clean browser.
+      - name: PAI loop walk
+        id: pailoopwalk
+        if: ${{ always() }}
+        run: npm run test:pai-loop-walk
+
       # Exit 2 is this repo's NOT_CHECKED, and it must never be read as a pass.
       # If a suite reports it here — where a browser and a server are both
       # present — the environment did not do what this workflow exists to
@@ -237,9 +246,10 @@ jobs:
           onboarding='${{ steps.onboarding.outcome }}'
           fulljourney='${{ steps.fulljourney.outcome }}'
           onboardingwalk='${{ steps.onboardingwalk.outcome }}'
-          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | onboarding-walk: $onboardingwalk | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
+          pailoopwalk='${{ steps.pailoopwalk.outcome }}'
+          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | onboarding-walk: $onboardingwalk | pai-loop-walk: $pailoopwalk | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
           failed=''
-          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "onboarding-walk:$onboardingwalk" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
+          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "onboarding-walk:$onboardingwalk" "pai-loop-walk:$pailoopwalk" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
             name="${pair%%:*}"; outcome="${pair#*:}"
             [ "$outcome" = 'success' ] || failed="$failed $name($outcome)"
           done
