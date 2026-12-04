@@ -90,7 +90,12 @@ await scenario('desktop: first plan, correction, save, return, second plan, dele
     await page.getByRole('button', { name: 'Show a plan' }).click();
     return (await planOrError(page)).length + ' chars';
   });
-  await step('share-box', async () => { await page.getByTestId('share').scrollIntoViewIfNeeded(); });
+  await step('share-box', async () => {
+    const label = (await page.getByTestId('share').innerText()).trim();
+    if (!/Send this to someone/.test(label)) throw new Error('the share button reads: ' + label.slice(0, 80));
+    if (!(await page.getByText('The message carries a link and none of your answers.').isVisible())) throw new Error('the line saying what the message carries is not shown');
+    return label;
+  });
   await step('delete-everything', async () => {
     page.on('dialog', (d) => d.accept());
     await page.getByTestId('memory').locator('summary').click();
