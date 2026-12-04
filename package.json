@@ -99,6 +99,7 @@
     "test:home-samples": "node --experimental-strip-types scripts/measure-home-samples.mjs",
     "test:onboarding-honesty": "node tests/e2e/onboarding-honesty.mjs",
     "test:onboarding-walk": "node tests/e2e/onboarding-walk.mjs",
+    "test:pai-loop-walk": "node tests/e2e/pai-loop-walk.mjs",
     "test:acceptance": "node tests/e2e/harness-acceptance.mjs",
     "test:acceptance-baseline": "node tests/e2e/acceptance-baseline.mjs",
     "e2e:mvp": "node tests/e2e/mvp-pack.mjs",

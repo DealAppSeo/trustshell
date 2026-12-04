@@ -5,7 +5,7 @@ import {
   readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY, REF_SENT_KEY, REF_STEPS, REF_TRACK_PATH, refRetry, refStepRow, refSink,
 } from '../lib/onboarding';
 
-const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx'];
+const PAGES = ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx', 'components/pai/interview.tsx', 'components/pai/draft-check.tsx', 'components/pai/record-card.tsx'];
 const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
 /** What a visitor can read: text between tags and inside quotes, with code comments removed. */
 const visible = (f: string) => src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/^import .*$/gm, '');

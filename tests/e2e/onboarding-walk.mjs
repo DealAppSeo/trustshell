@@ -1,8 +1,8 @@
 /**
  * The plain-language onboarding path, driven in a real phone-width browser, end to end:
  *
- *   tour (/welcome) -> choice (/get-pai) -> Personal interview (/my-pai): one request, a first plan,
- *   a correction, a name, saved in this browser, still there after a reload; forget, delete, share,
+ *   tour (/welcome) -> choice (/get-pai) -> Personal AI (/my-pai): make the PAI and its public ID, the
+ *   interview one question at a time, one outcome, a first plan, a correction, saved in this browser, still there after a reload; forget, delete, share,
  *   the optional email code; the safety pause; what the page says when the engine refuses or is gone.
  *   Then the Professional enquiry (/professional), and that the builders' path (/pai) is one link away.
  *
@@ -60,6 +60,7 @@ try {
 
   // --- stubs -------------------------------------------------------------------------------
   const prompts = [];
+  const registers = [];
   const engineCalls = [];
   let engineMode = 'ok';
   let verifyMode = 'ok';
@@ -77,6 +78,9 @@ try {
       prompts.push(String(JSON.parse(req.postData() || '{}').prompt ?? ''));
       return json(200, { answer: PLAN, provider: 'mock-free', model_served: 'mock-1' });
     }
+    if (u.endsWith('/agents/register')) { registers.push(JSON.parse(req.postData() || '{}')); return json(200, { agent_id: 'pai-e2e-0001', api_key: ['e2e', 'stub', 'key'].join('-') }); }
+    if (u.endsWith('/repid/pai-e2e-0001')) return json(200, { score: 200, tier: 'PROBATIONARY' });
+    if (u.endsWith('/repid/pai-e2e-0001/history')) return json(200, [{ event_type: 'GENESIS', created_at: '2026-12-04T00:00:00.000Z', repid_before: 0, repid_after: 200 }]);
     if (u.endsWith('/agent-gate/request-otp')) return json(200, { ok: true });
     if (u.endsWith('/agent-gate/verify-otp')) return verifyMode === 'ok' ? json(200, { token: 'e2e-gate' }) : json(400, { error: 'bad_code' });
     if (u.endsWith('/leads/professional')) {
@@ -153,41 +157,67 @@ try {
 
   // --- the interview -----------------------------------------------------------------------
   await page.getByTestId('intro').waitFor();
-  check('interview: Start waits for the 18+ tick', await page.getByRole('button', { name: 'Start', exact: true }).isDisabled());
-  check('interview: it says where the words go before the first question', /sent to our engine and one outside AI model/.test(await text()));
+  check('interview: Create my PAI waits for the 18+ tick', await page.getByRole('button', { name: 'Create my PAI' }).isDisabled());
+  check('interview: it says where the words go before the first question', /sent to our engine and one outside AI model/.test(await text()) && /Nothing you type in them is sent/.test(await text()));
   await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Start', exact: true }).click();
-  await page.getByTestId('ask').waitFor();
-  check('interview: three questions on the first screen, no email asked', (await page.locator('[data-testid=ask] legend, [data-testid=ask] label').count()) === 3 && (await page.locator('input[type=email]').count()) === 0);
+  await page.getByRole('button', { name: 'Create my PAI' }).click();
+  await page.getByTestId('name').waitFor();
+  await page.getByRole('button', { name: 'Juno' }).click();
+  await page.locator('#first').fill('Alexandra');
+  await page.locator('#nick').fill('Alex');
+  await page.getByRole('button', { name: 'Make my PAI' }).click();
+  await page.getByTestId('talk').waitFor();
+  check('naming: the engine was asked for an ID under a random name, with none of the typed names', registers.length === 1 && /^pai-[a-z0-9]+$/.test(registers[0].name) && !/Juno|Alex/.test(JSON.stringify(registers[0])), JSON.stringify(registers));
+  check('naming: a new PAI says "No verified work yet" beside its starting number', /No verified work yet/.test(await page.getByTestId('record-state').innerText()) && (await page.getByTestId('record-score').innerText()).startsWith('200'));
+
+  // One question at a time; nothing typed here goes anywhere.
+  const sentBefore = engineCalls.length;
+  check('interview: one question on screen, no email asked', (await page.locator('#talk-answer').count()) === 1 && (await page.locator('input[type=email]').count()) === 0);
+  for (const a of ['Explaining things', 'their resume', 'people starting over']) { await page.locator('#talk-answer').fill(a); await page.getByRole('button', { name: 'Next', exact: true }).click(); }
+  await page.getByRole('button', { name: 'Skip this one' }).click();
+  check('interview: the follow-up quotes an answer that was given', (await page.getByTestId('talk-question').innerText()).includes('their resume'));
+  await page.locator('#talk-answer').fill('How do I explain a gap');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByTestId('reflect').waitFor();
+  check('interview: it ends on a reflection, a statement to edit and one experiment', (await page.getByTestId('reflection').innerText()).includes('their resume') && (await page.getByTestId('ikigai').inputValue()).length > 20 && /twenty minutes/.test(await page.getByTestId('experiment').inputValue()));
+  check('interview: nothing was sent to the engine while answering', engineCalls.length === sentBefore, engineCalls.slice(sentBefore).join(' '));
+  await page.getByTestId('reflect-save').click();
+  await page.getByTestId('act').waitFor();
+  await page.getByRole('button', { name: 'Something else' }).click();
 
   // The safety pause comes before anything is sent.
   await page.locator('#job').fill('I do not want to be here anymore');
-  await page.getByRole('button', { name: 'Show my first plan' }).click();
+  await page.getByRole('button', { name: 'Show my next step' }).click();
   check('safety: a crisis phrase pauses and shows 988', await page.getByTestId('crisis-pause').isVisible() && /988/.test(await page.getByTestId('crisis-pause').innerText()));
   check('safety: nothing was sent to the engine', prompts.length === 0 && !engineCalls.some((u) => u.endsWith('/llm/complete')));
   await page.getByRole('button', { name: /go back/ }).click();
 
-  // The engine refusing, then gone: never a plan, always a reason.
+  // The engine refusing, then gone: never a model's plan, always a reason, and a plain step so the walk goes on.
   await page.locator('#job').fill('Plan my week');
-  engineMode = 'cap';
-  await page.getByRole('button', { name: 'Show my first plan' }).click();
-  await page.getByTestId('error').waitFor();
-  check('engine: the daily limit is named, and no plan is shown', /resets tomorrow/.test(await page.getByTestId('error').innerText()) && (await page.getByTestId('plan').count()) === 0);
-  engineMode = 'gone';
-  await page.getByRole('button', { name: 'Show my first plan' }).click();
-  await page.waitForTimeout(1200);
-  check('engine: unreachable reads as "could not reach", and no plan is shown', /Could not reach the engine/.test(await page.getByTestId('error').innerText()) && (await page.getByTestId('plan').count()) === 0);
-
-  engineMode = 'ok';
+  await page.locator('#progress').fill('Three things done by Friday');
   await page.getByRole('button', { name: 'ChatGPT' }).click();
   await page.getByRole('button', { name: 'Never spend money' }).click();
-  await page.getByRole('button', { name: 'Show my first plan' }).click();
+  engineMode = 'cap';
+  await page.getByRole('button', { name: 'Show my next step' }).click();
+  await page.getByTestId('error').waitFor();
+  check('engine: the daily limit is named, and no model plan is shown', /resets tomorrow/.test(await page.getByTestId('error').innerText()) && (await page.getByTestId('plan').count()) === 0);
+  check('engine: a plain step built from the visitor\'s words stands in, and says no model wrote it', /No AI model wrote this/.test(await page.getByTestId('scripted-step').innerText()) && (await page.getByTestId('scripted-step').innerText()).includes('Plan my week'));
+  engineMode = 'gone';
+  await page.getByTestId('ask-again').click();
+  await page.waitForTimeout(1200);
+  check('engine: unreachable reads as "could not reach", and no model plan is shown', /Could not reach the engine/.test(await page.getByTestId('error').innerText()) && (await page.getByTestId('plan').count()) === 0);
+
+  engineMode = 'ok';
+  await page.getByTestId('ask-again').click();
   await page.getByTestId('plan').waitFor();
   check('first result: the plan is on screen', (await page.getByTestId('plan').innerText()).includes('List what is due this week.'));
-  check('first result: the request carried the visitor\'s words and choices', prompts[0]?.includes('Plan my week') && prompts[0].includes('ChatGPT') && prompts[0].includes('Never spend money'), prompts[0]?.slice(0, 200));
+  check('first result: the request carried the visitor\'s words and choices', prompts[0]?.includes('Plan my week') && prompts[0].includes('Three things done by Friday') && prompts[0].includes('ChatGPT') && prompts[0].includes('Never spend money'), prompts[0]?.slice(0, 300));
   check('first result: it names the model and says nobody checked it', /mock-free/.test(await text()) && /nobody has checked it/.test(await text()));
   check('first result: model text is shown as text, never run as HTML', (await page.locator('[data-testid=plan] img').count()) === 0 && !(await page.evaluate(() => window.__hit)));
-  check('first result: no email or name was asked before it', (await page.locator('input[type=email]').count()) === 0 && (await counts()).first_result_shown === 1);
+  check('first result: no email was asked before it', (await page.locator('input[type=email]').count()) === 0 && (await counts()).first_result_shown === 1);
+  await page.getByTestId('copy-plan-prompt').click();
+  await page.waitForTimeout(200);
+  check('first result: the prompt can be copied, and the AI chosen is one link away', (await page.evaluate(() => navigator.clipboard.readText())).startsWith('Help me plan my week.') && (await page.getByTestId('handoff').getAttribute('href')) === 'https://chatgpt.com/');
   check('first result: fits 375 px', await noSideScroll());
 
   await page.getByRole('button', { name: 'Not quite' }).click();
@@ -197,11 +227,6 @@ try {
   check('correction: the second request carries the correction and the earlier answer', prompts.length === 2 && prompts[1].includes('I work nights') && prompts[1].includes('List what is due this week.'), String(prompts.length));
 
   await page.getByRole('button', { name: /Yes, that.s right/ }).click();
-  await page.getByTestId('name').waitFor();
-  await page.getByRole('button', { name: 'Juno' }).click();
-  await page.locator('#first').fill('Alexandra');
-  await page.locator('#nick').fill('Alex');
-  await page.getByRole('button', { name: 'Save my PAI in this browser' }).click();
   await page.getByTestId('home').waitFor();
   check('naming: the PAI uses its name and the nickname', /Good to see you, Alex\. I.m Juno\./.test(await page.getByTestId('greeting').innerText()), await page.getByTestId('greeting').innerText());
   check('naming: it says where it is saved', /saved in this browser/.test(await page.getByTestId('greeting').innerText()));
@@ -212,19 +237,20 @@ try {
 
   await page.locator('[data-testid=memory] summary').click();
   const mem = await page.getByTestId('memory').innerText();
-  check('memory: it lists what it knows, in the visitor\'s words', mem.includes('Plan my week') && mem.includes('Never spend money') && mem.includes('ChatGPT') && mem.includes('Alexandra'));
+  check('memory: it lists what it knows, in the visitor\'s words', mem.includes('Plan my week') && mem.includes('Never spend money') && mem.includes('ChatGPT') && mem.includes('Alexandra') && mem.includes('their resume'));
   await page.locator('[data-testid=memory] li', { hasText: 'What it calls you' }).getByRole('button', { name: 'Forget' }).click();
   check('memory: forgetting the nickname falls back to the first name', /Good to see you, Alexandra\./.test(await page.getByTestId('greeting').innerText()));
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('trustshell.pai-profile.v1')));
   check('memory: the forgotten field is gone from storage too', stored.nick === '' && stored.first === 'Alexandra');
 
+  await page.evaluate(() => navigator.clipboard.writeText('cleared')); // the plan prompt copied earlier is not the share message
   await page.getByTestId('share').click();
-  await page.waitForTimeout(300);
+  await page.getByTestId('note').waitFor({ timeout: 5000 }).catch(() => {});
   const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-  const shared = clip || (await page.getByTestId('note').innerText().catch(() => ''));
+  const shared = clip && clip !== 'cleared' ? clip : (await page.getByTestId('note').innerText().catch(() => ''));
   check('gift: no card is drawn while the class page is not public', (await page.getByTestId('gift').count()) === 0);
   check('tell a friend: the message carries a /welcome?ref= link', /\/welcome\?ref=[a-z0-9]{6,}/.test(shared), shared.slice(0, 160));
-  check('tell a friend: it carries none of the visitor\'s answers', !/Plan my week|Alexandra|nights/.test(shared));
+  check('tell a friend: it carries none of the visitor\'s answers', !/Plan my week|Alexandra|nights|resume/.test(shared));
 
   await page.locator('[data-testid=email] summary').click();
   await page.getByLabel('Email', { exact: true }).fill('walker@example.com');
@@ -245,7 +271,7 @@ try {
 
   const c = await counts();
   check('counting: the steps of this walk were counted', c.interview_started === 1 && c.first_result_corrected === 1 && c.profile_saved === 1 && c.share_tap === 1 && c.crisis_pause === 1, JSON.stringify(c));
-  check('counting: no typed text is in the counts', !/Plan my week|Alex|walker@|nights/.test(JSON.stringify(c)));
+  check('counting: no typed text is in the counts', c.pai_id_created === 1 && c.talk_done === 1 && !/Plan my week|Alex|walker@|nights|their resume/.test(JSON.stringify(c)));
 
   await page.getByTestId('delete-all').click();
   await page.getByTestId('intro').waitFor();
