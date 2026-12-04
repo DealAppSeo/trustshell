@@ -106,7 +106,20 @@ try {
   check('tour: the first screen is served', res?.status() === 200, String(res?.status()));
   check('tour: it opens on the tagline and a hero', (await text()).includes('Agents earning trust, before autonomy.') && (await page.locator('h1').count()) === 1);
   const foreign = requests.filter((u) => !u.startsWith(BASE) && !u.startsWith('data:'));
-  check('tour: loading it asks no other host for anything', foreign.length === 0, foreign.join(', '));
+  // This visit carries a shared-link tag, so the tour's first step is sent to the engine: one address, nothing else.
+  const track = `${ENGINE}/api/v1/track`;
+  check('tour: with a shared-link tag, loading it sends the step to the engine and asks no other host for anything', foreign.length >= 1 && foreign.every((u) => u === track), foreign.join(', '));
+  {
+    // A visit with no tag counts nothing, so it must ask no other host at all. A fresh context: nothing stored, no stubs.
+    const clean = await page.context().browser().newContext({ viewport: page.viewportSize() });
+    const bare = await clean.newPage();
+    const seen = [];
+    bare.on('request', (r) => seen.push(r.url()));
+    await bare.goto(`${BASE}/welcome`, { waitUntil: 'networkidle' });
+    const out = seen.filter((u) => !u.startsWith(BASE) && !u.startsWith('data:'));
+    check('tour: with no shared-link tag, loading it asks no other host for anything', out.length === 0, out.join(', '));
+    await clean.close();
+  }
   check('tour: nothing scrolls sideways at 375 px', await noSideScroll());
   check('tour: it asks for no email, name or sign-in', (await page.locator('input').count()) === 0);
   const heroes = [await page.locator('h1').innerText()];
