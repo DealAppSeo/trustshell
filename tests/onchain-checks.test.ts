@@ -195,9 +195,10 @@ const ANCHOR = (tamper: string) => `({ oc, fx, abi, clone }) => {
 }`;
 
 describe('onchain.zkrepid_eas_anchor — checkAnchor', () => {
-  it('the real anchor passes (pinned schema and attester, unexpired, same agent and tier)', () => {
+  it('the real anchor passes (pinned schema and attester, unexpired) and says the batch is led by this agent', () => {
     const r = run(ANCHOR(''));
     expect(r.wrong).toEqual([]);
+    expect(r.representative).toBe('this agent');
   });
 
   it('agent ids compare case-insensitively (a UUID upper-cased is the same agent)', () => {
@@ -210,9 +211,18 @@ describe('onchain.zkrepid_eas_anchor — checkAnchor', () => {
     ['an EXPIRED attestation', `a.att.expirationTime = String(Math.floor(a.nowMs / 1000) - 1);`, /EXPIRED/],
     ['a REVOKED attestation', `a.att.revocationTime = '1';`, /REVOKED/],
     ['an anchor older than 7 days by its block time', `a.nowMs = Number(fx.anchor.att.time) * 1000 + 8 * 86400e3;`, /attested 8\.0 days ago/],
-    ['an attestation about another agent', `a.statement.agent_id = 'someone-else';`, /about agent/],
   ])('FAILED: %s', (_why, tamper, problem) => {
     const r = run(ANCHOR(tamper));
     expect(r.wrong.join(' | ')).toMatch(problem);
+  });
+
+  // The attestation names the batch's FIRST proof. A proof further down the same batch is still anchored.
+  it.each([
+    ['another agent leads the batch', `a.statement.agent_id = 'someone-else';`],
+    ['the batch leader has another tier', `a.statement.tier = 'NOT_THE_LEADERS_TIER';`],
+  ])('not a failure, and reported: %s', (_why, tamper) => {
+    const r = run(ANCHOR(tamper));
+    expect(r.wrong).toEqual([]);
+    expect(r.representative).toBe('another agent');
   });
 });

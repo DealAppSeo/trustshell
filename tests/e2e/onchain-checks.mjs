@@ -190,9 +190,18 @@ export function checkReputationWrite({ receipt, minedAtMs, nowMs, expectAgents, 
 /**
  * THE zkRepID ANCHOR. `att` is the decoded EAS getAttestation result; `statement` the proof's statement.
  * The attestation must exist, be unexpired and unrevoked, be made under the PINNED schema by the PINNED
- * attester, decode as repid-real-proof-batch-v1 naming the same agent (case-insensitive) and tier, and be
- * no older than ANCHOR_MAX_AGE_D by its own block time. Not checked here: that THIS proof is inside the
- * anchored batch (no inclusion path is served).
+ * attester, decode as repid-real-proof-batch-v1, and be no older than ANCHOR_MAX_AGE_D by its own block time.
+ *
+ * THE AGENT AND TIER IN THE ATTESTATION ARE THE BATCH'S FIRST PROOF, NOT THIS ONE. The engine anchors up to
+ * a hundred proofs from many agents under one attestation and writes the first row's agent and tier into
+ * it (repid-engine src/workers/eas-anchor-worker.ts, "the batch representative"). This check used to FAIL
+ * when they differed from the proof's. That passed only while the sample agent happened to be first in
+ * its batch, and went red on 2026-12-03 when its newest proof was third of three (MEASURED 2026-12-04,
+ * read-only prod SQL: 3 proofs, 3 agents, first row another agent). A different name is not a mismatch,
+ * so it is reported as `representative`, never as wrong.
+ *
+ * Not checked here: that THIS proof is inside the anchored batch (no inclusion path is served). Until
+ * one is, nothing on-chain ties this proof to this attestation except the engine's own word.
  */
 export function checkAnchor({ verified, uid, att, statement, proofCreatedAt, nowMs, abi }) {
   const wrong = [];
@@ -214,12 +223,12 @@ export function checkAnchor({ verified, uid, att, statement, proofCreatedAt, now
   try {
     payload = abi.decode(['string', 'string', 'bytes32', 'uint256', 'string', 'uint64'], att.data);
   } catch { wrong.push('the attestation data does not decode as repid-real-proof-batch-v1'); }
-  if (payload && lower(payload[0]) !== lower(statement?.agent_id)) wrong.push(`the attestation is about agent ${payload[0]}, the proof about ${statement?.agent_id}`);
-  if (payload && payload[1] !== statement?.tier) wrong.push(`the attestation says tier ${payload[1]}, the proof ${statement?.tier}`);
+  const representative = !payload ? null
+    : lower(payload[0]) === lower(statement?.agent_id) && payload[1] === statement?.tier ? 'this agent' : 'another agent';
   const attestedMs = Number(att.time) * 1000;
   // An ORDERING check against the engine's timestamp, not an age: the anchor cannot predate its proof.
   if (attestedMs < Date.parse(proofCreatedAt) - 60000) wrong.push('the attestation predates the proof it is said to anchor');
   const ageD = (nowMs - attestedMs) / (24 * HOUR);
   if (!(ageD <= ANCHOR_MAX_AGE_D)) wrong.push(`the anchor was attested ${ageD.toFixed(1)} days ago by its block time (bound ${ANCHOR_MAX_AGE_D})`);
-  return { wrong, payload, ageD };
+  return { wrong, payload, ageD, representative };
 }
