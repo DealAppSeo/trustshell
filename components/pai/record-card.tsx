@@ -24,7 +24,7 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
   if (!agentId) {
     return (
       <section data-testid="record" className="rounded-lg border border-slate-700 p-4">
-        <h2 className="text-lg font-semibold text-white">Public record (RepID)</h2>
+        <h2 className="text-lg font-semibold text-white">Public record</h2>
         <p data-testid="record-state" className="mt-1 text-slate-300">No public ID yet. Your PAI is saved in this browser, and everything else on this page works without one.</p>
         <button type="button" className="mt-2 min-h-11 underline" disabled={retrying} onClick={onRetry}>{retrying ? 'Asking the engine…' : 'Try to get one now'}</button>
       </section>
@@ -34,15 +34,26 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
   const verified = receipts.filter((r) => r.receipt.outcome === 'verified');
   return (
     <section data-testid="record" className="rounded-lg border border-slate-700 p-4">
-      <h2 className="text-lg font-semibold text-white">Public record (RepID)</h2>
+      <h2 className="text-lg font-semibold text-white">Public record</h2>
       {!rec ? <p className="mt-1 text-slate-400">Reading it from the engine…</p>
         : rec.state === 'not-checked' ? <p data-testid="record-state" className="mt-1 text-slate-300">Not read just now: {rec.reason} Nothing is assumed about the score.</p>
         : (
           <>
-            <p className="mt-1 text-2xl font-bold text-white" data-testid="record-score">{rec.score}{rec.tier ? <span className="ml-2 text-sm font-normal text-slate-400">{rec.tier.toLowerCase()}</span> : null}</p>
+            {/* A new PAI: no big number and no tier word. "200 probationary" read as a grade to a
+                first-time visitor (live walk, 2026-12-05) before they had done anything. */}
             {work.length === 0
-              ? <p data-testid="record-state" className="mt-1 text-slate-300">No verified work yet. {rec.score} is the number every new PAI starts with. It was not earned.</p>
-              : <p data-testid="record-state" className="mt-1 text-slate-300">{work.length} piece{work.length === 1 ? '' : 's'} of checked work on the public record.</p>}
+              ? (
+                <>
+                  <p data-testid="record-state" className="mt-1 text-slate-300">No verified work yet. Nobody else has checked anything this PAI did.</p>
+                  <p className="mt-1 text-sm text-slate-400">Its score starts at <span data-testid="record-score">{rec.score}</span>, like every new PAI. That is a starting point, not a grade. It moves only when someone else checks its work. We call that score a RepID.</p>
+                </>
+              )
+              : (
+                <>
+                  <p className="mt-1 text-2xl font-bold text-white" data-testid="record-score">{rec.score}<span className="ml-2 text-sm font-normal text-slate-400">RepID score</span></p>
+                  <p data-testid="record-state" className="mt-1 text-slate-300">{work.length} piece{work.length === 1 ? '' : 's'} of checked work on the public record.</p>
+                </>
+              )}
             {work.length > 0 && (
               <ul data-testid="record-events" className="mt-2 space-y-2 text-sm text-slate-200">
                 {work.map((e, i) => (
