@@ -165,12 +165,14 @@ try {
   // --- choice ------------------------------------------------------------------------------
   await page.getByTestId('get-pai').click();
   await page.waitForURL('**/get-pai');
+  check('choice: its browser title is in plain words', (await page.title()) === 'TrustShell: pick your starting point', await page.title());
   check('choice: two starting points, Personal and Professional', await page.getByTestId('choice-personal').isVisible() && await page.getByTestId('choice-professional').isVisible());
   check('choice: the builders\' path is one link away', (await page.locator('a[href="/pai"]').count()) === 1);
   const paiPage = await page.request.get(`${BASE}/pai`);
   check('choice: /pai, the builders\' path, is served', paiPage.status() === 200, String(paiPage.status()));
   await page.getByRole('link', { name: 'Start my Personal AI' }).click();
   await page.waitForURL('**/my-pai');
+  check('my PAI: its browser title is in plain words', (await page.title()) === 'TrustShell: my Personal AI', await page.title());
 
   // --- the interview -----------------------------------------------------------------------
   await page.getByTestId('intro').waitFor();
@@ -300,6 +302,7 @@ try {
   // A fresh arrival from AIdeaGuy, so the enquiry below can carry that ref.
   await page.goto(`${BASE}/welcome?ref=aideaguy`, { waitUntil: 'networkidle' });
   await page.goto(`${BASE}/professional`, { waitUntil: 'networkidle' });
+  check('professional: its browser title is in plain words', (await page.title()) === 'TrustShell: Professional AI', await page.title());
   check('professional: it promises no reply time', !/business day|within \d|24 hours/i.test(await text()));
   await page.locator('#pro-name').fill('Dana');
   await page.locator('#pro-email').fill('Dana@Corp.com');

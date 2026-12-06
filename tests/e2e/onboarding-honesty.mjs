@@ -43,8 +43,7 @@
  */
 
 import { createServer } from 'node:http';
-import { spawn } from 'node:child_process';
-import { chromiumExecutablePath, LAUNCH_ARGS, loadPlaywrightOrExit } from './chromium-path.mjs';
+import { chromiumExecutablePath, LAUNCH_ARGS, loadPlaywrightOrExit, spawnNext } from './chromium-path.mjs';
 
 const { chromium } = await loadPlaywrightOrExit();
 
@@ -134,13 +133,13 @@ async function waitForApp(url, timeoutMs = 90_000) {
 }
 
 async function buildAndStart(buildEnv, label) {
-  const build = spawn('npx', ['next', 'build'], { env: buildEnv, stdio: 'ignore' });
+  const build = spawnNext(['build'], { env: buildEnv, stdio: 'ignore' });
   const buildCode = await new Promise((r) => build.on('exit', r));
   if (buildCode !== 0) {
     console.error(`FATAL: next build (${label}) exited ${buildCode}`);
     return null;
   }
-  const app = spawn('npx', ['next', 'start', '--port', String(APP_PORT)], {
+  const app = spawnNext(['start', '--port', String(APP_PORT)], {
     env: buildEnv,
     stdio: 'ignore',
     detached: true,
