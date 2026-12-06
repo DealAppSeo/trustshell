@@ -199,9 +199,11 @@ describe('reading the public record: the history', () => {
     ['a failed history call', { ok: false, body: {} }],
     ['a shape it does not know', { ok: true, body: { rows: [row] } }],
     ['a row it cannot read', { ok: true, body: [row, { event_type: 'X' }] }],
+    ['a row whose score before is unknown', { ok: true, body: { events: [{ repid_score: 201, recorded_at: '2026-12-06T04:00:00.000+00:00', delta_from_previous: null, event_type: 'PAI_CORRECTION_VERIFIED' }, { repid_score: 200, recorded_at: '2026-12-06T03:00:00.000+00:00', delta_from_previous: 0, event_type: 'GENESIS' }] } }],
   ])('%s is marked not read', async (_n, h) => {
     const { r, plain } = await read(h);
     expect(r.historyRead).toBe(false);
+    expect(r.events).toHaveLength(0); // nothing from a partial history is passed on to be claimed
     expect(plain.headline).toBe('Its history was not read just now.');
   });
   it('a history that came back whole is marked read', async () => {
@@ -210,15 +212,14 @@ describe('reading the public record: the history', () => {
     expect(plain.headline).toBe('No verified work yet.');
   });
   it("reads the engine's own row shape: recorded_at, repid_score, delta_from_previous", async () => {
-    const live = { agent_id: 'pai-test', count: 3, events: [
+    const live = { agent_id: 'pai-test', count: 2, events: [
       { repid_score: 201, recorded_at: '2026-12-06T04:00:00.000+00:00', delta_from_previous: 1, event_type: 'PAI_CORRECTION_VERIFIED' },
-      { repid_score: 200, recorded_at: '2026-12-06T03:30:00.000+00:00', delta_from_previous: null, event_type: 'PAI_CORRECTION_VERIFIED' },
       { repid_score: 200, recorded_at: '2026-12-06T03:04:17.247722+00:00', delta_from_previous: 0, event_type: 'GENESIS' },
     ] };
     const { r, plain } = await read({ ok: true, body: live });
     expect(r.historyRead).toBe(true);
-    expect(r.events).toHaveLength(3);
+    expect(r.events).toHaveLength(2);
     expect(r.events[0]).toEqual({ type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-06T04:00:00.000+00:00', before: 200, after: 201 });
-    expect(plain.headline).toBe('1 piece of checked work.'); // the row with no delta is not counted
+    expect(plain.headline).toBe('1 piece of checked work.');
   });
 });

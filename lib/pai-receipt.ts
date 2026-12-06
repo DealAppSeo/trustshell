@@ -66,6 +66,15 @@ export type PublicRecord =
 /** Event types that are bookkeeping for a new ID, not work anyone checked. */
 const NOT_WORK = new Set(['GENESIS']);
 export const earned = (events: readonly PublicEvent[]): PublicEvent[] => events.filter((e) => !NOT_WORK.has(e.type) && e.after !== e.before);
+/**
+ * Score changes split by whether this file knows who checked them. ONE place decides it, for the record
+ * card and the public page: "checked" is claimed only for a type listed in EVENT_WORDS.
+ */
+export function sortWork(events: readonly PublicEvent[]): { checked: PublicEvent[]; other: number } {
+  const moved = earned(events);
+  const checked = moved.filter((e) => EVENT_WORDS[e.type]);
+  return { checked, other: moved.length - checked.length };
+}
 
 /** The words for an event type a person can read. Unknown types are shown as sent, never guessed at. */
 export const EVENT_WORDS: Record<string, { category: string; verifier: string }> = {
@@ -94,17 +103,18 @@ export async function readPublicRecord(id: string): Promise<PublicRecord> {
       // src/repid/repid-service.ts RepIDHistoryEntry; read live 2026-12-06). Until that day this reader knew
       // only { created_at, repid_before, repid_after }, a shape the browser suites' stub sends and the engine
       // never has, so every live row was dropped and real checked work could not have shown. Both are read.
-      // A row with no delta has an unknown "before": it is kept as no change, which can under-count work
-      // and never over-counts it.
+      // A row with no delta has an unknown "before", so whether it moved the score cannot be told: it is
+      // an unread row, and one unread row makes the whole history unread (below).
       events = (list ?? []).flatMap((r) => {
         const e = (r ?? {}) as Record<string, unknown>;
         const at = typeof e.created_at === 'string' ? e.created_at : e.recorded_at;
         const after = Number.isFinite(e.repid_after) ? (e.repid_after as number) : e.repid_score;
         if (typeof e.event_type !== 'string' || typeof at !== 'string' || !Number.isFinite(after)) return [];
-        const before = Number.isFinite(e.repid_before) ? (e.repid_before as number) : Number.isFinite(e.delta_from_previous) ? (after as number) - (e.delta_from_previous as number) : (after as number);
-        return [{ type: e.event_type, at, before, after: after as number }];
+        const before = Number.isFinite(e.repid_before) ? (e.repid_before as number) : Number.isFinite(e.delta_from_previous) ? (after as number) - (e.delta_from_previous as number) : null;
+        return before === null ? [] : [{ type: e.event_type, at, before, after: after as number }];
       });
       historyRead = list !== null && events.length === list.length; // a dropped row is an unread row
+      if (!historyRead) events = []; // a partial history is not shown: nothing may be claimed from half of one
     } catch { /* the score was read; historyRead stays false and the page says the history was not read */ }
     return { state: 'read', score: data.score, tier: typeof data.tier === 'string' ? data.tier : '', events, historyRead };
   } catch { return { state: 'not-checked', reason: 'Could not reach the engine.' }; }
@@ -118,11 +128,7 @@ export async function readPublicRecord(id: string): Promise<PublicRecord> {
 export function plainRecord(rec: PublicRecord): { headline: string; detail: string; work: PublicEvent[] } {
   if (rec.state !== 'read') return { headline: 'Its history was not read just now.', detail: `${rec.reason} Nothing is said here about its work.`, work: [] };
   if (!rec.historyRead) return { headline: 'Its history was not read just now.', detail: `Its score is ${rec.score}. Nothing is said here about its work.`, work: [] };
-  const moved = earned(rec.events);
-  // "Checked" is claimed only for event types this file knows the checker of. Any other score change is
-  // counted apart, with no claim about who checked it.
-  const work = moved.filter((e) => EVENT_WORDS[e.type]);
-  const other = moved.length - work.length;
+  const { checked: work, other } = sortWork(rec.events);
   const others = other ? ` The engine also recorded ${other} other score change${other === 1 ? '' : 's'}; this page does not know who checked ${other === 1 ? 'it' : 'them'}.` : '';
   if (work.length === 0) {
     return other

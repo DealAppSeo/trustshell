@@ -54,7 +54,7 @@ for (const end = Date.now() + 180_000; Date.now() < end && !ready; await new Pro
 if (!ready) { console.error('NOT_CHECKED: the app never became ready'); process.exit(2); }
 
 // --- the stub engine: one state shared by every browser context, as a real engine would be ---------
-const engine = { ids: 0, registers: [], gets: [], llm: [], corrections: [], credited: new Set(), events: {}, mode: 'ok', llmMode: 'ok' };
+const engine = { ids: 0, registers: [], gets: [], llm: [], corrections: [], credited: new Set(), events: {}, mode: 'ok', llmMode: 'ok', historyDown: false };
 const hex = (c) => c.repeat(64);
 async function stub(ctx) {
   await ctx.route(`${ENGINE}/**`, async (route) => {
@@ -73,6 +73,7 @@ async function stub(ctx) {
     if (m) {
       const ev = engine.events[m[1]];
       if (!ev) return json(404, { error: 'not_found' });
+      if (m[2] && engine.historyDown) return json(500, { error: 'unavailable' });
       return m[2] ? json(200, ev) : json(200, { score: ev[ev.length - 1].repid_after, tier: 'PROBATIONARY' });
     }
     if (u.pathname.endsWith('/llm/complete')) {
@@ -198,6 +199,15 @@ try {
   await page.getByTestId('home').waitFor();
   check('1 first visit: a new PAI shows its starting number as not earned', /No verified work yet/.test(await page.getByTestId('record-state').innerText()) && /200/.test(await page.getByTestId('record-score').innerText()) && /nothing yet/.test(await page.getByTestId('record-scope').innerText()));
   const idA = await page.getByTestId('record-id').innerText();
+
+  // The score comes back and the history does not: the card must say so, not "no verified work".
+  engine.historyDown = true;
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('record-score').waitFor();
+  check('1 first visit: a history that was not read is not shown as no work', /history was not read/.test(await page.getByTestId('record-state').innerText()) && !/No verified work yet/.test(await page.getByTestId('record').innerText()) && /history was not read/.test(await page.getByTestId('record-scope').innerText()));
+  engine.historyDown = false;
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('home').waitFor();
 
   // The memory box really does show, change and remove what was kept.
   await page.locator('[data-testid=memory] summary').click();
