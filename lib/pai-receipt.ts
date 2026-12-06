@@ -58,12 +58,24 @@ export async function createPaiId(random: () => string = () => crypto.randomUUID
 
 export interface PublicEvent { type: string; at: string; before: number; after: number }
 export type PublicRecord =
-  | { state: 'read'; score: number; tier: string; events: PublicEvent[] }
+  // historyRead is false when the score came back but the history did not, or came back in a shape this
+  // file does not know. An empty list then means "not read", never "no work".
+  | { state: 'read'; score: number; tier: string; events: PublicEvent[]; historyRead: boolean }
   | { state: 'not-checked'; reason: string };
 
 /** Event types that are bookkeeping for a new ID, not work anyone checked. */
 const NOT_WORK = new Set(['GENESIS']);
 export const earned = (events: readonly PublicEvent[]): PublicEvent[] => events.filter((e) => !NOT_WORK.has(e.type) && e.after !== e.before);
+/**
+ * Score changes split by whether this file knows who checked them. ONE place decides it, for the record
+ * card and the public page: "checked" is claimed only for a type listed in EVENT_WORDS.
+ */
+export function sortWork(events: readonly PublicEvent[]): { checked: PublicEvent[]; other: number } {
+  const moved = earned(events);
+  // Own keys only: a type named "toString" must not find the object's inherited property and pass as known.
+  const checked = moved.filter((e) => Object.prototype.hasOwnProperty.call(EVENT_WORDS, e.type));
+  return { checked, other: moved.length - checked.length };
+}
 
 /** The words for an event type a person can read. Unknown types are shown as sent, never guessed at. */
 export const EVENT_WORDS: Record<string, { category: string; verifier: string }> = {
@@ -83,18 +95,55 @@ export async function readPublicRecord(id: string): Promise<PublicRecord> {
     const data = await res.json().catch(() => null);
     if (!res.ok || !data || typeof data.score !== 'number') return { state: 'not-checked', reason: res.status === 404 ? 'The engine has no record under this ID.' : 'The engine did not return a score.' };
     let events: PublicEvent[] = [];
+    let historyRead = false;
     try {
       const h = await engineFetch(`${base}/history`, { cache: 'no-store' }, 10_000);
       const rows = h.ok ? await h.json() : null;
-      const list: unknown[] = Array.isArray(rows) ? rows : Array.isArray(rows?.history) ? rows.history : Array.isArray(rows?.events) ? rows.events : [];
-      events = list.flatMap((r) => {
-        const e = r as Record<string, unknown>;
-        return typeof e?.event_type === 'string' && typeof e.created_at === 'string' && Number.isFinite(e.repid_before) && Number.isFinite(e.repid_after)
-          ? [{ type: e.event_type, at: e.created_at, before: e.repid_before as number, after: e.repid_after as number }] : [];
+      const list: unknown[] | null = Array.isArray(rows) ? rows : Array.isArray(rows?.history) ? rows.history : Array.isArray(rows?.events) ? rows.events : null;
+      // THE ENGINE'S ROW IS { event_type, recorded_at, repid_score, delta_from_previous } (repid-engine
+      // src/repid/repid-service.ts RepIDHistoryEntry; read live 2026-12-06). Until that day this reader knew
+      // only { created_at, repid_before, repid_after }, a shape the browser suites' stub sends and the engine
+      // never has, so every live row was dropped and real checked work could not have shown. Both are read.
+      // A row with no delta has an unknown "before", so whether it moved the score cannot be told: it is
+      // an unread row, and one unread row makes the whole history unread (below).
+      events = (list ?? []).flatMap((r) => {
+        const e = (r ?? {}) as Record<string, unknown>;
+        const at = typeof e.created_at === 'string' ? e.created_at : e.recorded_at;
+        const after = Number.isFinite(e.repid_after) ? (e.repid_after as number) : e.repid_score;
+        if (typeof e.event_type !== 'string' || typeof at !== 'string' || !Number.isFinite(after)) return [];
+        const before = Number.isFinite(e.repid_before) ? (e.repid_before as number) : Number.isFinite(e.delta_from_previous) ? (after as number) - (e.delta_from_previous as number) : null;
+        return before === null ? [] : [{ type: e.event_type, at, before, after: after as number }];
       });
-    } catch { /* the score was read; a missing history is shown as no history, and the page says it was not read */ }
-    return { state: 'read', score: data.score, tier: typeof data.tier === 'string' ? data.tier : '', events };
+      // A dropped row is an unread row, and so is a list shorter or longer than the count sent with it.
+      const counted = rows && !Array.isArray(rows) && typeof rows.count === 'number' ? rows.count === events.length : true;
+      historyRead = list !== null && events.length === list.length && counted;
+      if (!historyRead) events = []; // a partial history is not shown: nothing may be claimed from half of one
+    } catch { /* the score was read; historyRead stays false and the page says the history was not read */ }
+    return { state: 'read', score: data.score, tier: typeof data.tier === 'string' ? data.tier : '', events, historyRead };
   } catch { return { state: 'not-checked', reason: 'Could not reach the engine.' }; }
+}
+
+/**
+ * The public record in words a person who has never heard of RepID can read. Used at the top of the
+ * public page, above the developer detail. PURE. It says only what the engine's history supports:
+ * a record that was not read says so and claims nothing about the work.
+ */
+export function plainRecord(rec: PublicRecord): { headline: string; detail: string; work: PublicEvent[] } {
+  if (rec.state !== 'read') return { headline: 'Its history was not read just now.', detail: `${rec.reason} Nothing is said here about its work.`, work: [] };
+  if (!rec.historyRead) return { headline: 'Its history was not read just now.', detail: `Its score is ${rec.score}. Nothing is said here about its work.`, work: [] };
+  const { checked: work, other } = sortWork(rec.events);
+  // Events that are not the ID's creation and left the score where it was (a repeat that was not
+  // credited, for one). They are not work that counted, and they also mean "nobody checked anything"
+  // would be a guess.
+  const quiet = rec.events.filter((e) => !NOT_WORK.has(e.type) && e.after === e.before).length;
+  const others = (other ? ` The engine also recorded ${other} other score change${other === 1 ? '' : 's'}; this page does not know who checked ${other === 1 ? 'it' : 'them'}.` : '')
+    + (quiet ? ` It recorded ${quiet} event${quiet === 1 ? '' : 's'} that did not change the score.` : '');
+  if (work.length === 0) {
+    return other || quiet
+      ? { headline: 'No work this page can call checked.', detail: `Its score is ${rec.score}.${others}`, work }
+      : { headline: 'No verified work yet.', detail: `Nobody else has checked anything this helper did. Its score starts at ${rec.score}, like every new one. That is a starting point, not a grade.`, work };
+  }
+  return { headline: `${work.length} piece${work.length === 1 ? '' : 's'} of checked work.`, detail: `Its score is ${rec.score}.${others}`, work };
 }
 
 // --- the outside checker -------------------------------------------------------------------------

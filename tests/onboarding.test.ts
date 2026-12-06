@@ -56,6 +56,8 @@ describe('onboarding: the first-result prompt', () => {
     expect(p).toContain('Never spend money');
     for (const part of ['FIRST STEPS:', 'WHAT I ASSUMED:', 'PASTE THIS:']) expect(p).toContain(part);
     expect(p).toMatch(/only advise and draft/);
+    expect(p).toMatch(/the helper, not for the people they help/);
+    expect(p).toMatch(/Do not add a name, place, object or problem they did not mention/);
   });
   it('bounds what it sends and carries a correction with the earlier answer', () => {
     const long = firstResultPrompt({ job: 'x'.repeat(5000), ais: [], never: [] });

@@ -123,6 +123,10 @@ export function firstResultPrompt(a: FirstAsk): string {
   const uses = a.ais.filter((x) => x !== 'None yet');
   const lines = [
     'You are a personal AI helper meeting someone for the first time. Write in plain words a 12-year-old could read. No headings other than the three below. No praise. Do not mention money they could make.',
+    // Both lines below answer drafts seen on the live walk of 2026-12-06: a step about a "leaky faucet" nobody
+    // had mentioned, and steps written for the gardeners when the person wanted to HELP gardeners.
+    'The person you are writing to is the one who will do the steps. If they want to help other people, write steps for them, the helper, not for the people they help.',
+    'Use only the details they gave. Do not add a name, place, object or problem they did not mention. Where a step needs a detail you do not have, tell them to pick one.',
     a.called ? `The person likes to be called ${a.called}.` : '',
     `What they want help with: ${a.job.trim().slice(0, MAX_JOB)}`,
     uses.length ? `AI tools they already use: ${uses.join(', ')}.` : 'They do not use an AI tool yet.',

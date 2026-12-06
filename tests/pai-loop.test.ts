@@ -5,6 +5,7 @@ import { DATES_LESSON, checkDraft, lessonApplied, promptWithLessons, suggestLess
 import { buildPaiExport, parsePaiExport } from '../lib/pai-export';
 import { experiment, followUp, ikigaiDraft, outcomeChoices, reflect } from '../lib/pai-interview';
 import { firstResultPrompt } from '../lib/onboarding';
+import { plainRecord, readPublicRecord } from '../lib/pai-receipt';
 import { EMPTY_TALK, addLog, emptyProfile, type Talk } from '../lib/pai-profile';
 import { earned, receiptOf, verifyCorrection } from '../lib/pai-receipt';
 
@@ -144,5 +145,107 @@ describe('receipts', () => {
     const at = '2026-12-04T00:00:00.000Z';
     expect(earned([{ type: 'GENESIS', at, before: 0, after: 200 }, { type: 'X', at, before: 200, after: 200 }])).toEqual([]);
     expect(earned([{ type: 'PAI_CORRECTION_VERIFIED', at, before: 200, after: 203 }])).toHaveLength(1);
+  });
+});
+
+describe('the public record in plain words', () => {
+  const genesis = { type: 'GENESIS', at: '2026-12-04T00:00:00.000Z', before: 0, after: 200 };
+  it('a new PAI has no verified work and its number is called a starting point', () => {
+    const s = plainRecord({ state: 'read', score: 200, tier: 'PROBATIONARY', events: [genesis], historyRead: true });
+    expect(s.headline).toBe('No verified work yet.');
+    expect(s.detail).toMatch(/starts at 200.*not a grade/);
+    expect(`${s.headline} ${s.detail}`).not.toMatch(/PROBATIONARY|ERC-8004|x402/);
+  });
+  it('counts only work that moved the score, and says nothing when the history was not read', () => {
+    const fix = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T00:00:00.000Z', before: 200, after: 201 };
+    const same = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T01:00:00.000Z', before: 201, after: 201 };
+    expect(plainRecord({ state: 'read', score: 201, tier: '', events: [genesis, fix, same], historyRead: true }).headline).toBe('1 piece of checked work.');
+    const off = plainRecord({ state: 'not-checked', reason: 'Could not reach the engine.' });
+    expect(off.work).toHaveLength(0);
+    expect(off.detail).toMatch(/Nothing is said here about its work/);
+  });
+  it('a score with no readable history says the history was not read, never "no verified work"', () => {
+    const s = plainRecord({ state: 'read', score: 200, tier: '', events: [], historyRead: false });
+    expect(s.headline).toBe('Its history was not read just now.');
+    expect(`${s.headline} ${s.detail}`).not.toMatch(/No verified work|starting point/);
+  });
+  it('a score change of a kind it does not know is counted apart and not called checked', () => {
+    const odd = { type: 'SELF_REPORT', at: '2026-12-05T00:00:00.000Z', before: 200, after: 210 };
+    const s = plainRecord({ state: 'read', score: 210, tier: '', events: [genesis, odd], historyRead: true });
+    expect(s.work).toHaveLength(0);
+    expect(s.headline).toBe('No work this page can call checked.');
+    expect(s.detail).toMatch(/1 other score change; this page does not know who checked it/);
+  });
+});
+
+describe('the public record in plain words: edges', () => {
+  const genesis = { type: 'GENESIS', at: '2026-12-04T00:00:00.000Z', before: 0, after: 200 };
+  it('a type named like an inherited object property is not taken for a known checker', () => {
+    const odd = { type: 'toString', at: '2026-12-05T00:00:00.000Z', before: 200, after: 205 };
+    const s = plainRecord({ state: 'read', score: 205, tier: '', events: [genesis, odd], historyRead: true });
+    expect(s.work).toHaveLength(0);
+    expect(s.detail).toMatch(/1 other score change/);
+  });
+  it('a checked event that left the score alone is not "nobody checked anything" and not a starting score', () => {
+    const same = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T01:00:00.000Z', before: 200, after: 200 };
+    const s = plainRecord({ state: 'read', score: 200, tier: '', events: [genesis, same], historyRead: true });
+    expect(s.headline).toBe('No work this page can call checked.');
+    expect(s.detail).toMatch(/1 event that did not change the score/);
+    expect(`${s.headline} ${s.detail}`).not.toMatch(/Nobody else|starts at|starting point/);
+  });
+  it('every detail names the score exactly once, which the record card relies on', () => {
+    const fix = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T00:00:00.000Z', before: 200, after: 201 };
+    for (const rec of [
+      { state: 'read' as const, score: 200, tier: '', events: [genesis], historyRead: true },
+      { state: 'read' as const, score: 200, tier: '', events: [], historyRead: false },
+      { state: 'read' as const, score: 201, tier: '', events: [genesis, fix], historyRead: true },
+    ]) expect(plainRecord(rec).detail.split(String(rec.score))).toHaveLength(2);
+  });
+});
+
+describe('reading the public record: the history', () => {
+  const real = globalThis.fetch;
+  afterEach(() => { globalThis.fetch = real; delete process.env.NEXT_PUBLIC_REPID_ENGINE_URL; });
+  // The module reads the engine address when it loads, so it is loaded after the address is set.
+  // Without that every case below would return "no engine address" and assert nothing.
+  const read = async (history: { ok: boolean; body: unknown }) => {
+    jest.resetModules();
+    process.env.NEXT_PUBLIC_REPID_ENGINE_URL = 'https://engine.invalid';
+    const m = await import('../lib/pai-receipt');
+    globalThis.fetch = (async (url: unknown) => String(url).endsWith('/history')
+      ? new Response(JSON.stringify(history.body), { status: history.ok ? 200 : 500 })
+      : new Response(JSON.stringify({ score: 200, tier: 'PROBATIONARY' }), { status: 200 })) as typeof fetch;
+    const r = await m.readPublicRecord('pai-test');
+    if (r.state !== 'read') throw new Error(`the score was not read: ${r.reason}`);
+    return { r, plain: m.plainRecord(r) };
+  };
+  const row = { event_type: 'GENESIS', created_at: '2026-12-04T00:00:00.000Z', repid_before: 0, repid_after: 200 };
+  it.each([
+    ['a failed history call', { ok: false, body: {} }],
+    ['a shape it does not know', { ok: true, body: { rows: [row] } }],
+    ['a row it cannot read', { ok: true, body: [row, { event_type: 'X' }] }],
+    ['a list shorter than the count sent with it', { ok: true, body: { count: 2, events: [{ repid_score: 200, recorded_at: '2026-12-06T03:00:00.000+00:00', delta_from_previous: 0, event_type: 'GENESIS' }] } }],
+    ['a row whose score before is unknown', { ok: true, body: { events: [{ repid_score: 201, recorded_at: '2026-12-06T04:00:00.000+00:00', delta_from_previous: null, event_type: 'PAI_CORRECTION_VERIFIED' }, { repid_score: 200, recorded_at: '2026-12-06T03:00:00.000+00:00', delta_from_previous: 0, event_type: 'GENESIS' }] } }],
+  ])('%s is marked not read', async (_n, h) => {
+    const { r, plain } = await read(h);
+    expect(r.historyRead).toBe(false);
+    expect(r.events).toHaveLength(0); // nothing from a partial history is passed on to be claimed
+    expect(plain.headline).toBe('Its history was not read just now.');
+  });
+  it('a history that came back whole is marked read', async () => {
+    const { r, plain } = await read({ ok: true, body: [row] });
+    expect(r.historyRead).toBe(true);
+    expect(plain.headline).toBe('No verified work yet.');
+  });
+  it("reads the engine's own row shape: recorded_at, repid_score, delta_from_previous", async () => {
+    const live = { agent_id: 'pai-test', count: 2, events: [
+      { repid_score: 201, recorded_at: '2026-12-06T04:00:00.000+00:00', delta_from_previous: 1, event_type: 'PAI_CORRECTION_VERIFIED' },
+      { repid_score: 200, recorded_at: '2026-12-06T03:04:17.247722+00:00', delta_from_previous: 0, event_type: 'GENESIS' },
+    ] };
+    const { r, plain } = await read({ ok: true, body: live });
+    expect(r.historyRead).toBe(true);
+    expect(r.events).toHaveLength(2);
+    expect(r.events[0]).toEqual({ type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-06T04:00:00.000+00:00', before: 200, after: 201 });
+    expect(plain.headline).toBe('1 piece of checked work.');
   });
 });

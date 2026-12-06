@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 import { TrustBadge } from '@/components/trust-state';
+import { EVENT_WORDS, plainRecord, readPublicRecord, type PublicRecord } from '@/lib/pai-receipt';
 import {
   IDENTITY_REGISTRY_BASE_SEPOLIA,
   embeddedOnChain,
@@ -164,6 +165,37 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 /**
+ * The top of the page, for someone who is not a developer. A person who taps "The page other people
+ * and agents can check" from their own PAI landed on tier words, ERC-8004 and x402 with nothing in
+ * plain words above them (live walk, 2026-12-06). Everything below this box is unchanged.
+ */
+function PlainSummary({ name, rec }: { name: string; rec: PublicRecord }) {
+  const s = plainRecord(rec);
+  return (
+    <section data-testid="plain-summary" className="space-y-2 rounded-lg border border-neutral-700 bg-neutral-900 p-5">
+      <h2 className="text-lg font-semibold">In plain words</h2>
+      <p className="text-sm text-neutral-200">
+        This is the public record of {name}, an AI helper. Anyone can read it. It can hold an ID, a score and a history of
+        changes to that score. It holds none of its owner&apos;s answers, drafts or lessons.
+      </p>
+      <p className="text-sm text-neutral-200">
+        <span className="font-semibold text-white" data-testid="plain-headline">{s.headline}</span> {s.detail}
+      </p>
+      {s.work.length > 0 && (
+        <ul className="space-y-1 text-sm text-neutral-300" data-testid="plain-work">
+          {s.work.map((e, i) => (
+            <li key={i}>
+              {EVENT_WORDS[e.type]?.category ?? e.type}, {e.at.slice(0, 10)}. Checked by: {EVENT_WORDS[e.type]?.verifier ?? 'not named by the engine'}.
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-neutral-400">The rest of this page is detail for developers and for other AI agents.</p>
+    </section>
+  );
+}
+
+/**
  * RepID is TWO fields and this block keeps them apart: the SCORE says how the agent has behaved, the
  * ID says which agent it is. Neither proves the other. The ID is read through lib/erc8004-display.ts,
  * so a placeholder or a transaction hash in the engine's data is shown as Not checked, never as an ID.
@@ -253,7 +285,9 @@ export default async function PassportPage({
 }) {
   const { agentId } = await params;
   const passport = await getPassport(agentId);
-  const onChain = passport && passport !== 'error' ? await getOnChain(passport) : undefined;
+  const live = passport && passport !== 'error';
+  // Read under the engine's own id for the agent, so a lookup by name or token id finds the same history.
+  const [onChain, record] = live ? await Promise.all([getOnChain(passport), readPublicRecord(passport.agent.agent_id)]) : [undefined, undefined];
 
   if (passport === 'error') {
     return (
@@ -289,6 +323,7 @@ export default async function PassportPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-8 px-4 py-12">
+      {record && <PlainSummary name={p.agent.display_name ?? p.agent.agent_name ?? 'this agent'} rec={record} />}
       <header className="space-y-3">
         <p className="text-sm font-semibold uppercase tracking-widest text-amber-500">
           Agent Trust Passport · ERC-8004 + x402 + RepID

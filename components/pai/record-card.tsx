@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { EVENT_WORDS, earned, readPublicRecord, type PublicRecord, type SignedReceipt } from '@/lib/pai-receipt';
+import { EVENT_WORDS, plainRecord, readPublicRecord, sortWork, type PublicRecord, type SignedReceipt } from '@/lib/pai-receipt';
 
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -30,7 +30,10 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
       </section>
     );
   }
-  const work = rec?.state === 'read' ? earned(rec.events) : [];
+  // readPublicRecord returns no events for a history it could not read whole, so nothing below can be
+  // claimed from half of one. Only event types with a known checker are listed as checked work.
+  const { checked: work, other } = rec?.state === 'read' ? sortWork(rec.events) : { checked: [], other: 0 };
+  const unread = rec?.state === 'read' && !rec.historyRead;
   const verified = receipts.filter((r) => r.receipt.outcome === 'verified');
   return (
     <section data-testid="record" className="rounded-lg border border-slate-700 p-4">
@@ -41,19 +44,28 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
           <>
             {/* A new PAI: no big number and no tier word. "200 probationary" read as a grade to a
                 first-time visitor (live walk, 2026-12-05) before they had done anything. */}
+            {/* No checked work to list (a new PAI, an unread history, or only changes of an unknown kind):
+                the words come from plainRecord, the same function the public page uses, so the two cannot
+                disagree. No big number and no tier word: "200 probationary" read as a grade to a first-time
+                visitor (live walk, 2026-12-05). Each of its details names the score once; it is wrapped here. */}
             {work.length === 0
-              ? (
-                <>
-                  <p data-testid="record-state" className="mt-1 text-slate-300">No verified work yet. Nobody else has checked anything this PAI did.</p>
-                  <p className="mt-1 text-sm text-slate-400">Its score starts at <span data-testid="record-score">{rec.score}</span>, like every new PAI. That is a starting point, not a grade. It moves only when someone else checks its work. We call that score a RepID.</p>
-                </>
-              )
+              ? (() => {
+                const s = plainRecord(rec);
+                const [pre, ...post] = s.detail.split(String(rec.score));
+                return (
+                  <>
+                    <p data-testid="record-state" className="mt-1 text-slate-300">{s.headline}</p>
+                    <p className="mt-1 text-sm text-slate-400">{pre}{post.length > 0 && <span data-testid="record-score">{rec.score}</span>}{post.join(String(rec.score))}{/* said only for a clean new record: with an unread history or a change of unknown kind it would be a guess */}{s.headline === 'No verified work yet.' && ' It moves only when someone else checks its work.'} We call that score a RepID.</p>
+                  </>
+                );
+              })()
               : (
                 <>
                   <p className="mt-1 text-2xl font-bold text-white" data-testid="record-score">{rec.score}<span className="ml-2 text-sm font-normal text-slate-400">RepID score</span></p>
                   <p data-testid="record-state" className="mt-1 text-slate-300">{work.length} piece{work.length === 1 ? '' : 's'} of checked work on the public record.</p>
                 </>
               )}
+            {work.length > 0 && other > 0 && <p data-testid="record-other" className="mt-1 text-sm text-slate-400">The engine also recorded {other} other score change{other === 1 ? '' : 's'}. This page does not know who checked {other === 1 ? 'it' : 'them'}, so {other === 1 ? 'it is' : 'they are'} not listed as checked work.</p>}
             {work.length > 0 && (
               <ul data-testid="record-events" className="mt-2 space-y-2 text-sm text-slate-200">
                 {work.map((e, i) => (
@@ -83,7 +95,7 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
       )}
 
       <p className="mt-3 text-sm text-slate-400" data-testid="record-scope">
-        What this record can tell someone: {verified.length || work.length ? 'this PAI has corrected drafts that stated dates its person had not confirmed. It says nothing about any other kind of work.' : 'nothing yet. Saving a lesson, finishing the interview or checking a draft in your own browser is private progress and adds nothing here.'}
+        What this record can tell someone: {unread && !verified.length ? 'nothing just now, because its history was not read.' : verified.length || work.length ? 'this PAI has corrected drafts that stated dates its person had not confirmed. It says nothing about any other kind of work.' : 'nothing yet. Saving a lesson, finishing the interview or checking a draft in your own browser is private progress and adds nothing here.'}
       </p>
       <p className="mt-2 text-sm text-slate-400">
         <Link className="underline" href={`/passport/${agentId}`} data-testid="record-public">The page other people and agents can check</Link>. It shows this ID, its score and its history. Your answers, drafts and lessons are not on it.
