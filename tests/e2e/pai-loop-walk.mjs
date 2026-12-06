@@ -187,7 +187,7 @@ try {
 
   // ============ outcome and next step, with the model out of free calls ============================
   engine.llmMode = 'cap';
-  await page.getByRole('button', { name: 'Try the small experiment this week' }).click();
+  await page.getByRole('button', { name: /^Try my small experiment: / }).click();
   await page.locator('#progress').fill('One reader said it helped');
   await page.getByRole('button', { name: 'ChatGPT' }).click();
   await page.getByRole('button', { name: 'Show my next step' }).click();

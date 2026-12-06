@@ -3,7 +3,8 @@
  */
 import { DATES_LESSON, checkDraft, lessonApplied, promptWithLessons, suggestLesson } from '../lib/pai-check';
 import { buildPaiExport, parsePaiExport } from '../lib/pai-export';
-import { experiment, followUp, ikigaiDraft, reflect } from '../lib/pai-interview';
+import { experiment, followUp, ikigaiDraft, outcomeChoices, reflect } from '../lib/pai-interview';
+import { firstResultPrompt } from '../lib/onboarding';
 import { EMPTY_TALK, addLog, emptyProfile, type Talk } from '../lib/pai-profile';
 import { earned, receiptOf, verifyCorrection } from '../lib/pai-receipt';
 
@@ -54,6 +55,15 @@ describe('interview', () => {
     expect(ikigaiDraft(EMPTY_TALK)).toBe('');
     expect(experiment(EMPTY_TALK)).toBe('');
     expect(reflect(EMPTY_TALK)).toMatch(/kept nothing/);
+  });
+  test('the outcome a person picks carries their own words into the plan request', () => {
+    const t: Talk = { ...EMPTY_TALK, asked: 'How to write a letter to their landlord', who: 'Older people on my street' };
+    const [try_, help] = outcomeChoices(t, { experiment: experiment(t) });
+    expect(help).toBe('Help older people on my street with how to write a letter to their landlord');
+    expect(try_).toContain('how to write a letter to their landlord');
+    expect(try_.length).toBeLessThanOrEqual(300); // MAX_JOB: the plan request cuts anything longer
+    expect(firstResultPrompt({ job: help, ais: [], never: [] })).toContain('letter to their landlord');
+    expect(outcomeChoices({ ...EMPTY_TALK, who: 'my neighbours' }, { experiment: '' })).toEqual(['Help my neighbours']);
   });
   test('the reflection holds only words the person gave', () => {
     const r = reflect(fixer);
