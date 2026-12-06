@@ -55,7 +55,7 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
                 return (
                   <>
                     <p data-testid="record-state" className="mt-1 text-slate-300">{s.headline}</p>
-                    <p className="mt-1 text-sm text-slate-400">{pre}{post.length > 0 && <span data-testid="record-score">{rec.score}</span>}{post.join(String(rec.score))} It moves only when someone else checks its work. We call that score a RepID.</p>
+                    <p className="mt-1 text-sm text-slate-400">{pre}{post.length > 0 && <span data-testid="record-score">{rec.score}</span>}{post.join(String(rec.score))}{/* said only for a clean new record: with an unread history or a change of unknown kind it would be a guess */}{s.headline === 'No verified work yet.' && ' It moves only when someone else checks its work.'} We call that score a RepID.</p>
                   </>
                 );
               })()

@@ -211,7 +211,7 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByText('No work this page can call checked').waitFor();
   const oddCard = await page.getByTestId('record').innerText();
-  check('1 first visit: an unknown kind of score change is counted apart and not called checked', /No work this page can call checked/.test(await page.getByTestId('record-state').innerText()) && /1 other score change/.test(oddCard) && !/No verified work yet|Nobody else has checked|starts at|of checked work/.test(oddCard) && (await page.getByTestId('record-events').count()) === 0);
+  check('1 first visit: an unknown kind of score change is counted apart and not called checked', /No work this page can call checked/.test(await page.getByTestId('record-state').innerText()) && /1 other score change/.test(oddCard) && !/No verified work yet|Nobody else has checked|starts at|of checked work|moves only when/.test(oddCard) && (await page.getByTestId('record-events').count()) === 0);
   engine.events[idA].pop();
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByTestId('home').waitFor();
