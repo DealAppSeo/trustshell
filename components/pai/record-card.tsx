@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { EVENT_WORDS, readPublicRecord, sortWork, type PublicRecord, type SignedReceipt } from '@/lib/pai-receipt';
+import { EVENT_WORDS, plainRecord, readPublicRecord, sortWork, type PublicRecord, type SignedReceipt } from '@/lib/pai-receipt';
 
 const day = (iso: string) => iso.slice(0, 10);
 
@@ -44,25 +44,28 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
           <>
             {/* A new PAI: no big number and no tier word. "200 probationary" read as a grade to a
                 first-time visitor (live walk, 2026-12-05) before they had done anything. */}
-            {!rec.historyRead
-              ? <p data-testid="record-state" className="mt-1 text-slate-300">Its score is <span data-testid="record-score">{rec.score}</span>. The history was not read just now, so nothing is said here about its work.</p>
-              : work.length === 0 && other > 0
-              // Score changes of a kind this page does not know: neither "no work" nor "checked work" is claimed.
-              ? <p data-testid="record-state" className="mt-1 text-slate-300">No work this page can call checked. Its score is <span data-testid="record-score">{rec.score}</span>.</p>
-              : work.length === 0
-              ? (
-                <>
-                  <p data-testid="record-state" className="mt-1 text-slate-300">No verified work yet. Nobody else has checked anything this PAI did.</p>
-                  <p className="mt-1 text-sm text-slate-400">Its score starts at <span data-testid="record-score">{rec.score}</span>, like every new PAI. That is a starting point, not a grade. It moves only when someone else checks its work. We call that score a RepID.</p>
-                </>
-              )
+            {/* No checked work to list (a new PAI, an unread history, or only changes of an unknown kind):
+                the words come from plainRecord, the same function the public page uses, so the two cannot
+                disagree. No big number and no tier word: "200 probationary" read as a grade to a first-time
+                visitor (live walk, 2026-12-05). Each of its details names the score once; it is wrapped here. */}
+            {work.length === 0
+              ? (() => {
+                const s = plainRecord(rec);
+                const [pre, ...post] = s.detail.split(String(rec.score));
+                return (
+                  <>
+                    <p data-testid="record-state" className="mt-1 text-slate-300">{s.headline}</p>
+                    <p className="mt-1 text-sm text-slate-400">{pre}{post.length > 0 && <span data-testid="record-score">{rec.score}</span>}{post.join(String(rec.score))} It moves only when someone else checks its work. We call that score a RepID.</p>
+                  </>
+                );
+              })()
               : (
                 <>
                   <p className="mt-1 text-2xl font-bold text-white" data-testid="record-score">{rec.score}<span className="ml-2 text-sm font-normal text-slate-400">RepID score</span></p>
                   <p data-testid="record-state" className="mt-1 text-slate-300">{work.length} piece{work.length === 1 ? '' : 's'} of checked work on the public record.</p>
                 </>
               )}
-            {other > 0 && <p data-testid="record-other" className="mt-1 text-sm text-slate-400">The engine also recorded {other} other score change{other === 1 ? '' : 's'}. This page does not know who checked {other === 1 ? 'it' : 'them'}, so {other === 1 ? 'it is' : 'they are'} not listed as checked work.</p>}
+            {work.length > 0 && other > 0 && <p data-testid="record-other" className="mt-1 text-sm text-slate-400">The engine also recorded {other} other score change{other === 1 ? '' : 's'}. This page does not know who checked {other === 1 ? 'it' : 'them'}, so {other === 1 ? 'it is' : 'they are'} not listed as checked work.</p>}
             {work.length > 0 && (
               <ul data-testid="record-events" className="mt-2 space-y-2 text-sm text-slate-200">
                 {work.map((e, i) => (

@@ -209,7 +209,7 @@ try {
   // A score change of a kind the page does not know: not "no work", not "checked work", not a starting score.
   engine.events[idA].push({ event_type: 'SOMETHING_NEW', created_at: '2026-12-04T00:30:00.000Z', repid_before: 200, repid_after: 205 });
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByTestId('record-other').waitFor();
+  await page.getByText('No work this page can call checked').waitFor();
   const oddCard = await page.getByTestId('record').innerText();
   check('1 first visit: an unknown kind of score change is counted apart and not called checked', /No work this page can call checked/.test(await page.getByTestId('record-state').innerText()) && /1 other score change/.test(oddCard) && !/No verified work yet|Nobody else has checked|starts at|of checked work/.test(oddCard) && (await page.getByTestId('record-events').count()) === 0);
   engine.events[idA].pop();

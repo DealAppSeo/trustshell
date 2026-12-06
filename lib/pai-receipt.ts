@@ -72,7 +72,8 @@ export const earned = (events: readonly PublicEvent[]): PublicEvent[] => events.
  */
 export function sortWork(events: readonly PublicEvent[]): { checked: PublicEvent[]; other: number } {
   const moved = earned(events);
-  const checked = moved.filter((e) => EVENT_WORDS[e.type]);
+  // Own keys only: a type named "toString" must not find the object's inherited property and pass as known.
+  const checked = moved.filter((e) => Object.prototype.hasOwnProperty.call(EVENT_WORDS, e.type));
   return { checked, other: moved.length - checked.length };
 }
 
@@ -131,9 +132,14 @@ export function plainRecord(rec: PublicRecord): { headline: string; detail: stri
   if (rec.state !== 'read') return { headline: 'Its history was not read just now.', detail: `${rec.reason} Nothing is said here about its work.`, work: [] };
   if (!rec.historyRead) return { headline: 'Its history was not read just now.', detail: `Its score is ${rec.score}. Nothing is said here about its work.`, work: [] };
   const { checked: work, other } = sortWork(rec.events);
-  const others = other ? ` The engine also recorded ${other} other score change${other === 1 ? '' : 's'}; this page does not know who checked ${other === 1 ? 'it' : 'them'}.` : '';
+  // Events that are not the ID's creation and left the score where it was (a repeat that was not
+  // credited, for one). They are not work that counted, and they also mean "nobody checked anything"
+  // would be a guess.
+  const quiet = rec.events.filter((e) => !NOT_WORK.has(e.type) && e.after === e.before).length;
+  const others = (other ? ` The engine also recorded ${other} other score change${other === 1 ? '' : 's'}; this page does not know who checked ${other === 1 ? 'it' : 'them'}.` : '')
+    + (quiet ? ` It recorded ${quiet} event${quiet === 1 ? '' : 's'} that did not change the score.` : '');
   if (work.length === 0) {
-    return other
+    return other || quiet
       ? { headline: 'No work this page can call checked.', detail: `Its score is ${rec.score}.${others}`, work }
       : { headline: 'No verified work yet.', detail: `Nobody else has checked anything this helper did. Its score starts at ${rec.score}, like every new one. That is a starting point, not a grade.`, work };
   }

@@ -178,6 +178,31 @@ describe('the public record in plain words', () => {
   });
 });
 
+describe('the public record in plain words: edges', () => {
+  const genesis = { type: 'GENESIS', at: '2026-12-04T00:00:00.000Z', before: 0, after: 200 };
+  it('a type named like an inherited object property is not taken for a known checker', () => {
+    const odd = { type: 'toString', at: '2026-12-05T00:00:00.000Z', before: 200, after: 205 };
+    const s = plainRecord({ state: 'read', score: 205, tier: '', events: [genesis, odd], historyRead: true });
+    expect(s.work).toHaveLength(0);
+    expect(s.detail).toMatch(/1 other score change/);
+  });
+  it('a checked event that left the score alone is not "nobody checked anything" and not a starting score', () => {
+    const same = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T01:00:00.000Z', before: 200, after: 200 };
+    const s = plainRecord({ state: 'read', score: 200, tier: '', events: [genesis, same], historyRead: true });
+    expect(s.headline).toBe('No work this page can call checked.');
+    expect(s.detail).toMatch(/1 event that did not change the score/);
+    expect(`${s.headline} ${s.detail}`).not.toMatch(/Nobody else|starts at|starting point/);
+  });
+  it('every detail names the score exactly once, which the record card relies on', () => {
+    const fix = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T00:00:00.000Z', before: 200, after: 201 };
+    for (const rec of [
+      { state: 'read' as const, score: 200, tier: '', events: [genesis], historyRead: true },
+      { state: 'read' as const, score: 200, tier: '', events: [], historyRead: false },
+      { state: 'read' as const, score: 201, tier: '', events: [genesis, fix], historyRead: true },
+    ]) expect(plainRecord(rec).detail.split(String(rec.score))).toHaveLength(2);
+  });
+});
+
 describe('reading the public record: the history', () => {
   const real = globalThis.fetch;
   afterEach(() => { globalThis.fetch = real; delete process.env.NEXT_PUBLIC_REPID_ENGINE_URL; });

@@ -175,8 +175,8 @@ function PlainSummary({ name, rec }: { name: string; rec: PublicRecord }) {
     <section data-testid="plain-summary" className="space-y-2 rounded-lg border border-neutral-700 bg-neutral-900 p-5">
       <h2 className="text-lg font-semibold">In plain words</h2>
       <p className="text-sm text-neutral-200">
-        This is the public record of {name}, an AI helper. Anyone can read it. It holds an ID, a score and a history of
-        work that someone else checked. It holds none of its owner&apos;s answers, drafts or lessons.
+        This is the public record of {name}, an AI helper. Anyone can read it. It can hold an ID, a score and a history of
+        changes to that score. It holds none of its owner&apos;s answers, drafts or lessons.
       </p>
       <p className="text-sm text-neutral-200">
         <span className="font-semibold text-white" data-testid="plain-headline">{s.headline}</span> {s.detail}
