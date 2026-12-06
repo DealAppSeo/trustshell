@@ -246,7 +246,7 @@ export default function MyPaiPage() {
     <section data-testid="result" className="mt-4">
       {answer ? (
         <>
-          <p className="text-sm text-slate-400">A next step from {model || 'an AI model'}. It is a draft, not advice, and nobody has checked it.</p>
+          <p className="text-sm text-slate-400">A next step, written by an AI model{model ? ` (${model})` : ''}. It is a draft, not advice, and nobody has checked it.</p>
           <pre data-testid="plan" className="mt-2 whitespace-pre-wrap rounded-lg bg-slate-900 p-4 text-sm leading-relaxed text-slate-100">{answer}</pre>
         </>
       ) : scripted && (

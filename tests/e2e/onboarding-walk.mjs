@@ -124,6 +124,23 @@ try {
     check('tour: with no shared-link tag, loading it asks no other host for anything', out.length === 0, out.join(', '));
     await clean.close();
   }
+  {
+    // The front door (2026-12-05): a first-time visitor who types the site's address gets the tour, not a terminal command.
+    const door = await page.context().browser().newContext({ viewport: page.viewportSize() });
+    const front = await door.newPage();
+    const r = await front.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    const t = await front.locator('body').innerText();
+    check('front door: the site address serves the tour', r?.status() === 200 && t.includes('An AI helper you stay in charge of.') && (await front.getByTestId('get-pai').count()) === 1);
+    check('front door: no terminal command on it', !/npx |npm i|--claims/.test(t), t.match(/npx .{0,40}|npm i.{0,30}/)?.[0] ?? '');
+    check('front door: its browser title is in plain words', (await front.title()) === 'TrustShell: an AI helper you stay in charge of', await front.title());
+    await front.getByTestId('tell-me-more').click();
+    check('front door: Tell me more moves to the second screen and stays at the site address', new URL(front.url()).pathname === '/' && (await front.getByTestId('tour-get').count()) === 1, front.url());
+    await front.goBack();
+    await front.getByTestId('for-developers').click();
+    await front.waitForURL('**/developers');
+    check('front door: one link leads developers to the page that used to be the home page', await front.getByRole('heading', { level: 1, name: 'Check what your AI agent did, not what it says it did.' }).isVisible());
+    await door.close();
+  }
   check('tour: nothing scrolls sideways at 375 px', await noSideScroll());
   check('tour: it asks for no email, name or sign-in', (await page.locator('input').count()) === 0);
   const heroes = [await page.locator('h1').innerText()];

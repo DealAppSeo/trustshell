@@ -8,7 +8,7 @@ const MENU = [
   { href: '/privacy.html', label: 'How my data is used' },
   { href: '/get-pai', label: 'Get my PAI' },
   { href: '/professional', label: 'Talk to a human' },
-  { href: '/', label: 'For builders' },
+  { href: '/developers', label: 'For developers' },
 ];
 
 /**

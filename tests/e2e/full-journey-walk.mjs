@@ -349,7 +349,7 @@ try {
 
   // ================================================================================================
   await run(2, async () => {
-    await go('/');
+    await go('/developers');
     const home = await body();
     check('the home page gives the install command', home.includes('npm install -g @hyperdag/trustshell'));
     check('and a way to run it once without installing', /npx @hyperdag\/trustshell@latest check/.test(home));

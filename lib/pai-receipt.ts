@@ -30,7 +30,7 @@ export type Created = { ok: true; id: string; apiKey?: string } | { ok: false; w
  * Register a public ID for a new PAI. The name sent is random: the name the person chose, and
  * everything else they said, stays in their browser.
  */
-export async function createPaiId(random: () => string = () => crypto.randomUUID()): Promise<Created> {
+export async function createPaiId(random: () => string = () => crypto.randomUUID(), tries = 2): Promise<Created> {
   if (!REPID_ENGINE_URL) return { ok: false, why: 'no_engine' };
   try {
     const res = await engineFetch(`${REPID_ENGINE_URL}/api/v1/agents/register`, {
@@ -47,7 +47,11 @@ export async function createPaiId(random: () => string = () => crypto.randomUUID
     const data = await res.json().catch(() => ({}));
     if (!res.ok || typeof data.agent_id !== 'string' || !/^[A-Za-z0-9-]{1,64}$/.test(data.agent_id)) return { ok: false, why: 'refused' };
     return { ok: true, id: data.agent_id, ...(typeof data.api_key === 'string' ? { apiKey: data.api_key } : {}) };
-  } catch { return { ok: false, why: 'unreachable' }; }
+  } catch {
+    // Seen live on 2026-12-05: the first call failed in the browser and the second, seconds later,
+    // worked. One retry, only when no answer arrived at all; an answer of any kind is final.
+    return tries > 1 ? createPaiId(random, tries - 1) : { ok: false, why: 'unreachable' };
+  }
 }
 
 // --- the public record ---------------------------------------------------------------------------

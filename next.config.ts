@@ -20,6 +20,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
+  // The front door is the plain-language tour (Sean, 2026-12-05: a first-time, non-technical visitor
+  // must not land on a terminal command). `/` serves app/welcome; the developer page that used to be
+  // the home page is unchanged in app/page.tsx and is reached at /developers (app/developers/page.tsx).
+  async rewrites() {
+    return { beforeFiles: [{ source: '/', destination: '/welcome' }], afterFiles: [], fallback: [] };
+  },
   async redirects() {
     return [
       { source: `/receipt/:id${RECEIPT_ID}`, destination: `${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/:id`, permanent: false },

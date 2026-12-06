@@ -158,7 +158,7 @@ async function walk(label, viewport) {
 
   // The existing home page, and the one way in from it. A separate tab, so the home page's own requests are not counted below.
   const home = await context.newPage();
-  await home.goto(`${base}/`);
+  await home.goto(`${base}/developers`); // the developer page; `/` is the plain-language tour since 2026-12-05
   check(`${label}: the existing home page keeps its headline`, await home.getByRole('heading', { level: 1, name: 'Check what your AI agent did, not what it says it did.' }).isVisible());
   check(`${label}: the existing home page keeps Install`, await home.getByRole('link', { name: 'Install TrustShell' }).isVisible());
   const entry = home.getByRole('link', { name: 'Try the guided walkthrough' });

@@ -303,7 +303,7 @@ function countSends() {
  * paste box is gone.
  */
 async function walkHome(browser, phone, pageErrors) {
-  const HOME_URL = `http://127.0.0.1:${APP_PORT}/`;
+  const HOME_URL = `http://127.0.0.1:${APP_PORT}/developers`; // the developer page; `/` is the plain-language tour since 2026-12-05
   const home = await phone.newPage();
   home.on('pageerror', (e) => pageErrors.push(`home: ${e}`));
   await home.addInitScript(countSends);

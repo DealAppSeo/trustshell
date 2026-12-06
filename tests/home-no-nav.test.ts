@@ -11,8 +11,8 @@ const nav = readFileSync(join(ROOT, 'components/top-nav.tsx'), 'utf8');
 const page = readFileSync(join(ROOT, 'app/page.tsx'), 'utf8');
 
 const STRANGER = [
-  ['/#how', 'How it works'],
-  ['/#install', 'Install'],
+  ['/developers#how', 'How it works'],
+  ['/developers#install', 'Install'],
   ['/docs', 'Docs'],
   ['https://github.com/DealAppSeo/trustshell', 'GitHub'],
 ] as const;

@@ -17,8 +17,8 @@ import { linksForLanding } from '@/lib/landing-nav';
 // Install-first (Sean, 2026-10-24): every link serves the one job, running and installing TrustShell.
 // The sentence check, the agent path and the vision stay at their URLs, off the nav.
 const NAV_LINKS: { href: string; label: string }[] = [
-  { href: '/#how', label: 'How it works' },
-  { href: '/#install', label: 'Install' },
+  { href: '/developers#how', label: 'How it works' },
+  { href: '/developers#install', label: 'Install' },
   { href: '/docs', label: 'Docs' },
   { href: 'https://github.com/DealAppSeo/trustshell', label: 'GitHub' },
 ];
