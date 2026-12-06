@@ -87,12 +87,20 @@ export function experiment(t: Talk): string {
   return '';
 }
 
-/** Outcomes to choose from, most concrete first, built from what was kept. The page adds "something else". PURE. */
+/**
+ * Outcomes to choose from, most concrete first, built from what was kept. The page adds "something else". PURE.
+ *
+ * The label IS what is sent for a plan, and nothing else from the interview goes with it. So each
+ * label carries the words a plan needs: on 2026-12-05 a person who said people ask them about
+ * letters to a landlord picked "Help one of: Older people on my street" and got a plan about
+ * groceries, because the label was all the model saw. The person reads the label before they tap it.
+ */
 export function outcomeChoices(t: Talk, kept: { experiment: string }): string[] {
+  const about = t.asked.trim() ? ` with ${phrase(t.asked, 70)}` : '';
   return [
-    kept.experiment.trim() && 'Try the small experiment this week',
+    kept.experiment.trim() && `Try my small experiment: ${clean(kept.experiment, 230)}`,
     t.change.trim() && `Make a start on: ${clean(t.change, 60)}`,
-    t.who.trim() && `Help one of: ${clean(t.who, 60)}`,
+    t.who.trim() && `Help ${phrase(t.who, 60)}${about}`,
   ].filter((x): x is string => !!x);
 }
 
