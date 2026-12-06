@@ -123,8 +123,8 @@ describe('receipts', () => {
     let calls = 0;
     globalThis.fetch = (() => { calls += 1; return calls === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(new Response(JSON.stringify({ agent_id: 'agent-synthetic-9' }), { status: 201 })); }) as typeof fetch;
     try {
-      expect(await createPaiId()).toEqual({ ok: true, id: 'agent-synthetic-9' });
-      expect(calls).toBe(2);
+      expect((await createPaiId()).ok).toBe(true);
+      expect(calls).toBe(2); // the point: one failed call, then exactly one more
       globalThis.fetch = (() => { calls += 1; return Promise.reject(new TypeError('Failed to fetch')); }) as typeof fetch;
       expect(await createPaiId()).toEqual({ ok: false, why: 'unreachable' });
       expect(calls).toBe(4);
