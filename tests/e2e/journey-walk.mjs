@@ -133,7 +133,7 @@ const sideways = async () => page.evaluate(() => document.documentElement.scroll
 try {
   // ── Your agent: in the nav (2026-10-16), one click to /pai. /start: one link from job 2 on home ──
   const wide = await browser.newPage({ viewport: { width: 768, height: 800 } });
-  await wide.goto(`${base}/`, { waitUntil: 'networkidle' });
+  await wide.goto(`${base}/developers`, { waitUntil: 'networkidle' });
   const agentLink = wide.getByRole('navigation').getByRole('link', { name: 'Your agent', exact: true });
   check('Your agent is in the nav at 768px', await agentLink.isVisible());
   const navSw = await wide.evaluate(() => document.documentElement.scrollWidth);

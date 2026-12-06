@@ -42,6 +42,8 @@ export const PRIVATE_ROUTES = ['/connect', '/settings'] as const;
  */
 export const INDEXABLE_ROUTES: ReadonlyArray<{ path: string; priority: number }> = [
   { path: '/', priority: 1.0 },
+  // The developer page: the home page until 2026-12-05, when `/` became the plain-language tour.
+  { path: '/developers', priority: 0.9 },
   // The stranger's door: paste a sentence, get Checks out / Caught / Not checked. It was
   // reachable only by typing the URL until 2026-10-05.
   { path: '/check', priority: 0.9 },

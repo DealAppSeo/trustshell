@@ -115,6 +115,21 @@ describe('receipts', () => {
     finally { globalThis.fetch = real; }
     expect(calls).toHaveLength(0);
   });
+  test('creating the ID tries once more when no answer arrives, and stops at an answer', async () => {
+    jest.resetModules();
+    process.env.NEXT_PUBLIC_REPID_ENGINE_URL = 'https://engine.invalid';
+    const { createPaiId } = await import('../lib/pai-receipt');
+    const real = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (() => { calls += 1; return calls === 1 ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(new Response(JSON.stringify({ agent_id: 'agent-synthetic-9' }), { status: 201 })); }) as typeof fetch;
+    try {
+      expect(await createPaiId()).toEqual({ ok: true, id: 'agent-synthetic-9' });
+      expect(calls).toBe(2);
+      globalThis.fetch = (() => { calls += 1; return Promise.reject(new TypeError('Failed to fetch')); }) as typeof fetch;
+      expect(await createPaiId()).toEqual({ ok: false, why: 'unreachable' });
+      expect(calls).toBe(4);
+    } finally { globalThis.fetch = real; delete process.env.NEXT_PUBLIC_REPID_ENGINE_URL; }
+  });
   test('creating the ID and zero-change events are not earned work', () => {
     const at = '2026-12-04T00:00:00.000Z';
     expect(earned([{ type: 'GENESIS', at, before: 0, after: 200 }, { type: 'X', at, before: 200, after: 200 }])).toEqual([]);

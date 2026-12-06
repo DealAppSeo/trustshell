@@ -35,7 +35,7 @@ export const TOUR: TourScreen[] = [
     hero: 'Something useful in your first few minutes.',
     question: 'What does a PAI do for me?',
     answer:
-      'You tell it one thing you want help with. It gives you a first plan, says what it assumed, and lets you correct it. Then you name it, and it keeps what you chose to save.',
+      'You name it and answer a few short questions, one at a time. Then you tell it one thing you want help with. It gives you a first plan, says what it assumed, and lets you correct it. It keeps only what you chose to save.',
     proof: [{ text: 'You see the first plan before we ask for an email address.' }],
   },
   {

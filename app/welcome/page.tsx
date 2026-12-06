@@ -59,7 +59,10 @@ export default function WelcomePage() {
           <Link href="/get-pai" className={BTN_MAIN} data-testid="get-pai" onClick={() => countEvent(browserStore(), 'tour_get_pai')}>Get my PAI</Link>
           {!last && <button type="button" className={BTN_QUIET} data-testid="tell-me-more" onClick={more}>Tell me more</button>}
         </div>
-        <div className="mt-6 text-center">
+        <p className="mt-6 text-center text-sm text-slate-400">
+          Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
+        </p>
+        <div className="mt-2 text-center">
           {!asking && !thanked && (
             <button type="button" data-testid="not-for-me" className="min-h-11 text-sm text-slate-500 underline" onClick={() => setAsking(true)}>Not for me?</button>
           )}
