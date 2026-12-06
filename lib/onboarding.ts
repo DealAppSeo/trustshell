@@ -24,9 +24,11 @@ export const TOUR: TourScreen[] = [
       "A Personal AI (PAI) is your own AI helper, built around your goals and your rules. It starts small and shows its work. That is TrustShell's idea: agents earning trust, before autonomy.",
     proof: [
       {
-        text: 'More developers distrust the accuracy of AI tools (46%) than trust it (33%).',
-        source: 'Stack Overflow Developer Survey, 2025',
-        href: 'https://survey.stackoverflow.co/2025/ai',
+        // Read 2026-12-06 from the university's own release: "66 per cent of people are already
+        // intentionally using AI with some regularity, less than half ... willing to trust it (46 per cent)".
+        text: 'Two in three people already use AI regularly. Fewer than half are willing to trust it.',
+        source: 'University of Melbourne and KPMG, global study, 2025',
+        href: 'https://fbe.unimelb.edu.au/newsroom/media-release-global-study-reveals-trust-of-ai-remains-a-critical-challenge-reflecting-tension-between-benefits-and-risks',
       },
     ],
   },
