@@ -5,6 +5,7 @@ import { DATES_LESSON, checkDraft, lessonApplied, promptWithLessons, suggestLess
 import { buildPaiExport, parsePaiExport } from '../lib/pai-export';
 import { experiment, followUp, ikigaiDraft, outcomeChoices, reflect } from '../lib/pai-interview';
 import { firstResultPrompt } from '../lib/onboarding';
+import { plainRecord } from '../lib/pai-receipt';
 import { EMPTY_TALK, addLog, emptyProfile, type Talk } from '../lib/pai-profile';
 import { earned, receiptOf, verifyCorrection } from '../lib/pai-receipt';
 
@@ -144,5 +145,23 @@ describe('receipts', () => {
     const at = '2026-12-04T00:00:00.000Z';
     expect(earned([{ type: 'GENESIS', at, before: 0, after: 200 }, { type: 'X', at, before: 200, after: 200 }])).toEqual([]);
     expect(earned([{ type: 'PAI_CORRECTION_VERIFIED', at, before: 200, after: 203 }])).toHaveLength(1);
+  });
+});
+
+describe('the public record in plain words', () => {
+  const genesis = { type: 'GENESIS', at: '2026-12-04T00:00:00.000Z', before: 0, after: 200 };
+  it('a new PAI has no verified work and its number is called a starting point', () => {
+    const s = plainRecord({ state: 'read', score: 200, tier: 'PROBATIONARY', events: [genesis] });
+    expect(s.headline).toBe('No verified work yet.');
+    expect(s.detail).toMatch(/starts at 200.*not a grade/);
+    expect(`${s.headline} ${s.detail}`).not.toMatch(/PROBATIONARY|ERC-8004|x402/);
+  });
+  it('counts only work that moved the score, and says nothing when the history was not read', () => {
+    const fix = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T00:00:00.000Z', before: 200, after: 201 };
+    const same = { type: 'PAI_CORRECTION_VERIFIED', at: '2026-12-05T01:00:00.000Z', before: 201, after: 201 };
+    expect(plainRecord({ state: 'read', score: 201, tier: '', events: [genesis, fix, same] }).headline).toBe('1 piece of checked work.');
+    const off = plainRecord({ state: 'not-checked', reason: 'Could not reach the engine.' });
+    expect(off.work).toHaveLength(0);
+    expect(off.detail).toMatch(/Nothing is said here about its work/);
   });
 });

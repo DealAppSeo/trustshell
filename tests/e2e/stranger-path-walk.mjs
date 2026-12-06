@@ -295,6 +295,8 @@ try {
 
   await page.goto(`${base}/passport/canon-agent`, { waitUntil: 'networkidle' });
   const body2 = await text(page, 'body');
+  // The stub engine serves no score history, so the box must say it was not read and claim nothing about work.
+  check('passport: a plain-words box comes first, and an unread history claims no work', body2.indexOf('In plain words') > -1 && body2.indexOf('In plain words') < body2.indexOf('ERC-8004') && /was not read just now/.test(await text(page, '[data-testid="plain-headline"]')) && !/No verified work yet|of checked work/.test(await text(page, '[data-testid="plain-summary"]')));
   check('passport: the canonical IdentityRegistry is printed (our constant, whatever casing was sent)', (await text(page, '[data-testid="registry-address"]')) === CANON);
   check('passport: a real token id and a real Base Sepolia mint link are shown', (await text(page, '[data-testid="token-id"]')) === '1234' && (await page.locator(`a[href="https://sepolia.basescan.org/tx/${TXHASH}"]`).count()) === 1);
   check('passport: both fields show for a minted agent', (await text(page, '[data-testid="field-id"]')).includes('#1234') && (await text(page, '[data-testid="field-score"]')).includes('2227'));

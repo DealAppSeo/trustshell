@@ -97,6 +97,19 @@ export async function readPublicRecord(id: string): Promise<PublicRecord> {
   } catch { return { state: 'not-checked', reason: 'Could not reach the engine.' }; }
 }
 
+/**
+ * The public record in words a person who has never heard of RepID can read. Used at the top of the
+ * public page, above the developer detail. PURE. It says only what the engine's history supports:
+ * a record that was not read says so and claims nothing about the work.
+ */
+export function plainRecord(rec: PublicRecord): { headline: string; detail: string; work: PublicEvent[] } {
+  if (rec.state !== 'read') return { headline: 'Its history was not read just now.', detail: `${rec.reason} Nothing is said here about its work.`, work: [] };
+  const work = earned(rec.events);
+  return work.length === 0
+    ? { headline: 'No verified work yet.', detail: `Nobody else has checked anything this helper did. Its score starts at ${rec.score}, like every new one. That is a starting point, not a grade.`, work }
+    : { headline: `${work.length} piece${work.length === 1 ? '' : 's'} of checked work.`, detail: `Its score is ${rec.score}. The score moves only when someone other than its owner checks its work.`, work };
+}
+
 // --- the outside checker -------------------------------------------------------------------------
 
 /** What the engine signs. It holds fingerprints of the texts, never the texts. */
