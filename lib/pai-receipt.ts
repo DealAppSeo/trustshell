@@ -113,7 +113,9 @@ export async function readPublicRecord(id: string): Promise<PublicRecord> {
         const before = Number.isFinite(e.repid_before) ? (e.repid_before as number) : Number.isFinite(e.delta_from_previous) ? (after as number) - (e.delta_from_previous as number) : null;
         return before === null ? [] : [{ type: e.event_type, at, before, after: after as number }];
       });
-      historyRead = list !== null && events.length === list.length; // a dropped row is an unread row
+      // A dropped row is an unread row, and so is a list shorter or longer than the count sent with it.
+      const counted = rows && !Array.isArray(rows) && typeof rows.count === 'number' ? rows.count === events.length : true;
+      historyRead = list !== null && events.length === list.length && counted;
       if (!historyRead) events = []; // a partial history is not shown: nothing may be claimed from half of one
     } catch { /* the score was read; historyRead stays false and the page says the history was not read */ }
     return { state: 'read', score: data.score, tier: typeof data.tier === 'string' ? data.tier : '', events, historyRead };

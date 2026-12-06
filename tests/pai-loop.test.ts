@@ -199,6 +199,7 @@ describe('reading the public record: the history', () => {
     ['a failed history call', { ok: false, body: {} }],
     ['a shape it does not know', { ok: true, body: { rows: [row] } }],
     ['a row it cannot read', { ok: true, body: [row, { event_type: 'X' }] }],
+    ['a list shorter than the count sent with it', { ok: true, body: { count: 2, events: [{ repid_score: 200, recorded_at: '2026-12-06T03:00:00.000+00:00', delta_from_previous: 0, event_type: 'GENESIS' }] } }],
     ['a row whose score before is unknown', { ok: true, body: { events: [{ repid_score: 201, recorded_at: '2026-12-06T04:00:00.000+00:00', delta_from_previous: null, event_type: 'PAI_CORRECTION_VERIFIED' }, { repid_score: 200, recorded_at: '2026-12-06T03:00:00.000+00:00', delta_from_previous: 0, event_type: 'GENESIS' }] } }],
   ])('%s is marked not read', async (_n, h) => {
     const { r, plain } = await read(h);

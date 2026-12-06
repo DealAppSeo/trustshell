@@ -46,6 +46,9 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
                 first-time visitor (live walk, 2026-12-05) before they had done anything. */}
             {!rec.historyRead
               ? <p data-testid="record-state" className="mt-1 text-slate-300">Its score is <span data-testid="record-score">{rec.score}</span>. The history was not read just now, so nothing is said here about its work.</p>
+              : work.length === 0 && other > 0
+              // Score changes of a kind this page does not know: neither "no work" nor "checked work" is claimed.
+              ? <p data-testid="record-state" className="mt-1 text-slate-300">No work this page can call checked. Its score is <span data-testid="record-score">{rec.score}</span>.</p>
               : work.length === 0
               ? (
                 <>

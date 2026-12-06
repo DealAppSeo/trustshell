@@ -206,6 +206,13 @@ try {
   await page.getByTestId('record-score').waitFor();
   check('1 first visit: a history that was not read is not shown as no work', /history was not read/.test(await page.getByTestId('record-state').innerText()) && !/No verified work yet/.test(await page.getByTestId('record').innerText()) && /history was not read/.test(await page.getByTestId('record-scope').innerText()));
   engine.historyDown = false;
+  // A score change of a kind the page does not know: not "no work", not "checked work", not a starting score.
+  engine.events[idA].push({ event_type: 'SOMETHING_NEW', created_at: '2026-12-04T00:30:00.000Z', repid_before: 200, repid_after: 205 });
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByTestId('record-other').waitFor();
+  const oddCard = await page.getByTestId('record').innerText();
+  check('1 first visit: an unknown kind of score change is counted apart and not called checked', /No work this page can call checked/.test(await page.getByTestId('record-state').innerText()) && /1 other score change/.test(oddCard) && !/No verified work yet|Nobody else has checked|starts at|of checked work/.test(oddCard) && (await page.getByTestId('record-events').count()) === 0);
+  engine.events[idA].pop();
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByTestId('home').waitFor();
 
