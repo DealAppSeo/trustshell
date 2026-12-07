@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { BTN_MAIN, FIELD, OnboardingBar } from '@/components/onboarding-bar';
-import { SIGNUP_TABLE } from '@/components/gateway-join';
+import { COMMONS_URL, SIGNUP_TABLE } from '@/components/gateway-join';
 import { createClient } from '@/lib/supabase';
 import { MAX_PRO_NOTE, PRO_MAIL_PATH, PRO_SENT_KEY, REF_KEY, ackWasSent, browserStore, countEvent, proLeadRow } from '@/lib/onboarding';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
@@ -69,6 +69,7 @@ export default function ProfessionalPage() {
               ? <p data-testid="pro-mailed" className="mt-2 text-sm">If this is your first note today, a short confirmation email is on its way. If you do not see it, check your spam folder.</p>
               : <p data-testid="pro-not-mailed" className="mt-2 text-sm">No automatic email is sent yet, so do not wait for one. We will write to the address you gave.</p>}
             <Link href="/my-pai" className="mt-3 block underline">While you wait, try the free Personal AI</Link>
+            <a href={COMMONS_URL} target="_blank" rel="noopener noreferrer" className="mt-2 block underline">Or help build it: ideas and pull requests are welcome at trust-commons on GitHub</a>
           </div>
         ) : (
           <form onSubmit={submit} data-testid="pro-form" className="mt-6 space-y-4">
