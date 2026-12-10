@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase';
+import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 
 /**
  * /gateway, "join us": an email and an optional note, saved to the TrustShell signup table.
@@ -20,6 +21,7 @@ import { createClient } from '@/lib/supabase';
  * all read "Not saved", with GitHub as the way to reach us instead.
  */
 export const SIGNUP_TABLE = 'trustshell_v15_waitlist';
+export const COMMONS_URL = 'https://github.com/DealAppSeo/trust-commons';
 export const SIGNUP_SOURCE = 'trustshell.dev/gateway';
 export const MAX_NOTE = 1000;
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -44,6 +46,15 @@ export function GatewayJoin() {
         .from(SIGNUP_TABLE)
         .insert({ email: email.trim(), source: SIGNUP_SOURCE, ...(text ? { metadata: { note: text } } : {}) });
       setStatus(error ? 'failed' : 'saved');
+      // Also add the address to the shared mailing list; the engine sends the welcome (with the
+      // trust-commons invite) only while its SUBSCRIBE_MAIL_ENABLED is on. The saved row above is
+      // what counts, so a failure here changes nothing on screen.
+      if (!error && REPID_ENGINE_URL) {
+        fetch(`${REPID_ENGINE_URL}/api/v1/subscribe`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(8000),
+          body: JSON.stringify({ email: email.trim(), source: 'trustshell', ref_code: SIGNUP_SOURCE }),
+        }).catch(() => {});
+      }
     } catch {
       // No key in this build, or the request never left: still a failure, never a success.
       setStatus('failed');
@@ -53,7 +64,10 @@ export function GatewayJoin() {
   if (status === 'saved') {
     return (
       <p data-testid="join-saved" role="status" className="rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-100">
-        Saved. Thank you. Nothing is emailed to you automatically; we will write when there is something worth your time.
+        Saved. Thank you. We will write when there is something worth your time. Help decide what happens next:
+        today&apos;s episode is the latest post on Sean Goodwin&apos;s LinkedIn. Vote A or B in the comments, or write your
+        own C. For builders, ideas and pull requests are welcome at{' '}
+        <a href={COMMONS_URL} target="_blank" rel="noopener noreferrer" className="underline">trust-commons on GitHub</a>.
       </p>
     );
   }

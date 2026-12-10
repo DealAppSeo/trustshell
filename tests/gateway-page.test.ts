@@ -158,5 +158,11 @@ describe('/gateway', () => {
       expect(join_).toMatch(/setStatus\(error \? 'failed' : 'saved'\)/);
       expect(join_).toMatch(/catch \{[\s\S]*?setStatus\('failed'\)/);
     });
+
+    it('after a save, invites people to contribute and joins the mailing list for the welcome email', () => {
+      expect(join_).toContain("export const COMMONS_URL = 'https://github.com/DealAppSeo/trust-commons'");
+      expect(join_).toMatch(/href=\{COMMONS_URL\}/);
+      expect(join_).toMatch(/if \(!error && REPID_ENGINE_URL\)[\s\S]*?\/api\/v1\/subscribe/);
+    });
   });
 });
