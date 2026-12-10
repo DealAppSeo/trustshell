@@ -66,7 +66,7 @@ export function GatewayJoin() {
       <p data-testid="join-saved" role="status" className="rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-100">
         Saved. Thank you. We will write when there is something worth your time. Help decide what happens next:
         today&apos;s episode is the latest post on Sean Goodwin&apos;s LinkedIn. Vote A or B in the comments, or write your
-        own C. Builders: ideas and pull requests are welcome at{' '}
+        own C. For builders, ideas and pull requests are welcome at{' '}
         <a href={COMMONS_URL} target="_blank" rel="noopener noreferrer" className="underline">trust-commons on GitHub</a>.
       </p>
     );
