@@ -75,6 +75,7 @@ import { join } from 'node:path';
 import { runLearn } from '../learn/cli';
 import { runBundle } from './bundle';
 import { EXIT_REFUSED, runGuard, runGuarded, runRun } from './guard';
+import { runRecord } from './record';
 import { sandboxCli } from '../sandbox/run';
 import { GUARD_RECORD_SCHEMA, trustshellHome } from '../lib/guardrails';
 import { ApiUrlError } from '../lib/api-url';
@@ -132,6 +133,7 @@ export type Command =
   | 'learn'
   | 'bundle'
   | 'guard'
+  | 'record'
   | 'run'
   | 'trust-report'
   | 'sandbox'
@@ -213,6 +215,8 @@ export interface ParsedArgs {
   /** bundle / guard: everything after the command, parsed by src/cli/bundle.ts and src/cli/guard.ts. */
   bundleArgv?: string[];
   guardArgv?: string[];
+  /** record: everything after `record`, parsed by src/cli/record.ts. */
+  recordArgv?: string[];
   /** run: everything after `run`, parsed by src/cli/guard.ts (its options, then `--`, then the command). */
   runArgv?: string[];
   trustReportArgv?: string[];
@@ -430,6 +434,9 @@ COMMANDS
                              owner signature verifies with a key you trust AND its nonce is higher
                              than the one in force, else it is saved as policy.suggested.json, not
                              enforced. An altered, partial or other-version file is refused (exit 1).
+  record <sub>               RECORD: a local, time-stamped store of goals, rules, observations and outcomes
+                             (~/.trustshell/record.db, or --db <path>): init, goal add, rule add|set|retire|import,
+                             note, import-observations, outcome add, report [--days N]. Every sub takes --json.
   guard init [--days N] [--force]
                              GUARD: write ~/.trustshell/policy.json, the engine kernel's owner-policy
                              fields (subject, actions, per_tx_raw, daily_raw, total_raw, expires_at,
@@ -589,6 +596,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if (argv[0] === 'learn') return { command: 'learn', learnArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'bundle') return { command: 'bundle', bundleArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'guard') return { command: 'guard', guardArgv: argv.slice(1), json: false, verify: false };
+  if (argv[0] === 'record') return { command: 'record', recordArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'run') return { command: 'run', runArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'sandbox') return { command: 'sandbox', sandboxArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'trust-report') return { command: 'trust-report', trustReportArgv: argv.slice(1), json: false, verify: false };
@@ -1230,6 +1238,10 @@ export async function run(
     case 'guard':
       // Local files only. Opens no socket.
       return runGuard(args.guardArgv ?? [], io);
+
+    case 'record':
+      // Local sqlite file only. Opens no socket.
+      return runRecord(args.recordArgv ?? [], io);
 
     case 'run':
       // Starts the caller's command only after the policy allows it.
