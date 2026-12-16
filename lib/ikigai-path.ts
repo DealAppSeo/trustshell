@@ -78,7 +78,7 @@ const said = (s: string) => { const t = s.trim().replace(/\s+/g, ' ').replace(/[
 /** The step's words. They change with the answers so far. PURE. */
 export function stepFor(id: StepId, a: Answers): Step {
   switch (id) {
-    case 'gives': return { id, text: 'What could you do for two hours and not notice the time?', why: 'Start with something you would want to do again.', placeholder: 'For example: fixing old bikes.', ideas: ['explaining things', 'fixing things', 'cooking', 'making things look good', 'listening to people', 'organizing'] };
+    case 'gives': return { id, text: 'What makes time fly for you?', why: 'Two hours pass and you did not notice.', placeholder: 'For example: fixing old bikes.', ideas: ['explaining things', 'fixing things', 'cooking', 'making things look good', 'listening to people', 'organizing', 'walking or sport'] };
     case 'asked': return { id, text: 'What do people already ask you for help with?', why: 'Other people often see your strengths before you do.', placeholder: 'For example: their resume.', ideas: ASKED_IDEAS[kindOf(a)] };
     case 'thanked': return { id, text: 'Then try this one: what did someone last thank you for?', why: 'It can be small. Small and real beats big and vague.', placeholder: 'For example: filling in a form for my neighbor.' };
     case 'follow': return { id, text: followUp(a.talk)?.text ?? '', why: 'Your answer becomes your first post.', placeholder: 'For example: how do I explain the gap?' };

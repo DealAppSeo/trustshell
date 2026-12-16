@@ -35,6 +35,10 @@ describe('ikigai: the questions follow the answers', () => {
   it('counts the same number of questions on the first screen as a person who answers will see', () => {
     expect(1 + stepsLeft('gives', none)).toBe(walk(full).length);
   });
+  it('offers a first answer to tap for every kind of person it can adapt to', () => {
+    const kinds = (stepFor('gives', none).ideas ?? []).map((gives) => kindOf({ ...none, talk: { ...none.talk, gives } }));
+    expect([...new Set(kinds)].sort()).toEqual(['care', 'fix', 'make', 'move', 'order', 'teach']);
+  });
   it('opens the ending with one idea, in their words when there are enough of them', () => {
     expect(idea(full)).toBe('Help people going back to work with this: their resume.');
     expect(idea({ ...full, show: 'behind' })).toBe('Write the posts for someone who hates posting.');
