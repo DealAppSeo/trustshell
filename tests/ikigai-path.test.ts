@@ -4,7 +4,7 @@
  * better tested than the person said, and no ending promises what anyone will earn.
  */
 import {
-  aiPrompt, echo, firstPost, hasBlanks, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, stuckPrompt, tinyHabit, workingStatement,
+  aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, stuckPrompt, tinyHabit, workingStatement,
   type Anchor, type Answers, type Paid, type Show, type Snag, type StepId,
 } from '../lib/ikigai-path';
 import { bannedIn } from '../lib/onboarding';
@@ -34,6 +34,11 @@ describe('ikigai: the questions follow the answers', () => {
   });
   it('counts the same number of questions on the first screen as a person who answers will see', () => {
     expect(1 + stepsLeft('gives', none)).toBe(walk(full).length);
+  });
+  it('opens the ending with one idea, in their words when there are enough of them', () => {
+    expect(idea(full)).toBe('Help people going back to work with this: their resume.');
+    expect(idea({ ...full, show: 'behind' })).toBe('Write the posts for someone who hates posting.');
+    for (const a of everyEnding) expect(idea(a)).toMatch(/^[A-Z].{10,}[^.]\.$/);
   });
   it('has words for every question it can reach', () => {
     for (const id of [...walk(full), ...walk(none)]) expect(stepFor(id, full).text).toMatch(/\?$/);

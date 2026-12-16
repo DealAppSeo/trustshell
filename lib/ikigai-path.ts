@@ -188,6 +188,12 @@ export function tinyHabit(a: Answers): string {
   return `After ${ANCHORS[a.anchor || 'coffee']}, I will ${snagOf(a)?.tiny ?? 'write down one question someone asked me'}. Then I will smile and say "that counts".`;
 }
 
+/** The idea in one line, in their own words. The first thing the ending says. */
+export function idea(a: Answers): string {
+  const who = mid(a.talk.who, 60), asked = mid(a.talk.asked, 60);
+  return a.show === 'behind' || !who || !asked ? `${paidPath(a).title}.` : `Help ${who} with this: ${asked}.`;
+}
+
 export interface PaidPath { title: string; steps: string[]; ai: string; you: string }
 /** One small, real way to get paid with social media and an AI helper. No sum, no promise. PURE. */
 export function paidPath(a: Answers): PaidPath {

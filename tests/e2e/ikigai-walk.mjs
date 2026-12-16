@@ -105,6 +105,7 @@ try {
     await shot(page, `${name}-3-result`);
     await page.getByTestId('full-plan').locator('summary').click();
     const text = await page.getByTestId('ikigai-result').innerText();
+    check(`${name}: the ending opens with the side hustle, before the picture`, text.indexOf('One side hustle to try') > 0 && text.indexOf('One side hustle to try') < text.indexOf('What your answers made'));
     check(`${name}: the ending uses their words`, /how do I explain the gap/.test(text) && /After I eat lunch/.test(text) && /nobody has tested it with money yet/.test(text));
     check(`${name}: the ending shows this week, later, and the picture they made`, /This week: find out if someone will pay/.test(text) && /Later: something that can pay you again/.test(text) && (await page.getByTestId('made').locator('path').count()) === 8);
     check(`${name}: no AI is offered to someone who left no blanks`, (await page.getByTestId('ask-ai').count()) === 0);

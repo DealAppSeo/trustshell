@@ -9,7 +9,7 @@ import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
 import { madeFrom, sceneFor, tone, tuneFor } from '@/lib/ikigai-mood';
 import {
-  ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
+  ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
   type Answers, type StepId,
 } from '@/lib/ikigai-path';
 import { EMAIL_RE, REF_KEY, browserStore, countEvent, isCrisis, readRef, refRetry, refSink } from '@/lib/onboarding';
@@ -138,7 +138,7 @@ export default function IkigaiPage() {
         <IkigaiScene scene={scene} className="fixed inset-0 -z-10 h-full w-full" />
         <main className={`mx-auto max-w-xl px-4 pb-12 ${first ? 'pt-6' : 'pt-2'}`}>
           {!first && backButton}
-          {!first && <IkigaiScene scene={scene} bright className="mb-5 mt-1 block h-24 w-full rounded-xl sm:h-32" />}{/* the same picture as the ending, growing one hill per answer */}
+          {!first && <IkigaiScene scene={scene} bright className="mb-3 mt-1 block h-12 w-full rounded-xl sm:h-24" />}{/* the same picture as the ending, growing one hill per answer */}
           {first && (
             <div className="mb-7" data-testid="ikigai-hero">
               {fromEvie && <p className="mb-2 text-sm font-medium text-[var(--ik-accent)]" data-testid="from-evie">You met Evie. Now it is your turn.</p>}
@@ -196,8 +196,15 @@ export default function IkigaiPage() {
         <div>
           {backButton}
           <h1 ref={heading} tabIndex={-1} className="text-3xl font-bold text-white outline-none">Here is your honest start.</h1>
-          <p className="mt-2 text-sm text-slate-300">A script arranged your own words. No AI model read them, and this is not a finding about you.</p>
+          <p className="mt-2 text-sm text-slate-300">Built from your answers with simple rules. No AI model read them. Treat it as an idea to test.</p>
         </div>
+
+        <section className="rounded-xl border border-[var(--ik-accent)] bg-slate-950/90 p-4" data-testid="idea">
+          <h2 className="text-sm font-semibold text-[var(--ik-accent)]">One side hustle to try</h2>
+          <p className="mt-1 text-xl font-semibold leading-snug text-white">{idea(a)}</p>
+          <p className="mt-3 text-slate-200"><span className="font-semibold text-white">First step:</span> {path.steps[0]}</p>
+          <p className="mt-2 text-sm text-slate-400">The rest of this week is in your plan below.</p>
+        </section>
 
         <section className={CARD} data-testid="made">
           <h2 className="text-lg font-semibold text-white">What your answers made</h2>
