@@ -47,7 +47,7 @@ describe('risk class rules for trustshell', () => {
     ['components/build/charts.tsx', 'MEDIUM'],
     ['README.md', 'MEDIUM'],
     ['CLAUDE.md', 'MEDIUM'],
-    ['.github/workflows/check.yml', 'MEDIUM'],
+    ['.github/workflows/check.yml', 'MAJOR'],
     ['some/new/place/file.xyz', 'MEDIUM'],
     // genuinely low
     ['tests/try-door.test.ts', 'LOW'],

@@ -5,3 +5,4 @@ extension/** text=auto eol=lf
 # served bytes equal to the printed hash (tests/build-ledger.test.ts checks it).
 public/samples/** text eol=lf
 tests/fixtures/trust-report-1.9.0/** -text
+.github/owner_signers text eol=lf
