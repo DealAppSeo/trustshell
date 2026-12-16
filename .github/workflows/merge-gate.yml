@@ -1,26 +1,25 @@
-# Posts the `merge-gate` status: second model family, Strix, CI, 12-minute hold, owner signature for MAJOR.
+# Posts the `merge-gate` status: two model families, Strix, CI, 12-minute hold, owner signature for MAJOR.
 # The rules are in scripts/ci/merge-gate.cjs. Every trigger here runs the DEFAULT branch's copy of this file
 # and of the script; PR code is never checked out. release-hold fires on new commits, label and text edits,
-# so finishing it re-judges the PR and turns a stale green back to pending. The schedule ends the hold.
+# so finishing it re-judges the PR and turns a stale green back to pending. The schedule ends the hold and
+# picks up reviews and signatures; comments start nothing, because anyone can comment on a public repository.
+#
+# It speaks as its own GitHub App. Any workflow in a PR can write a status or comment as github-actions[bot],
+# so that name proves nothing. The app key lives in the `merge-gate` environment, which must allow only the
+# default branch, and the ruleset must require the status FROM THIS APP. Until the repository variable
+# MERGE_GATE_CLIENT_ID is set the job is skipped and no status is posted.
 name: merge-gate
 
 on:
   workflow_run:
     workflows: [release-hold, check]
     types: [completed]
-  issue_comment:
-    types: [created]
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
-  checks: read
-  actions: read
-  pull-requests: write
-  issues: write
-  statuses: write
 
 concurrency:
   group: merge-gate
@@ -28,17 +27,34 @@ concurrency:
 
 jobs:
   judge:
+    if: >-
+      vars.MERGE_GATE_CLIENT_ID != '' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: merge-gate
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: main
           persist-credentials: false
           sparse-checkout: |
             scripts/ci
             .github
+      - name: Speak as the merge-gate app
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.MERGE_GATE_CLIENT_ID }}
+          private-key: ${{ secrets.MERGE_GATE_APP_KEY }}
+          permission-actions: read
+          permission-checks: read
+          permission-contents: read
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: write
       - name: Judge every open PR
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          MERGE_GATE_BOT: ${{ steps.app.outputs.app-slug }}[bot]
         run: node scripts/ci/merge-gate.cjs

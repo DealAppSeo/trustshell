@@ -6,13 +6,16 @@
  * Owner policy (2026-12-15): two model families each put a PASS report on the record, whoever wrote the change. A
  * report counts only with its checklist: every item OK, each saying what was checked. A family the commits name as
  * author never counts. Strix and all CI are green, the owner is told,
- * 12 minutes pass, and only then may LOW or MEDIUM merge. MAJOR, or any PR ever labelled private, health,
+ * 12 minutes pass, and only then may LOW or MEDIUM merge. MAJOR, or any PR judged here that was ever labelled private, health,
  * finance or needs-owner, also needs the owner's passphrase-protected signature over that commit.
  *
- * Runs from the DEFAULT branch only (workflow_run, issue_comment, schedule), so a PR cannot edit its judge,
- * and no PR code is ever checked out. Anything unreadable is a refusal, never a pass.
+ * Runs from the DEFAULT branch only (workflow_run, schedule), so a PR cannot edit its judge, and no PR code is
+ * ever checked out. It posts as its own GitHub App: a status or notice from any other login is ignored.
+ * Approval is for a COMMIT. PRs from forks are never approved on their own; move the change to a branch of this
+ * repository. While an approved PR here is open, a fork PR at that same commit shares its green, because merging
+ * either one merges the same approved, signed code. A `hold` or owner label on the fork PR ends that. Anything unreadable is a refusal, never a pass.
  *
- *   node scripts/ci/merge-gate.cjs            evaluate every open PR and post statuses (needs GH_TOKEN)
+ *   node scripts/ci/merge-gate.cjs            evaluate every open PR and post statuses (needs GH_TOKEN and MERGE_GATE_BOT)
  *   node scripts/ci/merge-gate.cjs --dry N    print the decision for PR N; posts nothing
  *   node scripts/ci/merge-gate.cjs --sign N   the owner, at a terminal: show PR N, ask for the passphrase, post the signature
  *
@@ -37,6 +40,8 @@ const ACTIONS_APP = 15368;
 /** Jobs that must exist and be green, by workflow file, so a same-named job elsewhere does not count. Nothing else may be red. */
 const REQUIRED_CI = { check: 'check.yml', gitleaks: 'secret-scan.yml', 'release-hold': 'release-hold.yml' };
 const OWNER = 'DealAppSeo';
+/** The login of the gate's own app, like `some-app[bot]`. Never github-actions[bot]: every PR workflow can write as that. */
+const BOT = process.env.MERGE_GATE_BOT || '';
 const SIGNERS = path.join(__dirname, '..', '..', '.github', 'owner_signers');
 const OWNER_LABELS = new Set(['private', 'health', 'finance', 'needs-owner']);
 const HOLD_LABELS = new Set(['hold', 'do-not-merge', 'do not merge', 'wip']);
@@ -49,7 +54,8 @@ const FAMILIES = [[/claude|anthropic/i, 'anthropic'], [/codex|gpt|openai/i, 'ope
   [/gemini|gemma|google/i, 'google'], [/qwen|alibaba/i, 'alibaba'], [/nemotron|nvidia/i, 'nvidia'], [/mistral/i, 'mistral']];
 
 const familiesIn = (s) => FAMILIES.filter(([re]) => re.test(String(s || ''))).map(([, f]) => f);
-const familyOf = (s) => familiesIn(s)[0] || null;
+/** The one family a reviewer names, or null when it names none or several. */
+const familyOf = (s) => { const f = familiesIn(s); return f.length === 1 ? f[0] : null; };
 /** What the owner signs. A signature is good for one repository, PR, commit and class. */
 const payload = (repo, pr, sha, cls) => `merge-gate-v1\n${repo}#${pr}\n${sha}\n${cls}\n`;
 const readyMarker = (sha) => `<!-- merge-gate:ready sha=${sha} -->`;
@@ -66,7 +72,11 @@ function authorFamilies(commits) {
 
 /** A report says what was checked: every checklist item is OK, each with its own note of 4 words or more. */
 const fullReport = (body) => {
-  const rows = [...String(body).matchAll(/^\| *(\w+) *\| *(\w+) *\| *(.*?) *\|\s*$/gm)];
+  // The checklist is the report's first table, with no fence or HTML before it: an example further down is a quote.
+  const [, intro, table] = String(body).match(/^([\s\S]*?)^((?:\|.*(?:\n|$))+)/m) || [];
+  if (!table || /```|~~~|<[a-z!/]/i.test(intro) || /<!--|<\/?(pre|code|details)/i.test(table)) return false;
+  if (!/^\| *item *\| *status *\|.*\r?\n\|[ :|-]+\r?\n/i.test(table)) return false;
+  const rows = [...table.matchAll(/^\| *(\w+) *\| *(\w+) *\| *(.*?) *\|\s*$/gm)];
   const found = REPORT_ITEMS.map((i) => rows.filter((m) => m[1] === i));
   return found.every((r) => r.length === 1 && r[0][2] === 'OK' && (r[0][3].match(/[A-Za-z0-9_]{2,}/g) || []).length >= 4)
     && new Set(found.map((r) => r[0][3])).size === REPORT_ITEMS.length;
@@ -77,11 +87,14 @@ function familyVerdicts(reviews, sha) {
   const out = new Map();
   for (const r of [...reviews].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     if (r.login !== OWNER || r.sha !== sha) continue;
-    const m = String(r.body || '').match(/^### (.+?) review of `([0-9a-f]{7,40})`: (PASS|CHANGES_REQUESTED|NOT_CHECKED)\s*$/m);
+    // The verdict is the first line. A heading further down is a quote: it decides nothing, and two headings approve nothing.
+    const body = String(r.body || '').trimStart(), m = body.match(/^### ([^#\n]+?) review of `([0-9a-f]{7,40})`: (PASS|CHANGES_REQUESTED|NOT_CHECKED)[ \t\r]*(?:\n|$)/);
     if (!m || !sha.startsWith(m[2])) continue;
-    const f = familyOf(m[1]), v = r.state === 'DISMISSED' ? 'DISMISSED' : m[3] === 'PASS' && !fullReport(r.body) ? 'NO_REPORT' : m[3];
+    const heads = body.match(/### .+ review of `[0-9a-f]{7,40}`: (?:PASS|CHANGES_REQUESTED|NOT_CHECKED)/g);
+    // An unclear reviewer can object but never approve.
+    const known = familyOf(m[1]), f = known || `unclear reviewer ${m[1]}`, v = r.state === 'DISMISSED' ? 'DISMISSED' : m[3] === 'PASS' && !(known && heads.length === 1 && fullReport(body)) ? 'NO_REPORT' : m[3];
     // An objection stands until that family files a full PASS, or the objection itself is dismissed.
-    if (f && !(out.get(f) === 'CHANGES_REQUESTED' && v !== 'PASS')) out.set(f, v);
+    if (!(out.get(f) === 'CHANGES_REQUESTED' && v !== 'PASS')) out.set(f, v);
   }
   return out;
 }
@@ -106,11 +119,17 @@ function splitChecks(runs) {
 
 /**
  * True when a PR run on this commit could belong to another PR, whose green could hide this PR's red: it came from
- * another branch or repository, or another PR from this branch was open when it started. `siblings`: PRs, any state.
+ * another branch, or another PR from this branch was open when it started. `siblings`: PRs, any state.
  */
 const sharedCommit = (pr, runs, siblings) => runs.filter((w) => /^pull_request/.test(w.event)).some((w) =>
-  w.head_branch !== pr.head.ref || (w.head_repository || {}).id !== pr.head.repo.id
+  w.head_branch !== pr.head.ref
   || siblings.some((p) => p.number !== pr.number && p.created_at <= w.created_at && !(p.closed_at < w.created_at)));
+
+/** Runs started from a fork prove nothing about this PR and must not block it. `foreign`: their check suites. */
+function ownRuns(pr, all) {
+  const own = (w) => (w.head_repository || {}).id === pr.head.repo.id;
+  return { runs: all.filter(own), foreign: new Set(all.filter((w) => !own(w)).map((w) => w.check_suite_id)) };
+}
 
 /** PURE. Every missing condition is listed. `ready` = all but the hold; `pass` = the hold is over too. */
 function decide(x, now = Date.now()) {
@@ -120,6 +139,12 @@ function decide(x, now = Date.now()) {
   const cls = x.labelsEver.some((l) => OWNER_LABELS.has(l.toLowerCase())) ? 'MAJOR' : (CLASSES.includes(x.cls) ? x.cls : 'MAJOR');
   if (x.draft) why.push('draft');
   if (x.shared) why.push('another PR used this commit, push a new one');
+  // When the target moves on, the diff can change under the same commit. Updating the branch makes a new commit.
+  if (x.behind !== 0) why.push('branch is behind its target, update it');
+  // Retargeting keeps the commit but changes what merging it adds. So a review, check or
+  // signature may be about the old diff, even one finished later. GitHub does not say when a commit was pushed; its
+  // first run starts seconds later, so the target must have settled 5 minutes before that run.
+  if (x.retargetedAt.some((t) => !x.startedAt.length || x.startedAt.some((s) => !(Date.parse(s) - Date.parse(t) > 5 * 60e3)))) why.push('target branch changed: push a new commit 5 minutes after the change');
   if (x.partial) why.push('too many commits to read, squash them');
   for (const l of x.labels) if (HOLD_LABELS.has(l.toLowerCase())) why.push(`label ${l}`);
   const authors = authorFamilies(x.commits), verdicts = familyVerdicts(reviews, x.sha);
@@ -167,6 +192,8 @@ function signedBy(comments, text, signers = SIGNERS) {
 // ── GitHub ─────────────────────────────────────────────────────────────────────────────────────
 const gh = (args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'pipe'] });
 const one = (p) => JSON.parse(gh([p]));
+/** The target branch as it is now. GitHub's own `pr.base.sha` can lag behind it. */
+const tip = (repo, pr) => one(`repos/${repo}/git/ref/heads/${pr.base.ref}`).object.sha;
 const all = (p) => JSON.parse(gh([p, '--paginate', '--slurp'])).flat();
 
 /** Only GraphQL says when a review was edited. */
@@ -179,9 +206,9 @@ function readReviews(repo, n) {
 const toReview = (v) => ({ login: v.author && v.author.login, sha: v.commit && v.commit.oid, state: v.state, body: v.body, at: v.submittedAt, edited: !!v.lastEditedAt });
 
 function gather(repo, n) {
-  const r = `repos/${repo}`, pr = one(`${r}/pulls/${n}`), sha = pr.head.sha;
+  const r = `repos/${repo}`, pr = one(`${r}/pulls/${n}`), sha = pr.head.sha, baseSha = tip(repo, pr);
   // Both ends are commit ids, so a push during this read cannot swap the files being classified.
-  const cmp = one(`${r}/compare/${pr.base.sha}...${sha}`), files = cmp.files || [];
+  const cmp = one(`${r}/compare/${baseSha}...${sha}`), files = cmp.files || [];
   let cls = 'MAJOR';
   if (files.length > 0 && files.length < 300 && cmp.total_commits === cmp.commits.length) {
     const rules = loadRules(path.join(__dirname, 'risk-class-rules.json'));
@@ -189,26 +216,28 @@ function gather(repo, n) {
     let pkgChanged;
     if (names.some((f) => f.toLowerCase() === rules.packageJson.path)) {
       const pkg = (ref) => JSON.parse(gh([`${r}/contents/package.json?ref=${ref}`, '-H', 'Accept: application/vnd.github.raw']));
-      try { pkgChanged = pkgFieldsChanged(pkg(pr.base.sha), pkg(sha), rules.packageJson.majorFields); } catch { pkgChanged = undefined; }
+      try { pkgChanged = pkgFieldsChanged(pkg(baseSha), pkg(sha), rules.packageJson.majorFields); } catch { pkgChanged = undefined; }
     }
     cls = classify(names, rules, { pkgChanged }).class;
   }
   const comments = all(`${r}/issues/${n}/comments?per_page=100`);
-  const told = comments.find((c) => c.user.login === 'github-actions[bot]' && c.body.includes(readyMarker(sha)));
+  const told = comments.find((c) => BOT && c.user.login === BOT && c.body.includes(readyMarker(sha)));
   const events = all(`${r}/issues/${n}/events?per_page=100`), labelled = events.filter((e) => e.event === 'labeled' || e.event === 'unlabeled');
-  const runs = all(`${r}/actions/runs?head_sha=${sha}&per_page=100`).flatMap((p) => p.workflow_runs);
+  const allRuns = all(`${r}/actions/runs?head_sha=${sha}&per_page=100`).flatMap((p) => p.workflow_runs);
   // GitHub silently stops at 1000 runs or check suites, so a red one could be missing.
   const suites = one(`${r}/commits/${sha}/check-suites?per_page=1`).total_count;
-  if (runs.length >= 1000 || !Number.isInteger(suites) || suites < 0 || suites >= 1000) throw new Error('too many runs to read, push a new commit');
-  const flows = new Map(runs.map((w) => [w.check_suite_id, w]));
+  if (allRuns.length >= 1000 || !Number.isInteger(suites) || suites < 0 || suites >= 1000) throw new Error('too many runs to read, push a new commit');
+  const { runs, foreign } = ownRuns(pr, allRuns), flows = new Map(runs.map((w) => [w.check_suite_id, w]));
   return {
-    repo, n, sha, base: pr.base.sha, cls, shared: sharedCommit(pr, runs, all(`${r}/pulls?state=all&head=${encodeURIComponent(pr.head.label)}&per_page=100`)), partial: cmp.total_commits !== cmp.commits.length, draft: pr.draft, readyAt: told && told.created_at, noticeId: told && told.id,
+    repo, n, sha, base: baseSha, cls, shared: sharedCommit(pr, runs, all(`${r}/pulls?state=all&head=${encodeURIComponent(pr.head.label)}&per_page=100`)), behind: cmp.behind_by, partial: cmp.total_commits !== cmp.commits.length, draft: pr.draft, readyAt: told && told.created_at, noticeId: told && told.id,
     labels: pr.labels.map((l) => l.name),
     labelsEver: labelled.map((e) => e.label.name).concat(pr.labels.map((l) => l.name)),
+    startedAt: runs.map((w) => w.created_at),
+    retargetedAt: events.filter((e) => ['base_ref_changed', 'automatic_base_change_succeeded'].includes(e.event)).map((e) => e.created_at),
     changedAt: events.filter((e) => labelled.includes(e) || ['convert_to_draft', 'ready_for_review', 'reopened', 'review_dismissed'].includes(e.event)).map((e) => e.created_at),
     commits: cmp.commits.map((c) => ({ message: c.commit.message, author: c.commit.author && c.commit.author.name })),
     reviews: readReviews(repo, n),
-    ...splitChecks(all(`${r}/commits/${sha}/check-runs?per_page=100`).flatMap((p) => p.check_runs).map((c) => {
+    ...splitChecks(all(`${r}/commits/${sha}/check-runs?per_page=100`).flatMap((p) => p.check_runs).filter((c) => !foreign.has(c.check_suite && c.check_suite.id)).map((c) => {
       const w = flows.get(c.check_suite && c.check_suite.id) || {};
       return { id: c.id, name: c.name, app: c.app && c.app.id, conclusion: c.conclusion, at: c.completed_at, suite: c.check_suite && c.check_suite.id, workflow: w.path, event: w.event };
     })),
@@ -221,9 +250,9 @@ function gather(repo, n) {
 function post(repo, sha, state, description) {
   gh(['-X', 'POST', `repos/${repo}/statuses/${sha}`, '-f', `state=${state}`, '-f', `context=${CONTEXT}`, '-f', `description=${description}`]);
 }
-/** The merge-gate status now on this commit; {} when there is none. */
+/** The gate's own latest status on this commit, newest first in the list; {} when there is none. */
 function current(repo, sha) {
-  const s = all(`repos/${repo}/commits/${sha}/status?per_page=100`).flatMap((p) => p.statuses).find((v) => v.context === CONTEXT);
+  const s = all(`repos/${repo}/commits/${sha}/statuses?per_page=100`).find((v) => v.context === CONTEXT && v.creator && v.creator.login === BOT);
   return s ? { state: s.state, description: s.description } : {};
 }
 
@@ -236,7 +265,7 @@ function sign(repo, n, env) {
   if (!fs.existsSync(key)) throw new Error(`no key at ${key}`);
   const x = gather(repo, n), d = decide(x), text = payload(repo, n, x.sha, d.cls);
   const pr = one(`repos/${repo}/pulls/${n}`);
-  if (pr.head.sha !== x.sha || pr.base.sha !== x.base) throw new Error('the PR changed while it was being read; run this again');
+  if (pr.head.sha !== x.sha || tip(repo, pr) !== x.base) throw new Error('the PR changed while it was being read; run this again');
   console.log(`${pr.html_url}\n${pr.title}\n${pr.changed_files} files, +${pr.additions} -${pr.deletions}\nStill open: ${d.why.join('; ') || 'nothing'}\n\nYou are signing:\n${text}`);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'merge-gate-'));
   try {
@@ -252,7 +281,8 @@ function main(argv, env) {
   const repo = env.GITHUB_REPOSITORY || 'DealAppSeo/trustshell';
   if (argv[2] === '--dry') { console.log(JSON.stringify(decide(gather(repo, Number(argv[3]))), null, 2)); return 0; }
   if (argv[2] === '--sign') { sign(repo, Number(argv[3]), env); return 0; }
-  return judgeAll(repo, { prs: all(`repos/${repo}/pulls?state=open&per_page=100`), gather, post, current, gh, ends: (n) => { const p = one(`repos/${repo}/pulls/${n}`); return `${p.base.sha} ${p.head.sha}`; } });
+  if (!BOT || BOT === '[bot]' || BOT === 'github-actions[bot]') throw new Error('MERGE_GATE_BOT must name the gate\'s own app');
+  return judgeAll(repo, { prs: all(`repos/${repo}/pulls?state=open&per_page=100`), gather, post, current, gh, ends: (n) => { const p = one(`repos/${repo}/pulls/${n}`); return `${tip(repo, p)} ${p.head.sha}`; } });
 }
 
 /**
@@ -261,8 +291,20 @@ function main(argv, env) {
  */
 function judgeAll(repo, io, now = Date.now()) {
   let bad = 0;
-  for (const p of io.prs.filter((v) => v.base.ref === v.base.repo.default_branch)) {
-    const sha = p.head.sha, twins = io.prs.filter((v) => v.head.sha === sha).map((v) => `#${v.number}`);
+  // Anyone can open a fork PR at any commit, so forks are not judged and do not count as a twin. A fork PR that the
+  // owner labelled does count: it shares this commit's status, and outsiders cannot add labels.
+  const prs = io.prs.filter((v) => v.head.repo && v.head.repo.id === v.base.repo.id);
+  const marked = (v) => (v.labels || []).some((l) => OWNER_LABELS.has(l.name.toLowerCase()) || HOLD_LABELS.has(l.name.toLowerCase()));
+  const judged = prs.filter((v) => v.base.ref === v.base.repo.default_branch);
+  // No PR judged below is on this commit, only forks or PRs into another branch: withdraw any green it once earned.
+  for (const sha of new Set(io.prs.map((v) => v.head.sha))) {
+    if (judged.some((v) => v.head.sha === sha)) continue;
+    let shown; try { shown = io.current(repo, sha); } catch { /* unknown: post anyway */ }
+    try { if (!shown || shown.state !== 'pending') io.post(repo, sha, 'pending', 'only a PR from a branch here into the default branch is judged'); }
+    catch (e) { bad = 1; console.log(`${sha.slice(0, 8)} ERROR ${String(e.message).split('\n')[0]}`); }
+  }
+  for (const p of judged) {
+    const sha = p.head.sha, twins = io.prs.filter((v) => v.head.sha === sha && (prs.includes(v) || marked(v))).map((v) => `#${v.number}`);
     // GitHub keeps at most 1000 statuses per commit and context, so post only when something changed.
     let shown; try { shown = io.current(repo, sha); } catch { /* unknown: post whatever is decided */ }
     const say = (state, text) => { const t = text.slice(0, 138); if (!shown || shown.state !== state || shown.description !== t) io.post(repo, sha, state, t); };
@@ -289,4 +331,4 @@ function judgeAll(repo, io, now = Date.now()) {
 }
 
 if (require.main === module) process.exit(main(process.argv, process.env));
-module.exports = { decide, judgeAll, latestChecks, splitChecks, sharedCommit, readReviews, toReview, familyVerdicts, authorFamilies, familyOf, payload, signedBy, CONTEXT };
+module.exports = { decide, judgeAll, latestChecks, splitChecks, ownRuns, sharedCommit, readReviews, toReview, familyVerdicts, authorFamilies, familyOf, payload, signedBy, CONTEXT };
