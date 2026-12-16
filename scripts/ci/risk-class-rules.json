@@ -19,8 +19,13 @@
   "rules": [
     {
       "class": "MAJOR",
-      "reason": "self-protection: the classifier's own rules, script or workflow; a PR must not lower its own class",
-      "globs": ["scripts/ci/risk-class*", ".github/workflows/risk-class.yml"]
+      "reason": "self-protection: the classifier, the merge gate, its key, and every workflow (a workflow can post a green status); a PR must not lower its own class",
+      "globs": ["scripts/ci/risk-class*", ".github/workflows/risk-class.yml", "scripts/ci/merge-gate*", "scripts/ci/release-hold*", ".github/workflows/**", ".github/owner_signers"]
+    },
+    {
+      "class": "MAJOR",
+      "reason": "path names health or medical records, or money: these need the owner's signature",
+      "tokens": ["health", "medical", "hipaa", "patient", "finance", "financial", "billing"]
     },
     {
       "class": "MAJOR",

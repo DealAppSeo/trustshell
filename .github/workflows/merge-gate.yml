@@ -1,0 +1,44 @@
+# Posts the `merge-gate` status: second model family, Strix, CI, 12-minute hold, owner signature for MAJOR.
+# The rules are in scripts/ci/merge-gate.cjs. Every trigger here runs the DEFAULT branch's copy of this file
+# and of the script; PR code is never checked out. release-hold fires on new commits, label and text edits,
+# so finishing it re-judges the PR and turns a stale green back to pending. The schedule ends the hold.
+name: merge-gate
+
+on:
+  workflow_run:
+    workflows: [release-hold, check]
+    types: [completed]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: read
+  actions: read
+  pull-requests: write
+  issues: write
+  statuses: write
+
+concurrency:
+  group: merge-gate
+  cancel-in-progress: false
+
+jobs:
+  judge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/ci
+            .github
+      - name: Judge every open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/merge-gate.cjs
