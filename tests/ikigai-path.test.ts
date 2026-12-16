@@ -1,5 +1,5 @@
 /**
- * The front-page interview (lib/ikigai-path.ts). What must not regress: the questions follow the
+ * The short interview (lib/ikigai-path.ts). What must not regress: the questions follow the
  * answers, every ending is usable even when everything is skipped, a strength is never shown as
  * better tested than the person said, and no ending promises what anyone will earn.
  */

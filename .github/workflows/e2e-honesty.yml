@@ -186,7 +186,7 @@ jobs:
         if: ${{ always() }}
         run: npm run test:onboarding-walk
 
-      # Added 2026-12-16. The front page: the interview at phone and desktop width, its ending, the
+      # Added 2026-12-16. The short interview (/ikigai) at phone and desktop width, its ending, the
       # email form refused and saved, the hand-over to /my-pai and the safety pause. Stub engine and table.
       - name: Ikigai walk
         id: ikigaiwalk

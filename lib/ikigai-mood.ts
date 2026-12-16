@@ -1,5 +1,5 @@
 /**
- * The look and the sound of the front-page interview, made from the answers (lib/ikigai-path.ts).
+ * The look and the sound of the /ikigai interview, made from the answers (lib/ikigai-path.ts).
  *
  * Every answer adds one hill to the picture and one part to the tune. The same answers always make
  * the same picture and the same tune. PURE: no model, no request, no stored file. The page draws

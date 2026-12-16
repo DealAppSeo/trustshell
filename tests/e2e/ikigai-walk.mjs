@@ -1,5 +1,5 @@
 /**
- * The front page (`/`), driven in a real browser at phone and desktop width: the interview, the
+ * The short interview (/ikigai), driven in a real browser at phone and desktop width: the interview, the
  * colors, the music and the questions that bring earlier answers back, the ending, the email form (refused, then saved), the hand-over to /my-pai, skipping everything, and
  * the safety pause.
  *
@@ -45,7 +45,7 @@ if (!ready) { console.error('NOT_CHECKED: the app never became ready'); process.
 const browser = await chromium.launch({ executablePath: chromiumExecutablePath(), args: LAUNCH_ARGS });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
-async function open(viewport, path = '/') {
+async function open(viewport, path = '/ikigai') {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   const page = await ctx.newPage();
@@ -136,7 +136,7 @@ try {
     await s.ctx.close();
   }
 
-  const v = await open({ width: 375, height: 760 }, '/?ref=evie-a');
+  const v = await open({ width: 375, height: 760 }, '/ikigai?ref=evie-a');
   await v.page.getByTestId('from-evie').waitFor();
   check('a visit from an Evie video is greeted, and reports only the video tag and the step', v.sent.length === 1 && v.sent[0].path.endsWith('/track') && /"ref_code":"evie-a:tour_view"/.test(v.sent[0].body), JSON.stringify(v.sent));
   await v.ctx.close();

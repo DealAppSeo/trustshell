@@ -1,5 +1,5 @@
 /**
- * The front-page interview (`/`, app/ikigai): what you like, what people ask you for, what usually
+ * The short interview (/ikigai): what you like, what people ask you for, what usually
  * stops you, then one tiny habit and one small way to get paid, with a first post to finish.
  *
  * A SCRIPT, NOT A MODEL, like lib/pai-interview.ts, whose follow-up it reuses. It runs in the
