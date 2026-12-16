@@ -26,6 +26,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return { beforeFiles: [{ source: '/', destination: '/ikigai' }], afterFiles: [], fallback: [] };
   },
+  // A test address of this site (start.trustshell.dev and other previews) stays out of search results,
+  // so it never competes with trustshell.dev. Production sends nothing.
+  async headers() {
+    return process.env.VERCEL_ENV === 'preview' ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }] : [];
+  },
   async redirects() {
     return [
       { source: `/receipt/:id${RECEIPT_ID}`, destination: `${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/:id`, permanent: false },

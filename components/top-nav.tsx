@@ -26,8 +26,8 @@ const NAV_LINKS: { href: string; label: string }[] = [
 /** The pages of the agent path: "Your agent" is current on each of them. */
 const AGENT_PATH = ['/pai', '/agents', '/bind', '/wallet', '/faucet', '/stake', '/spend', '/leaderboard'];
 
-/** Claiming an agent is one decision. The same menu stays one tap away. */
-const FOCUSED_ROUTES = ['/bind'];
+/** Claiming an agent is one decision, and so is the front-page interview (`/` serves /ikigai). The same menu stays one tap away. */
+const FOCUSED_ROUTES = ['/bind', '/', '/ikigai'];
 
 export function TopNav() {
   const pathname = usePathname() || '/';

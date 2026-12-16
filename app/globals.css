@@ -270,3 +270,9 @@ h2 {
     animation: none !important;
   }
 }
+
+/* The front-page interview: a new answer raises a new hill (components/ikigai/scene.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  .ik-rise { animation: ik-rise 1.1s cubic-bezier(0.16, 1, 0.3, 1); }
+  @keyframes ik-rise { from { transform: translateY(45%); opacity: 0; } }
+}
