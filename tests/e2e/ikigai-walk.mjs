@@ -55,7 +55,7 @@ async function open(viewport) {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     s.sent.push({ path: new URL(req.url()).pathname, body: req.postData() ?? '' });
-    if (req.url().startsWith(SUPA) && s.saveFails) return route.fulfill({ status: 500, headers: cors, contentType: 'application/json', body: '{"message":"down"}' });
+    if (new URL(req.url()).origin === SUPA && s.saveFails) return route.fulfill({ status: 500, headers: cors, contentType: 'application/json', body: '{"message":"down"}' });
     return route.fulfill({ status: 201, headers: cors, contentType: 'application/json', body: '{}' });
   };
   await page.route(`${ENGINE}/**`, stub);
