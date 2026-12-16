@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
+import { CrisisPause } from '@/components/pai/crisis-pause';
 import { DraftCheck } from '@/components/pai/draft-check';
 import { Interview, type Kept } from '@/components/pai/interview';
 import { RecordCard } from '@/components/pai/record-card';
@@ -102,7 +103,7 @@ export default function MyPaiPage() {
         setAgent(await findAgent(p.agentId));
         setPhase('home');
         countEvent(store(), 'return_resumed');
-      } else setPhase('intro');
+      } else { if (p) setProfile(p); setPhase('intro'); } // p: answers kept by the /ikigai interview, before the PAI has a name
     });
   }, []);
 
@@ -228,19 +229,7 @@ export default function MyPaiPage() {
   const choices = outcomeChoices(profile.talk, profile);
   const handoff = (ais.length ? ais : profile.ais).find((a) => AI_LINK[a]);
 
-  if (paused) {
-    return (
-      <div className="min-h-screen bg-slate-950 text-slate-100">
-        <OnboardingBar />
-        <main className="mx-auto max-w-xl px-4 pt-6" data-testid="crisis-pause" role="alert">
-          <h1 className="text-2xl font-bold text-white">Let&apos;s stop here for a moment.</h1>
-          <p className="mt-3 text-lg text-slate-200">I&apos;m an AI, not a counsellor. If you are thinking about hurting yourself, please talk to a person now.</p>
-          <p className="mt-3 text-lg text-slate-200">In the United States, call or text <a className="underline" href="tel:988">988</a> (Suicide and Crisis Lifeline), any time. Elsewhere, call your local emergency number.</p>
-          <button type="button" className={`${BTN_QUIET} mt-6`} onClick={() => setPaused(false)}>I&apos;m okay, go back</button>
-        </main>
-      </div>
-    );
-  }
+  if (paused) return <CrisisPause onBack={() => setPaused(false)} />;
 
   const plan = (answer || scripted) && (
     <section data-testid="result" className="mt-4">
@@ -295,7 +284,7 @@ export default function MyPaiPage() {
             const p = { ...profile, paiName: profile.paiName.trim().slice(0, 30), first: profile.first.trim(), nick: profile.nick.trim() };
             if (!p.paiName) return;
             const withId = await makeId(p);
-            const kept = keep(withId); countEvent(store(), 'profile_saved', kept ? refSink(store(), REPID_ENGINE_URL) : undefined); setPhase('talk'); // a save that failed is not a saved PAI on the ledger
+            const kept = keep(withId); countEvent(store(), 'profile_saved', kept ? refSink(store(), REPID_ENGINE_URL) : undefined); setPhase(p.ikigai || Object.values(p.talk).some((v) => v.trim()) ? 'act' : 'talk'); // answered on the front page: not asked twice. A save that failed is not a saved PAI on the ledger
           }}>
             <p className="text-lg text-slate-200">Rule 1 is written: I advise and draft, and I never act for you. Now make me yours.</p>
             <div>

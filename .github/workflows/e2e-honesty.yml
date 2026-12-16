@@ -186,6 +186,13 @@ jobs:
         if: ${{ always() }}
         run: npm run test:onboarding-walk
 
+      # Added 2026-12-16. The short interview (/ikigai) at phone and desktop width, its ending, the
+      # email form refused and saved, the hand-over to /my-pai and the safety pause. Stub engine and table.
+      - name: Ikigai walk
+        id: ikigaiwalk
+        if: ${{ always() }}
+        run: npm run test:ikigai-walk
+
       # Added 2026-12-04. The first PAI loop with two synthetic people and a stub engine
       # (tests/e2e/pai-loop-walk.mjs): public ID, interview, a draft caught and the lesson carried
       # forward, the outside checker's receipt counted once, failures that read Not checked, and a
@@ -246,10 +253,11 @@ jobs:
           onboarding='${{ steps.onboarding.outcome }}'
           fulljourney='${{ steps.fulljourney.outcome }}'
           onboardingwalk='${{ steps.onboardingwalk.outcome }}'
+          ikigaiwalk='${{ steps.ikigaiwalk.outcome }}'
           pailoopwalk='${{ steps.pailoopwalk.outcome }}'
-          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | onboarding-walk: $onboardingwalk | pai-loop-walk: $pailoopwalk | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
+          echo "mvp-walk: $mvp | grants-fail-closed: $grants | campaign-honesty: $campaign | roles-honesty: $roles | onboarding-honesty: $onboarding | full-journey: $fulljourney | onboarding-walk: $onboardingwalk | ikigai-walk: $ikigaiwalk | pai-loop-walk: $pailoopwalk | check-walk: $checkwalk | check-walk live: $checkwalklive | check-walk deployed: $checkwalkdeployed"
           failed=''
-          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "onboarding-walk:$onboardingwalk" "pai-loop-walk:$pailoopwalk" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
+          for pair in "mvp-walk:$mvp" "grants-fail-closed:$grants" "campaign-honesty:$campaign" "roles-honesty:$roles" "onboarding-honesty:$onboarding" "full-journey:$fulljourney" "onboarding-walk:$onboardingwalk" "ikigai-walk:$ikigaiwalk" "pai-loop-walk:$pailoopwalk" "check-walk:$checkwalk" "check-walk-live:$checkwalklive" "check-walk-deployed:$checkwalkdeployed"; do
             name="${pair%%:*}"; outcome="${pair#*:}"
             [ "$outcome" = 'success' ] || failed="$failed $name($outcome)"
           done
