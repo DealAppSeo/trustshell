@@ -8,33 +8,41 @@ const { classify, loadRules } = require('../scripts/ci/risk-class.cjs');
 
 const SHA = 'a'.repeat(40);
 const NOW = Date.parse('2026-12-16T12:00:00Z');
+const ITEMS = ['tests_ran', 'tautological_tests', 'swallowed_errors', 'unexplained_files', 'claims', 'secrets'];
 const review = (who: string, verdict = 'PASS', sha = SHA, at = '2026-12-16T11:00:00Z', login = 'DealAppSeo') =>
-  ({ login, sha, at, state: 'COMMENTED', body: `### ${who} review of \`${sha.slice(0, 8)}\`: ${verdict}\n\ntext` });
+  ({ login, sha, at, state: 'COMMENTED', body: `### ${who} review of \`${sha.slice(0, 8)}\`: ${verdict}\n\n| item | status | note |\n|---|---|---|\n${ITEMS.map((i) => `| ${i} | OK | Read the diff and checked ${i}. |`).join('\n')}\n` });
 const AT = '2026-12-16T11:00:00Z';
 const FLOW: Record<string, string> = { check: 'check.yml', gitleaks: 'secret-scan.yml', 'release-hold': 'release-hold.yml' };
 const ci = (name: string, o = {}) => ({ name, app: 15368, conclusion: 'success', at: AT, event: 'pull_request', workflow: `.github/workflows/${FLOW[name] || 'other.yml'}`, ...o });
 const base = (o = {}) => ({
   sha: SHA, base: 'base', partial: false, replacedAt: [], strixRuns: [{ conclusion: 'success', at: AT }], changedAt: [], cls: 'LOW', draft: false, labels: [], labelsEver: [], readyAt: '2026-12-16T11:47:00Z',
   commits: [{ message: 'x\n\nCo-Authored-By: Claude Opus <noreply@anthropic.com>', author: 'Sean' }],
-  reviews: [review('Codex (ChatGPT plan)')],
+  reviews: [review('Codex (ChatGPT plan)'), review('Grok')],
   checks: [{ name: 'Strix Security Review', app: 2749804, conclusion: 'success', at: AT }, ...Object.keys(FLOW).map((n) => ci(n))],
   statuses: [], signed: () => null, ...o,
 });
 const run = (o = {}, now = NOW) => gate.decide(base(o), now);
 
 describe('merge-gate', () => {
-  it('passes a LOW change with one other-family PASS after the hold', () => expect(run()).toMatchObject({ pass: true, cls: 'LOW' }));
+  it('passes a LOW change with two family reports after the hold', () => expect(run()).toMatchObject({ pass: true, cls: 'LOW' }));
 
   it.each([
     ['no review', { reviews: [] }],
-    ['only the author family reviewed', { reviews: [review('Claude')] }],
+    ['only one family reviewed', { reviews: [review('Grok')] }],
+    ['the second report is from the named author family', { reviews: [review('Claude'), review('Grok')] }],
+    ['the author is hidden and only one family reports', { commits: [{ message: 'x', author: 'Sean' }], reviews: [review('Claude')] }],
+    ['one trailer names both authors', { commits: [{ message: 'x\n\nAgent-Family: Claude, Codex', author: 'Sean' }] }],
+    ['a PASS report was never submitted', { reviews: [review('Grok'), { ...review('Codex'), state: 'PENDING' }] }],
+    ['one family reports twice', { reviews: [review('Codex'), review('OpenAI GPT')] }],
+    ...([['has no checklist', (b: string) => b.split('\n')[0]], ['leaves an item out', (b: string) => b.replace(/^\| claims.*\n/m, '')], ['has an item not checked', (b: string) => b.replace('| claims | OK', '| claims | NOT_CHECKED')],
+      ['has an item with no note', (b: string) => b.replace('Read the diff and checked claims.', ' ')], ['has placeholder notes', (b: string) => b.replace(/Read the diff and checked \w+\./g, 'x')],
+      ['repeats one note', (b: string) => b.replace(/checked \w+\./g, 'found nothing.')]] as [string, (b: string) => string][])
+      .map(([n, f]) => [`a PASS report ${n}`, { reviews: [review('Grok'), { ...review('Codex'), body: f(review('Codex').body) }] }] as [string, object]),
     ['the review is for another commit', { reviews: [review('Grok', 'PASS', 'b'.repeat(40))] }],
     ['the review was posted by someone else', { reviews: [review('Grok', 'PASS', SHA, '2026-12-16T11:00:00Z', 'stranger')] }],
     ['a reviewer did not answer', { reviews: [review('Grok', 'NOT_CHECKED')] }],
     ['a second family asked for changes', { reviews: [review('Grok'), review('Codex', 'CHANGES_REQUESTED')] }],
     ['a later review withdraws the PASS', { reviews: [review('Codex'), review('Codex', 'CHANGES_REQUESTED', SHA, '2026-12-16T11:30:00Z')] }],
-    ['the author family is unknown and only one family reviewed', { commits: [{ message: 'x', author: 'Sean' }] }],
-    ['MEDIUM with one reviewer', { cls: 'MEDIUM' }],
     ['an unknown class', { cls: 'WHATEVER' }],
     ['Strix is missing', { strixRuns: [] }],
     ['a required job never ran', { checks: base().checks.filter((c: { name: string }) => c.name !== 'check') }],
@@ -65,8 +73,8 @@ describe('merge-gate', () => {
 
   it('the hold starts again after a later review, check result, label or draft change, and never ends on a bad time', () => {
     const late = '2026-12-16T11:55:00Z';
-    expect(run({ reviews: [review('Codex'), review('Codex', 'PASS', SHA, late)] })).toMatchObject({ ready: true, pass: false });
-    expect(run({ reviews: [review('Codex'), review('Grok', 'PASS', SHA, late, 'stranger'), review('Grok', 'PASS', 'b'.repeat(40), late)] }).pass).toBe(true);
+    expect(run({ reviews: [review('Grok'), review('Codex'), review('Codex', 'PASS', SHA, late)] })).toMatchObject({ ready: true, pass: false });
+    expect(run({ reviews: [review('Codex'), review('Grok'), review('Grok', 'PASS', SHA, late, 'stranger'), review('Grok', 'PASS', 'b'.repeat(40), late)] }).pass).toBe(true);
     expect(run({ changedAt: [late] })).toMatchObject({ ready: true, pass: false });
     expect(run({ checks: [...base().checks, ci('e2e', { at: late })] })).toMatchObject({ ready: true, pass: false });
     expect(run({ statuses: [{ context: 'Vercel', state: 'success', at: late }] })).toMatchObject({ ready: true, pass: false });
@@ -111,7 +119,7 @@ describe('merge-gate', () => {
   it('posts nothing when nothing changed, red or green', () => {
     const red = () => base({ labels: ['hold'] });
     expect(judge([1], red, { state: 'pending', description: 'LOW: label hold' }).posts).toEqual([]);
-    expect(judge([1], () => base(), { state: 'success', description: 'LOW: reviewed by openai' }).posts).toEqual([]);
+    expect(judge([1], () => base(), { state: 'success', description: 'LOW: reviewed by openai, xai' }).posts).toEqual([]);
     expect(judge([1], red, {}).posts).toEqual(['pending']);
     expect(judge([1], () => { throw new Error('down'); }, {}).posts).toEqual(['error']);
   });
@@ -120,6 +128,28 @@ describe('merge-gate', () => {
     expect(judge([1], () => base({ readyAt: undefined })).calls[0]!.join(' ')).toContain('can merge in 12 minutes');
     expect(judge([1], () => base({ noticeId: 9 })).calls).toEqual([]);
     expect(judge([1], () => base({ noticeId: 9, labels: ['hold'] })).calls[0]).toEqual(['-X', 'DELETE', 'repos/o/r/issues/comments/9']);
+  });
+
+  it('an unsent review neither erases an objection nor stops the clock', () => {
+    const unsent = { ...review('Qwen'), state: 'PENDING', at: null };
+    expect(run({ reviews: [...base().reviews, unsent] }).pass).toBe(true);
+    expect(run({ reviews: [...base().reviews, review('Qwen', 'CHANGES_REQUESTED'), { ...unsent, at: '2026-12-16T11:30:00Z' }] }).ready).toBe(false);
+  });
+
+  it('an objection stands until that family files a full PASS or the objection is dismissed', () => {
+    const no = review('Qwen', 'CHANGES_REQUESTED'), later = review('Qwen', 'PASS', SHA, '2026-12-16T11:30:00Z');
+    const ready = (...r: object[]) => run({ reviews: [...base().reviews, ...r] }).ready;
+    for (const r of [{ ...later, body: later.body.split('\n')[0] }, review('Qwen', 'NOT_CHECKED', SHA, later.at), { ...later, state: 'DISMISSED' }]) expect(ready(no, r)).toBe(false);
+    expect(ready(no, later)).toBe(true);
+    expect(ready({ ...no, state: 'DISMISSED' })).toBe(true);
+  });
+
+  it('an edited review blocks, whatever it says now', () => {
+    const v = { author: { login: 'DealAppSeo' }, commit: { oid: SHA }, state: 'COMMENTED', body: review('Qwen').body, submittedAt: AT, lastEditedAt: null };
+    const ready = (o = {}) => run({ reviews: [...base().reviews, gate.toReview({ ...v, ...o })] }).ready;
+    expect(ready()).toBe(true);
+    expect(ready({ lastEditedAt: AT })).toBe(false);
+    expect(ready({ lastEditedAt: AT, body: 'nothing to see' })).toBe(false);
   });
 
   it('a newer run replaces the older one; another workflow, event or job never does', () => {
@@ -138,7 +168,7 @@ describe('merge-gate', () => {
     expect(run(two).why).toEqual(['needs owner signature']);
     expect(run({ ...two, signed: () => AT }).pass).toBe(true);
     expect(run({ ...two, signed: () => '2026-12-16T11:55:00Z' })).toMatchObject({ ready: true, pass: false });
-    expect(run({ cls: 'MAJOR', signed: () => AT }).pass).toBe(false);
+    expect(run({ ...two, reviews: [review('Codex')], signed: () => AT }).pass).toBe(false);
   });
 
   it('accepts only the owner key, over this exact repo, PR, commit and class', () => {
@@ -162,9 +192,13 @@ describe('merge-gate', () => {
     expect(gate.signedBy([sign('owner', text)], text, join(d, 'missing'))).toBeNull();
   });
 
+  it('the owner key file holds exactly one key, good only for this gate', () => {
+    expect(readFileSync('.github/owner_signers', 'utf8')).toMatch(/^owner namespaces="merge-gate" ssh-ed25519 [A-Za-z0-9+/=]+ owner\r?\n$/);
+  });
+
   it('the gate, its keys and health paths are MAJOR to change', () => {
     const rules = loadRules('scripts/ci/risk-class-rules.json');
-    for (const f of ['scripts/ci/merge-gate.cjs', '.github/workflows/merge-gate.yml', '.github/workflows/new.yml', '.github/owner_signers', 'app/health-records/page.tsx', 'docs/medical/x.md'])
+    for (const f of ['scripts/ci/merge-gate.cjs', '.github/workflows/merge-gate.yml', '.github/workflows/new.yml', '.github/owner_signers', 'app/health-records/page.tsx', 'app/healthcare/page.tsx', 'src/patients/index.ts', 'src/billings/invoice.ts', 'docs/medical/x.md'])
       expect([f, classify([f], rules).class]).toEqual([f, 'MAJOR']);
   });
 });

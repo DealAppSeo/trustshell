@@ -25,7 +25,7 @@
     {
       "class": "MAJOR",
       "reason": "path names health or medical records, or money: these need the owner's signature",
-      "tokens": ["health", "medical", "hipaa", "patient", "finance", "financial", "billing"]
+      "tokens": ["health", "healthcare", "medical", "medicare", "clinical", "hipaa", "patient", "patients", "finance", "finances", "financial", "financials", "billing", "billings"]
     },
     {
       "class": "MAJOR",
