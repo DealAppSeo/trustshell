@@ -686,6 +686,19 @@ working folder, or the second already "has" the first one's notes before any imp
 
 Delete the row for `<key>` from `~/.trustshell/memory.sqlite`. Prints `redacted`. A missing key prints `NOT_CHECKED`. No network.
 
+### `trustshell record <sub>`
+
+A local, time-stamped store of goals, rules, observations and outcomes, in `~/.trustshell/record.db` (or `--db <path>`). It shows which rules are only written down, which have something enforcing them, and what was measured. No network, no account. Needs Node 22.13 or newer (`node:sqlite`).
+
+- `init`: create the store. Running it again is fine.
+- `goal add --text <text>` (`--id`, `--owner`, `--metric`).
+- `rule add --id <id> --text <text> --kind MUST|NEVER|SHOULD|PREFERENCE --enforcement <how>`, where `<how>` is `none`, `proposed`, `hook`, `cli`, `test`, `ci`, `db`, `permission`, `schema`, `skill`, `reviewer` or `workflow`. `rule set --id <id> --enforcement <how>` changes it and stamps when a rule first gained enforcement. `rule retire --id <id>` keeps the row. `rule import <file.jsonl>` adds or updates, and lists the lines it rejected.
+- `note --kind failure|near_miss|decision|deferral|walk_back|measurement|denial --text <text>` (`--rule`, `--goal`, `--evidence`, `--verified V|R`). `import-observations <file.jsonl>` adds many; importing the same file twice adds them twice.
+- `outcome add --metric <name> --value <number> --ruler <how it was measured>`. A number with no ruler is refused.
+- `report [--days N]`: MUST and NEVER rules with no enforcement older than N days (14), and the last 7 days of observations.
+
+Text shaped like a secret is refused and nothing is written. The entries are what you typed: the store checks their shape, not whether they are true. Every sub takes `--json`. Exit `0` done, `2` usage, invalid or refused, `3` could not run.
+
 ### `trustshell bind-status`
 
 Read `GET /api/v1/after-create`. Print `can_bind` from that body. A true `can_stake` prints `shadow — not live`, never live. A missing or failed read is `NOT_CHECKED`. No send.
@@ -816,6 +829,7 @@ CHECKED; `check <runUrl>`, `inspect` and `report` exit `3`. **Not every command 
 | `remember` | **none** — writes the local memory file | none |
 | `recall` | **none** — reads the local memory file | none |
 | `redact` | **none** — deletes one row from the local memory file | none |
+| `record` | **none** — reads and writes `~/.trustshell/record.db`; the two import subs read the file you name | none |
 | `quarantine` | **none** — reads and updates the local memory file; `release --source` reads that file | none |
 | `learn` | **none** — reads and writes the local memory file; `check run` and `probe run` execute the command you registered. Since 1.8.0 | none |
 | `quarantine release --check hal` | the default HyperDAG backend only, `/api/v1/classify`, after the same scrub as `check`. A `TRUSTSHELL_API_URL` that points elsewhere is not asked, and nothing is released | keyless |

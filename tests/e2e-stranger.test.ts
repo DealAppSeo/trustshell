@@ -325,6 +325,12 @@ describe('stranger e2e on current main', () => {
     expect((await go(['learn', 'inject', '--job', 'ship'])).out).toContain('- Run the linter before you say done.');
     expect((await go(['recall'])).out).not.toContain('linter');
     expect((await go(['learn', 'report'])).out).toContain('not measured');
+    // record: a rule nobody enforces shows up in the report until something does.
+    const recordDb = ['--db', join(dir, 'record.db')];
+    expect((await go(['record', 'rule', 'add', '--id', 'R1', '--text', 'Run the tests first', '--kind', 'MUST', '--enforcement', 'none', ...recordDb])).code).toBe(0);
+    expect((await go(['record', 'report', '--days', '0', ...recordDb])).out).toContain('R1  Run the tests first');
+    expect((await go(['record', 'rule', 'set', '--id', 'R1', '--enforcement', 'ci', ...recordDb])).out).toBe('rule R1 now ci');
+    expect((await go(['record', 'report', '--days', '0', ...recordDb])).out).not.toContain('R1  Run the tests first');
     const homeAfter = existsSync(homeDb) ? statSync(homeDb).mtimeMs : null;
     expect(homeAfter).toBe(homeBefore);
 
