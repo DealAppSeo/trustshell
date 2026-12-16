@@ -1,0 +1,85 @@
+/**
+ * The front-page interview (lib/ikigai-path.ts). What must not regress: the questions follow the
+ * answers, every ending is usable even when everything is skipped, a strength is never shown as
+ * better tested than the person said, and no ending promises what anyone will earn.
+ */
+import {
+  aiPrompt, firstPost, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
+  type Anchor, type Answers, type Paid, type Show, type Snag, type StepId,
+} from '../lib/ikigai-path';
+import { bannedIn } from '../lib/onboarding';
+import { EMPTY_TALK, emptyProfile, loadProfile, saveProfile } from '../lib/pai-profile';
+
+const none: Answers = { talk: { ...EMPTY_TALK }, paid: '', snag: '', show: '', anchor: '' };
+const full: Answers = {
+  talk: { ...EMPTY_TALK, gives: 'Explaining things', asked: 'Their resume.', who: 'People going back to work', followQ: 'q', followA: 'how do I explain the gap?' },
+  paid: 'thanked', snag: 'say', show: 'voice', anchor: 'lunch',
+};
+const walk = (a: Answers) => { const ids: StepId[] = ['gives']; for (let s = nextStep('gives', a); s; s = nextStep(s, a)) ids.push(s); return ids; };
+
+const everyEnding: Answers[] = [none, full].flatMap((b) =>
+  (['', 'yes', 'thanked', 'no'] as Paid[]).flatMap((paid) =>
+    (['', 'finish', 'time', 'seen', 'say', 'judge', 'money'] as Snag[]).flatMap((snag) =>
+      (['', 'camera', 'voice', 'write', 'behind'] as Show[]).flatMap((show) =>
+        (['', 'coffee', 'lunch', 'desk', 'night'] as Anchor[]).map((anchor) => ({ ...b, paid, snag, show, anchor }))))));
+
+describe('ikigai: the questions follow the answers', () => {
+  it('asks about money only when there is something people ask for', () => {
+    expect(walk(full)).toEqual(['gives', 'asked', 'follow', 'paid', 'who', 'snag', 'show', 'anchor']);
+    expect(walk(none)).toEqual(['gives', 'asked', 'thanked', 'who', 'snag', 'show', 'anchor']);
+  });
+  it('never offers a camera or a microphone to someone who hates being seen or heard', () => {
+    expect(stepFor('show', { ...full, snag: 'seen' }).options?.map((o) => o.id)).toEqual(['write', 'behind']);
+    expect(stepFor('show', full).options).toHaveLength(4);
+  });
+  it('counts the same number of questions on the first screen as a person who answers will see', () => {
+    expect(1 + stepsLeft('gives', none)).toBe(walk(full).length);
+  });
+  it('has words for every question it can reach', () => {
+    for (const id of [...walk(full), ...walk(none)]) expect(stepFor(id, full).text).toMatch(/\?$/);
+  });
+});
+
+describe('ikigai: the ending', () => {
+  it('uses the person\'s own words', () => {
+    expect(workingStatement(full)).toBe('I want to help people going back to work with this: their resume. I lose track of time when I am doing this: explaining things.');
+    expect(firstPost(full)).toContain('People keep asking me: "how do I explain the gap?"');
+    expect(aiPrompt(full)).toMatch(/Do not invent it/);
+  });
+  it('says how well a strength has been tested, and never more than they told us', () => {
+    expect(strength(none)).toBeNull();
+    expect(strength({ ...none, talk: { ...EMPTY_TALK, gives: 'cooking' } })?.evidence).toMatch(/^Not tested yet/);
+    expect(strength({ ...full, paid: '' })?.evidence).toMatch(/^Early/);
+    expect(strength(full)?.evidence).toMatch(/^Promising/);
+    expect(strength({ ...full, paid: 'yes' })?.evidence).toMatch(/^Strong/);
+  });
+  it('does not name a snag nobody picked', () => expect(snagOf(none)).toBeNull());
+  it('is usable, unbroken and free of earnings claims for every combination of answers', () => {
+    expect(everyEnding).toHaveLength(2 * 4 * 7 * 5 * 5);
+    for (const a of everyEnding) {
+      const text = planText(a, workingStatement(a));
+      expect(text).not.toMatch(/undefined|null|\[object|: \.|""/);
+      expect(text).not.toMatch(/[$€£]\s?\d|\d+\s?(dollars|a month|per month|a day)|guarantee|you will earn/i);
+      expect(bannedIn(text)).toEqual([]);
+      expect(paidPath(a).steps).toHaveLength(3);
+      expect(tinyHabit(a)).toMatch(/^After I .+, I will .+\. Then I will smile/);
+    }
+  });
+});
+
+describe('ikigai: handing over to the AI helper', () => {
+  it('the answers survive in this browser before the helper has a name', () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    expect(saveProfile(store, { ...emptyProfile(), talk: full.talk, ikigai: workingStatement(full), experiment: tinyHabit(full) })).toBe(true);
+    const back = loadProfile(store);
+    expect(back?.talk.asked).toBe('Their resume.');
+    expect(back?.paiName).toBe('');
+  });
+  it('the longest answers still fit the saved profile', () => {
+    const x = 'x'.repeat(300);
+    const a = { ...full, talk: { gives: x, asked: x, who: x, change: '', followQ: 'q', followA: x } };
+    expect(workingStatement(a).length).toBeLessThanOrEqual(400);
+    for (const e of everyEnding) expect(tinyHabit(e).length).toBeLessThanOrEqual(300);
+  });
+});

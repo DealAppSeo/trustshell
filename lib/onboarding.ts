@@ -162,6 +162,7 @@ export function isCrisis(text: string): boolean {
 export const EVENTS = [
   'tour_view', 'tour_more', 'tour_get_pai', 'choice_personal', 'choice_professional', 'interview_started',
   'first_result_shown', 'first_result_corrected', 'profile_saved', 'return_resumed', 'export_click', 'delete_click',
+  'ikigai_started', 'ikigai_done', 'ikigai_email',
   'pai_id_created', 'talk_done', 'draft_checked', 'lesson_saved', 'prompt_copied', 'checkin_saved',
   'share_tap', 'gift_tap', 'email_code_sent', 'email_verified', 'professional_lead_received', 'professional_lead_failed', 'crisis_pause',
   ...LEAVING_REASONS.map((r) => `exit_${r.id}` as const),

@@ -20,11 +20,11 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
-  // The front door is the plain-language tour (Sean, 2026-12-05: a first-time, non-technical visitor
-  // must not land on a terminal command). `/` serves app/welcome; the developer page that used to be
+  // The front door is the short interview (Sean, 2026-12-16): its first question is on the first screen.
+  // `/` serves app/ikigai. The plain-language tour is at /welcome, and the developer page that used to be
   // the home page is unchanged in app/page.tsx and is reached at /developers (app/developers/page.tsx).
   async rewrites() {
-    return { beforeFiles: [{ source: '/', destination: '/welcome' }], afterFiles: [], fallback: [] };
+    return { beforeFiles: [{ source: '/', destination: '/ikigai' }], afterFiles: [], fallback: [] };
   },
   async redirects() {
     return [

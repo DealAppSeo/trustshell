@@ -1,0 +1,16 @@
+import type { Metadata } from 'next';
+
+// `/` serves this page (next.config.ts), so it carries the front door's title.
+const TITLE = 'TrustShell: find what you are good at, and one small way to get paid for it';
+const DESCRIPTION = 'A short, honest interview. Leave with your strengths, what gets in your way, one tiny habit and a first post to finish. Free, and your answers stay in your browser.';
+
+export const metadata: Metadata = {
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: { title: TITLE, description: DESCRIPTION, type: 'website', url: 'https://trustshell.dev' },
+};
+
+export default function IkigaiLayout({ children }: { children: React.ReactNode }) {
+  return children;
+}
