@@ -1,10 +1,10 @@
 /**
- * The front-page interview (lib/ikigai-path.ts). What must not regress: the questions follow the
+ * The short interview (lib/ikigai-path.ts). What must not regress: the questions follow the
  * answers, every ending is usable even when everything is skipped, a strength is never shown as
  * better tested than the person said, and no ending promises what anyone will earn.
  */
 import {
-  aiPrompt, firstPost, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
+  aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, stuckPrompt, tinyHabit, workingStatement,
   type Anchor, type Answers, type Paid, type Show, type Snag, type StepId,
 } from '../lib/ikigai-path';
 import { bannedIn } from '../lib/onboarding';
@@ -35,8 +35,60 @@ describe('ikigai: the questions follow the answers', () => {
   it('counts the same number of questions on the first screen as a person who answers will see', () => {
     expect(1 + stepsLeft('gives', none)).toBe(walk(full).length);
   });
+  it('offers a first answer to tap for every kind of person it can adapt to', () => {
+    const kinds = (stepFor('gives', none).ideas ?? []).map((gives) => kindOf({ ...none, talk: { ...none.talk, gives } }));
+    expect([...new Set(kinds)].sort()).toEqual(['care', 'fix', 'make', 'move', 'order', 'teach']);
+  });
+  it('opens the ending with one idea, in their words when there are enough of them', () => {
+    expect(idea(full)).toBe('Help people going back to work with this: their resume.');
+    expect(idea({ ...full, show: 'behind' })).toBe('Write the posts for someone who hates posting.');
+    for (const a of everyEnding) expect(idea(a)).toMatch(/^[A-Z].{10,}[^.]\.$/);
+  });
   it('has words for every question it can reach', () => {
     for (const id of [...walk(full), ...walk(none)]) expect(stepFor(id, full).text).toMatch(/\?$/);
+  });
+});
+
+describe('ikigai: earlier answers come back', () => {
+  const says = (gives: string, asked = '') => kindOf({ ...none, talk: { ...EMPTY_TALK, gives, asked } });
+  it('sorts plain words, and assumes nothing when no rule fits', () => {
+    expect([says('fixing old bikes'), says('explaining how to fix bikes'), says('growing plants'), says('making things look good'), says('listening to people')]).toEqual(['fix', 'teach', '', 'make', 'care']);
+    expect(says('')).toBe('');
+    expect(says('zzz', 'their budget')).toBe('order');
+  });
+  it('brings an answer back in the next question and again several questions later', () => {
+    expect(echo('asked', full)).toContain('"Explaining things"');
+    expect(stepFor('paid', full).text).toBe('Honestly: has anyone paid you for help with "Their resume"?');
+    expect(echo('snag', full)).toMatch(/Back at the start you said "Explaining things".*"People going back to work"/);
+    expect(stepFor('show', full).text).toContain('"People going back to work"');
+    expect(echo('show', full)).toContain('"how do I explain the gap?"');
+  });
+  it('offers ideas that fit what they enjoy', () => {
+    const fixer = { ...none, talk: { ...EMPTY_TALK, gives: 'fixing things' } };
+    expect(stepFor('asked', fixer).ideas).toContain('something broken at home');
+    expect(stepFor('asked', none).ideas).not.toContain('something broken at home');
+  });
+  it('quotes nobody who said nothing, and never breaks a sentence', () => {
+    for (const a of everyEnding) for (const id of walk(a)) {
+      const text = `${echo(id, a)} ${stepFor(id, a).text} ${(stepFor(id, a).ideas ?? []).join(' ')}`;
+      expect(text).not.toMatch(/undefined|null|""|\.\.|\? ?\?/);
+      expect(bannedIn(text)).toEqual([]);
+    }
+    expect(walk(none).map((id) => echo(id, none)).join('')).toBe('Last one.');
+  });
+  it('cuts a very long answer instead of filling the screen with it', () => {
+    const x = 'word '.repeat(60);
+    const a = { ...full, talk: { ...full.talk, gives: x, asked: x, who: x, followA: x } };
+    for (const id of walk(a)) expect(echo(id, a).length).toBeLessThan(260);
+  });
+});
+
+describe('ikigai: the AI is for people who left a blank', () => {
+  it('is offered only then', () => { expect(hasBlanks(full)).toBe(false); expect(hasBlanks(none)).toBe(true); });
+  it('sends what they typed and nothing they tapped', () => {
+    const sent = stuckPrompt({ ...full, snag: 'judge' }, 'nobody asks me');
+    expect(sent).toContain('Their resume.'); expect(sent).toContain('nobody asks me');
+    expect(sent).not.toMatch(/judge|thanked|lunch|voice/);
   });
 });
 
@@ -62,6 +114,7 @@ describe('ikigai: the ending', () => {
       expect(text).not.toMatch(/[$€£]\s?\d|\d+\s?(dollars|a month|per month|a day)|guarantee|you will earn/i);
       expect(bannedIn(text)).toEqual([]);
       expect(paidPath(a).steps).toHaveLength(3);
+      expect(laterPath(a)).toHaveLength(4);
       expect(tinyHabit(a)).toMatch(/^After I .+, I will .+\. Then I will smile/);
     }
   });

@@ -87,6 +87,7 @@ const node_path_1 = require("node:path");
 const cli_1 = require("../learn/cli");
 const bundle_1 = require("./bundle");
 const guard_1 = require("./guard");
+const record_1 = require("./record");
 const run_1 = require("../sandbox/run");
 const guardrails_1 = require("../lib/guardrails");
 const api_url_1 = require("../lib/api-url");
@@ -312,6 +313,9 @@ COMMANDS
                              owner signature verifies with a key you trust AND its nonce is higher
                              than the one in force, else it is saved as policy.suggested.json, not
                              enforced. An altered, partial or other-version file is refused (exit 1).
+  record <sub>               RECORD: a local, time-stamped store of goals, rules, observations and outcomes
+                             (~/.trustshell/record.db, or --db <path>): init, goal add, rule add|set|retire|import,
+                             note, import-observations, outcome add, report [--days N]. Every sub takes --json.
   guard init [--days N] [--force]
                              GUARD: write ~/.trustshell/policy.json, the engine kernel's owner-policy
                              fields (subject, actions, per_tx_raw, daily_raw, total_raw, expires_at,
@@ -472,6 +476,8 @@ function parseArgs(argv) {
         return { command: 'bundle', bundleArgv: argv.slice(1), json: false, verify: false };
     if (argv[0] === 'guard')
         return { command: 'guard', guardArgv: argv.slice(1), json: false, verify: false };
+    if (argv[0] === 'record')
+        return { command: 'record', recordArgv: argv.slice(1), json: false, verify: false };
     if (argv[0] === 'run')
         return { command: 'run', runArgv: argv.slice(1), json: false, verify: false };
     if (argv[0] === 'sandbox')
@@ -1136,6 +1142,9 @@ async function run(args, client, io = realIO) {
         case 'guard':
             // Local files only. Opens no socket.
             return (0, guard_1.runGuard)(args.guardArgv ?? [], io);
+        case 'record':
+            // Local sqlite file only. Opens no socket.
+            return (0, record_1.runRecord)(args.recordArgv ?? [], io);
         case 'run':
             // Starts the caller's command only after the policy allows it.
             return (0, guard_1.runRun)(args.runArgv ?? [], io);

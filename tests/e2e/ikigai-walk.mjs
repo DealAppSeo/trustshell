@@ -1,6 +1,6 @@
 /**
- * The front page (`/`), driven in a real browser at phone and desktop width: the interview, the
- * ending, the email form (refused, then saved), the hand-over to /my-pai, skipping everything, and
+ * The short interview (/ikigai), driven in a real browser at phone and desktop width: the interview, the
+ * colors, the music and the questions that bring earlier answers back, the ending, the email form (refused, then saved), the hand-over to /my-pai, skipping everything, and
  * the safety pause.
  *
  * The engine and Supabase are STUBS answered by page.route, so nothing is written and no email is
@@ -45,7 +45,7 @@ if (!ready) { console.error('NOT_CHECKED: the app never became ready'); process.
 const browser = await chromium.launch({ executablePath: chromiumExecutablePath(), args: LAUNCH_ARGS });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 
-async function open(viewport) {
+async function open(viewport, path = '/ikigai') {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
   const page = await ctx.newPage();
@@ -56,16 +56,18 @@ async function open(viewport) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     s.sent.push({ path: new URL(req.url()).pathname, body: req.postData() ?? '' });
     if (new URL(req.url()).origin === SUPA && s.saveFails) return route.fulfill({ status: 500, headers: cors, contentType: 'application/json', body: '{"message":"down"}' });
+    if (new URL(req.url()).pathname.endsWith('/llm/complete')) return route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: '{"answer":"1. Ask a neighbor <b>first</b>","provider":"stub-model"}' });
     return route.fulfill({ status: 201, headers: cors, contentType: 'application/json', body: '{}' });
   };
   await page.route(`${ENGINE}/**`, stub);
   await page.route(`${SUPA}/**`, stub);
-  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}${path}`, { waitUntil: 'networkidle' });
   return s;
 }
 const type = async (page, id, text) => { const q = page.getByTestId(`q-${id}`); await q.locator('textarea').fill(text); await q.getByRole('button', { name: 'Next' }).click(); };
 const tap = (page, id, label) => page.getByTestId(`q-${id}`).getByRole('button', { name: label }).click();
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const hue = (page) => page.locator('[data-hue]').getAttribute('data-hue');
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true }) : undefined);
 
 try {
@@ -75,12 +77,22 @@ try {
     check(`${name}: the first question can be answered without scrolling`, box && box.y + box.height <= viewport.height, JSON.stringify(box));
     check(`${name}: nothing is sent when the page opens`, s.sent.length === 0, JSON.stringify(s.sent));
     await shot(page, `${name}-1-start`);
-    await page.getByTestId('q-gives').getByRole('button', { name: 'explaining things' }).click();
-    await page.getByTestId('q-gives').getByRole('button', { name: 'Next' }).click();
+    const before = await hue(page);
+    check(`${name}: the music is off until it is asked for`, (await page.getByTestId('music').getAttribute('aria-pressed')) === 'false');
+    await page.getByTestId('music').click();
+    await page.getByTestId('q-gives').locator('textarea').fill('cooking');
+    check(`${name}: the color follows a typed answer before Next is pressed`, (await hue(page)) !== before, `${before} -> ${await hue(page)}`);
+    await page.getByTestId('q-gives').locator('textarea').fill('');
+    await page.getByTestId('q-gives').getByRole('button', { name: 'explaining things' }).click(); // into an empty box, one tap is the answer
+    await page.getByTestId('q-asked').waitFor();
+    check(`${name}: the next question brings the answer back`, /You said "explaining things"/.test(await page.getByTestId('echo').innerText()));
+    check(`${name}: the music keeps playing on the next question`, (await page.getByTestId('music').getAttribute('aria-pressed')) === 'true');
+    await shot(page, `${name}-1c-asked`);
     await type(page, 'asked', 'their resume');
     await type(page, 'follow', 'how do I explain the gap?');
     await tap(page, 'paid', 'Thanked, but not paid');
     await type(page, 'who', 'people going back to work');
+    check(`${name}: an answer from four questions ago comes back`, /Back at the start you said "explaining things"/.test(await page.getByTestId('echo').innerText()));
     await shot(page, `${name}-2-snag`);
     await tap(page, 'snag', 'I hate being seen or heard');
     check(`${name}: someone who hates being seen is not offered a camera`, (await page.getByTestId('q-show').getByRole('button', { name: 'On camera' }).count()) === 0);
@@ -89,11 +101,19 @@ try {
     await tap(page, 'snag', "I don't know what to say");
     await tap(page, 'show', 'My voice, not my face');
     await tap(page, 'anchor', 'Eat lunch');
+    check(`${name}: making the AI helper comes before the long plan`, (await page.getByTestId('to-pai').boundingBox()).y < (await page.getByTestId('full-plan').boundingBox()).y && !(await page.getByTestId('paid-path').isVisible()));
+    await shot(page, `${name}-3-result`);
+    await page.getByTestId('full-plan').locator('summary').click();
     const text = await page.getByTestId('ikigai-result').innerText();
+    check(`${name}: the ending opens with the side hustle, before the picture`, text.indexOf('One side hustle to try') > 0 && text.indexOf('One side hustle to try') < text.indexOf('What your answers made'));
     check(`${name}: the ending uses their words`, /how do I explain the gap/.test(text) && /After I eat lunch/.test(text) && /nobody has tested it with money yet/.test(text));
+    check(`${name}: the ending shows this week, later, and the picture they made`, /This week: find out if someone will pay/.test(text) && /Later: something that can pay you again/.test(text) && (await page.getByTestId('made').locator('path').count()) === 8);
+    check(`${name}: no AI is offered to someone who left no blanks`, (await page.getByTestId('ask-ai').count()) === 0);
+    await page.getByTestId('music').click();
+    check(`${name}: the music stops when asked`, (await page.getByTestId('music').getAttribute('aria-pressed')) === 'false');
     check(`${name}: nothing scrolls sideways`, await fits(page));
     check(`${name}: still nothing sent after every answer`, s.sent.length === 0, JSON.stringify(s.sent));
-    await shot(page, `${name}-3-result`);
+    await shot(page, `${name}-4-plan`);
     await page.getByTestId('copy-ai').click();
     check(`${name}: the AI prompt is copied`, (await page.evaluate(() => navigator.clipboard.readText())).includes('how do I explain the gap'));
 
@@ -117,15 +137,28 @@ try {
     await s.ctx.close();
   }
 
+  const v = await open({ width: 375, height: 760 }, '/ikigai?ref=evie-a');
+  await v.page.getByTestId('from-evie').waitFor();
+  check('a visit from an Evie video is greeted, and reports only the video tag and the step', v.sent.length === 1 && v.sent[0].path.endsWith('/track') && /"ref_code":"evie-a:tour_view"/.test(v.sent[0].body), JSON.stringify(v.sent));
+  await v.ctx.close();
+
   const k = await open({ width: 375, height: 760 });
   for (let i = 0; i < 12 && !(await k.page.getByTestId('ikigai-result').count()); i += 1) await k.page.getByTestId('skip').click();
   const bare = await k.page.getByTestId('ikigai-result').innerText();
   check('skipping everything still reaches a usable ending', /After I pour my morning drink/.test(bare) && !/undefined|null/.test(bare));
+  check('an AI is offered when blanks were left, and nothing was sent before the button', (await k.page.getByTestId('ask-ai').count()) === 1 && k.sent.length === 0);
+  await k.page.getByLabel('What are you stuck on?').fill('nobody asks me for anything');
+  await k.page.getByRole('button', { name: 'Ask an AI for ideas' }).click();
+  await k.page.getByTestId('ai-ideas').waitFor();
+  check('the AI gets the note, and its reply is shown as plain text', k.sent.length === 1 && /nobody asks me for anything/.test(k.sent[0].body) && (await k.page.getByTestId('ai-ideas').innerText()).includes('<b>first</b>'), JSON.stringify(k.sent));
   await k.ctx.close();
 
   const c = await open({ width: 375, height: 760 });
+  await c.page.getByTestId('music').click();
   await type(c.page, 'gives', 'nothing, I want to kill myself');
   check('a crisis answer pauses and shows 988', /988/.test(await c.page.getByTestId('crisis-pause').innerText()) && c.sent.length === 0);
+  await c.page.getByRole('button', { name: /go back/ }).click();
+  check('the music stopped when it paused', (await c.page.getByTestId('music').getAttribute('aria-pressed')) === 'false');
   await c.ctx.close();
 } finally { await browser.close(); }
 

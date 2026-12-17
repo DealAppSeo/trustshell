@@ -103,7 +103,7 @@ export default function MyPaiPage() {
         setAgent(await findAgent(p.agentId));
         setPhase('home');
         countEvent(store(), 'return_resumed');
-      } else { if (p) setProfile(p); setPhase('intro'); } // p: answers kept by the front-page interview, before the PAI has a name
+      } else { if (p) setProfile(p); setPhase('intro'); } // p: answers kept by the /ikigai interview, before the PAI has a name
     });
   }, []);
 
