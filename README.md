@@ -700,6 +700,7 @@ to the HyperDAG backend's classify endpoint and nothing else):
 | `remember` | **none** — writes the local memory file | none |
 | `recall` | **none** — reads the local memory file | none |
 | `redact` | **none** — deletes one row from the local memory file | none |
+| `record` | **none** — reads and writes `~/.trustshell/record.db`; the two import subs read the file you name | none |
 | `quarantine` | **none** — reads and updates the local memory file; `release --source` reads that file | none |
 | `learn` | **none** — reads and writes the local memory file; `check run` and `probe run` execute the command you registered. Since 1.8.0 | none |
 | `quarantine release --check hal` | the default HyperDAG backend only, `/api/v1/classify`, after the same scrub as `check`. A `TRUSTSHELL_API_URL` that points elsewhere is not asked, and nothing is released | keyless |
