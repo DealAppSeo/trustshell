@@ -81,20 +81,26 @@ try {
     check(`${name}: the music is off until it is asked for`, (await page.getByTestId('music').getAttribute('aria-pressed')) === 'false');
     await page.getByTestId('music').click();
     await page.getByTestId('q-gives').locator('textarea').fill('cooking');
-    check(`${name}: the color follows a typed answer before Next is pressed`, (await hue(page)) !== before, `${before} -> ${await hue(page)}`);
+    check(`${name}: the color does not move while typing`, (await hue(page)) === before, `${before} -> ${await hue(page)}`);
     await page.getByTestId('q-gives').locator('textarea').fill('');
     await page.getByTestId('q-gives').getByRole('button', { name: 'explaining things' }).click(); // into an empty box, one tap is the answer
     await page.getByTestId('q-asked').waitFor();
     check(`${name}: the next question brings the answer back`, /You said "explaining things"/.test(await page.getByTestId('echo').innerText()));
     check(`${name}: the music keeps playing on the next question`, (await page.getByTestId('music').getAttribute('aria-pressed')) === 'true');
     await shot(page, `${name}-1c-asked`);
+    check(`${name}: the color has not moved on the second screen`, (await hue(page)) === before);
     await type(page, 'asked', 'their resume');
     await type(page, 'follow', 'how do I explain the gap?');
     await tap(page, 'paid', 'Thanked, but not paid');
     await type(page, 'who', 'people going back to work');
+    check(`${name}: nothing changes before the color question`, (await hue(page)) === before);
+    await tap(page, 'feel', 'Blue and calm');
+    const half = await hue(page);
+    check(`${name}: the next screen is part of the way there`, half !== before && half !== '235', half);
     check(`${name}: an answer from four questions ago comes back`, /Back at the start you said "explaining things"/.test(await page.getByTestId('echo').innerText()));
     await shot(page, `${name}-2-snag`);
     await tap(page, 'snag', 'I hate being seen or heard');
+    check(`${name}: the screen after that has arrived`, (await hue(page)) === '235', await hue(page));
     check(`${name}: someone who hates being seen is not offered a camera`, (await page.getByTestId('q-show').getByRole('button', { name: 'On camera' }).count()) === 0);
     await page.getByRole('button', { name: /back/i }).first().click();
     check(`${name}: Back shows the answer already given`, (await page.getByTestId('q-snag').locator('[aria-pressed=true]').innerText()) === 'I hate being seen or heard');
@@ -107,7 +113,7 @@ try {
     const text = await page.getByTestId('ikigai-result').innerText();
     check(`${name}: the ending opens with the side hustle, before the picture`, text.indexOf('One side hustle to try') > 0 && text.indexOf('One side hustle to try') < text.indexOf('What your answers made'));
     check(`${name}: the ending uses their words`, /how do I explain the gap/.test(text) && /After I eat lunch/.test(text) && /nobody has tested it with money yet/.test(text));
-    check(`${name}: the ending shows this week, later, and the picture they made`, /This week: find out if someone will pay/.test(text) && /Later: something that can pay you again/.test(text) && (await page.getByTestId('made').locator('path').count()) === 8);
+    check(`${name}: the ending shows this week, later, and the picture they made`, /This week: find out if someone will pay/.test(text) && /Later: something that can pay you again/.test(text) && (await page.getByTestId('made').locator('path').count()) === 9);
     check(`${name}: no AI is offered to someone who left no blanks`, (await page.getByTestId('ask-ai').count()) === 0);
     await page.getByTestId('music').click();
     check(`${name}: the music stops when asked`, (await page.getByTestId('music').getAttribute('aria-pressed')) === 'false');

@@ -13,15 +13,17 @@
 import { followUp } from './pai-interview';
 import type { Talk } from './pai-profile';
 
-export type StepId = 'gives' | 'asked' | 'thanked' | 'follow' | 'paid' | 'who' | 'snag' | 'show' | 'anchor';
+export type StepId = 'gives' | 'asked' | 'thanked' | 'follow' | 'paid' | 'who' | 'feel' | 'snag' | 'show' | 'anchor';
 export type Paid = 'yes' | 'thanked' | 'no' | '';
 export type Snag = 'finish' | 'time' | 'seen' | 'say' | 'judge' | 'money' | '';
 export type Show = 'camera' | 'voice' | 'write' | 'behind' | '';
 export type Anchor = 'coffee' | 'lunch' | 'desk' | 'night' | '';
+/** The one question about the page's own color and tune. Until it is answered, neither changes. */
+export type Feel = 'orange' | 'blue' | 'green' | 'pink' | 'purple' | '';
 /** The questions with fixed choices. Each also takes the person's own words, kept in `own`. */
-export type Choice = 'paid' | 'snag' | 'show' | 'anchor';
-export const isChoice = (id: StepId): id is Choice => id === 'paid' || id === 'snag' || id === 'show' || id === 'anchor';
-export interface Answers { talk: Talk; paid: Paid; snag: Snag; show: Show; anchor: Anchor; own?: Partial<Record<Choice, string>> }
+export type Choice = 'paid' | 'feel' | 'snag' | 'show' | 'anchor';
+export const isChoice = (id: StepId): id is Choice => id === 'paid' || id === 'feel' || id === 'snag' || id === 'show' || id === 'anchor';
+export interface Answers { talk: Talk; paid: Paid; snag: Snag; show: Show; anchor: Anchor; feel?: Feel; own?: Partial<Record<Choice, string>> }
 
 export interface Step {
   id: StepId; text: string; why: string;
@@ -87,6 +89,7 @@ export function stepFor(id: StepId, a: Answers): Step {
     case 'follow': return { id, text: followUp(a.talk)?.text ?? '', why: 'Your answer becomes your first post.', placeholder: 'For example: how do I explain the gap?' };
     case 'paid': return { id, text: a.talk.asked.trim() ? `Honestly: has anyone paid you for help with ${said(a.talk.asked)}?` : 'Honestly: has anyone paid you for that?', why: 'Any answer is fine. It decides where you start.', options: [{ id: 'yes', label: 'Yes, at least once' }, { id: 'thanked', label: 'Thanked, but not paid' }, { id: 'no', label: 'Not yet' }] };
     case 'who': return { id, text: 'Who would you most like to help?', why: 'A real person makes every next step easier.', placeholder: 'For example: people going back to work.', ideas: WHO_IDEAS[kindOf(a)] };
+    case 'feel': return { id, text: 'Just for fun: which color and kind of music feel like you?', why: 'There is no wrong answer, and you can skip it.', options: [{ id: 'orange', label: 'Orange and warm' }, { id: 'blue', label: 'Blue and calm' }, { id: 'green', label: 'Green and lively' }, { id: 'pink', label: 'Pink and bright' }, { id: 'purple', label: 'Purple and dreamy' }] };
     case 'snag': return {
       id, text: 'What usually stops you?', why: 'Be straight about it. The plan works around it instead of pretending it is not there.', options: [
         { id: 'finish', label: "I start things and don't finish" }, { id: 'time', label: 'I never find the time' }, { id: 'seen', label: 'I hate being seen or heard' },
@@ -111,9 +114,10 @@ export function echo(id: StepId, a: Answers): string {
   if (id === 'who' && own('paid')) return `About being paid, you wrote ${own('paid')}. Now think about who comes next.`;
   if (id === 'show' && own('snag')) return `You wrote ${own('snag')}. How you show up should work around that.`;
   if (id === 'anchor' && own('show')) return `Last one. You wrote ${own('show')}${who ? `, about showing up for ${who}` : ''}.`;
+  if (id === 'snag' && own('feel')) return `You wrote ${own('feel')}. Now, the honest one.`;
   switch (id) {
-    case 'gives': case 'thanked': return '';
-    case 'asked': return gives ? `You said ${gives}. This page just took its color from that.` : '';
+    case 'gives': case 'thanked': case 'feel': return '';
+    case 'asked': return gives ? `You said ${gives}.` : '';
     case 'follow': return gives && asked ? `So you enjoy ${gives}, and people come to you.` : '';
     case 'paid': return ask ? `${ask} is a real question from a real person. It becomes your first post.` : '';
     case 'who': return a.paid === 'yes' ? 'Someone has already paid you. Now think about who comes next.'
@@ -140,7 +144,8 @@ export function nextStep(id: StepId, a: Answers): StepId | null {
     case 'thanked': return asked ? 'follow' : 'who';
     case 'follow': return 'paid';
     case 'paid': return 'who';
-    case 'who': return 'snag';
+    case 'who': return 'feel';
+    case 'feel': return 'snag';
     case 'snag': return 'show';
     case 'show': return 'anchor';
     case 'anchor': return null;

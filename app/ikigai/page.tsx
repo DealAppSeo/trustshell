@@ -7,7 +7,7 @@ import { IkigaiScene } from '@/components/ikigai/scene';
 import { useTune } from '@/components/ikigai/use-tune';
 import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
-import { madeFrom, sceneFor, tone, tuneFor } from '@/lib/ikigai-mood';
+import { lookAt, madeFrom, tone } from '@/lib/ikigai-mood';
 import {
   ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, isChoice, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
   type Answers, type StepId,
@@ -25,7 +25,7 @@ const ACCENT = { background: 'var(--ik-accent)' } as const;
 
 /** The answer already held for a step, so Back shows it again. */
 const held = (id: StepId, a: Answers): string =>
-  id === 'gives' || id === 'who' ? a.talk[id] : id === 'asked' || id === 'thanked' ? a.talk.asked : id === 'follow' ? a.talk.followA : a[id];
+  id === 'gives' || id === 'who' ? a.talk[id] : id === 'asked' || id === 'thanked' ? a.talk.asked : id === 'follow' ? a.talk.followA : a[id] ?? '';
 
 /** What goes back in the text box: what they typed, never the id of a tapped choice. */
 const typed = (id: StepId, a: Answers): string => (isChoice(id) ? a.own?.[id] ?? '' : held(id, a));
@@ -46,7 +46,7 @@ function put(id: StepId, a: Answers, v: string): Answers {
 
 /**
  * The front door: the first question is on the first screen. Everything runs in this browser
- * (lib/ikigai-path.ts), and the colors and the tune follow the answers (lib/ikigai-mood.ts). Two
+ * (lib/ikigai-path.ts). The colors and the tune change only after the question about them (lib/ikigai-mood.ts). Two
  * things can be sent, each by its own button: an email address, and, for someone who left blanks,
  * a question to an AI (components/ikigai/ask-ai.tsx). "Make my own AI helper" saves the answers
  * here so /my-pai does not ask them again.
@@ -82,13 +82,11 @@ export default function IkigaiPage() {
 
   const id = trail[trail.length - 1];
   const step = stepFor(id, a);
-  // On the first question the color moves as soon as a word is recognized, before Next is pressed.
-  const shown = useMemo(() => {
-    const tried = id === 'gives' && !done ? put('gives', a, draft) : a;
-    return kindOf(tried) ? tried : a;
-  }, [id, done, a, draft]);
-  const scene = useMemo(() => sceneFor(shown), [shown]);
-  const music = useTune(useMemo(() => tuneFor(a), [a]));
+  // Nothing changes until they answer the question about color and music; then it arrives over two screens.
+  const asked = trail.indexOf('feel');
+  const level = asked < 0 ? 0 : done ? 1 : (trail.length - 1 - asked) / 2;
+  const { scene, tune } = useMemo(() => lookAt(a, level), [a, level]);
+  const music = useTune(tune);
   const look = { '--ik-accent': tone('accent', scene.hue) } as CSSProperties;
 
   function answer(v: string) {
