@@ -115,7 +115,7 @@ describe('ikigai: the ending', () => {
       expect(bannedIn(text)).toEqual([]);
       expect(paidPath(a).steps).toHaveLength(3);
       expect(laterPath(a)).toHaveLength(4);
-      expect(tinyHabit(a)).toMatch(/^After I .+, I will .+\. Then I will smile/);
+      expect(tinyHabit(a)).toMatch(/^After (I|something I) .+, I will .+\. Then I will smile/);
     }
   });
 });

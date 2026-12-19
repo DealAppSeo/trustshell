@@ -28,7 +28,7 @@ const SNAG_HUE: Record<Exclude<Snag, ''>, number> = { finish: 40, time: 95, seen
 
 /** The answers given so far, in the order they are asked, as [name, words]. */
 function given(a: Answers): [string, string][] {
-  return ([['gives', a.talk.gives], ['asked', a.talk.asked], ['follow', a.talk.followA], ['paid', a.paid], ['who', a.talk.who], ['snag', a.snag], ['show', a.show], ['anchor', a.anchor]] as [string, string][])
+  return ([['gives', a.talk.gives], ['asked', a.talk.asked], ['follow', a.talk.followA], ['paid', a.paid || a.own?.paid || ''], ['who', a.talk.who], ['snag', a.snag || a.own?.snag || ''], ['show', a.show || a.own?.show || ''], ['anchor', a.anchor || a.own?.anchor || '']] as [string, string][])
     .filter(([, v]) => v.trim());
 }
 

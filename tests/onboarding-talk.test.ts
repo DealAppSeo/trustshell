@@ -88,15 +88,16 @@ describe('responsive: the questions are worded from the answers', () => {
   it('the role question quotes the job back and puts the fitting option first, with the same five options', () => {
     const coding = ask('role', { v: 1, job: 'Coding' });
     const writing = ask('role', { v: 1, job: 'Writing and content' });
-    expect(coding.text).toContain('"Coding"');
+    expect(coding.text).not.toContain('Coding'); // a tapped label is never quoted back
+    expect(ask('role', { v: 1, job: 'fixing my app' }).text).toContain('"fixing my app"');
     expect(coding.options![0]).toBe('Vibe-coder');
     expect(writing.options![0]).toBe('Marketer');
     expect([...coding.options!].sort()).toEqual([...writing.options!].sort());
     expect(ask('role', EMPTY).options).toHaveLength(5);
   });
   it('the tools and wish questions use the role and the tools just given', () => {
-    expect(ask('tools', { v: 1, role: 'engineer' }).text).toContain('As an engineer');
-    expect(ask('tools', { v: 1, role: 'designer' }).text).toContain('As a designer');
+    expect(ask('tools', { v: 1, role: 'engineer' }).text).toBe('Which software do you use the most?');
+    expect(ask('tools', { v: 1, role: 'designer' }).text).toBe('Which software do you use the most?');
     expect(ask('wish', { v: 1, tools: 'Figma, Notion' }).text).toContain('Figma, Notion');
   });
   it('every question says why it is asked, in its own words', () => {

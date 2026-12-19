@@ -18,7 +18,10 @@ export type Paid = 'yes' | 'thanked' | 'no' | '';
 export type Snag = 'finish' | 'time' | 'seen' | 'say' | 'judge' | 'money' | '';
 export type Show = 'camera' | 'voice' | 'write' | 'behind' | '';
 export type Anchor = 'coffee' | 'lunch' | 'desk' | 'night' | '';
-export interface Answers { talk: Talk; paid: Paid; snag: Snag; show: Show; anchor: Anchor }
+/** The questions with fixed choices. Each also takes the person's own words, kept in `own`. */
+export type Choice = 'paid' | 'snag' | 'show' | 'anchor';
+export const isChoice = (id: StepId): id is Choice => id === 'paid' || id === 'snag' || id === 'show' || id === 'anchor';
+export interface Answers { talk: Talk; paid: Paid; snag: Snag; show: Show; anchor: Anchor; own?: Partial<Record<Choice, string>> }
 
 export interface Step {
   id: StepId; text: string; why: string;
@@ -91,7 +94,7 @@ export function stepFor(id: StepId, a: Answers): Step {
       ],
     };
     case 'show': return a.snag === 'seen'
-      ? { id, text: 'You said you hate being seen or heard. Which of these feels fine?', why: 'You never have to show your face.', options: SHOWS.filter((s) => s.id === 'write' || s.id === 'behind') }
+      ? { id, text: 'Which of these feels fine?', why: 'You never have to show your face.', options: SHOWS.filter((s) => s.id === 'write' || s.id === 'behind') }
       : { id, text: a.talk.who.trim() ? `Picture one of them: ${said(a.talk.who)}. How would you rather show up?` : 'How would you rather show up?', why: 'Pick the one you would still do on a bad day.', options: SHOWS };
     case 'anchor': return { id, text: 'What do you already do every day, without fail?', why: 'A new habit sticks better behind an old one.', options: [{ id: 'coffee', label: 'Pour my morning drink' }, { id: 'lunch', label: 'Eat lunch' }, { id: 'desk', label: 'Sit down at my desk' }, { id: 'night', label: 'Brush my teeth at night' }] };
   }
@@ -104,6 +107,10 @@ export function stepFor(id: StepId, a: Answers): Step {
 export function echo(id: StepId, a: Answers): string {
   const gives = a.talk.gives.trim() && said(a.talk.gives); const asked = a.talk.asked.trim() && said(a.talk.asked);
   const who = a.talk.who.trim() && said(a.talk.who); const ask = a.talk.followA.trim() && said(a.talk.followA);
+  const own = (c: Choice) => (a.own?.[c]?.trim() ? said(a.own[c]) : '');
+  if (id === 'who' && own('paid')) return `About being paid, you wrote ${own('paid')}. Now think about who comes next.`;
+  if (id === 'show' && own('snag')) return `You wrote ${own('snag')}. How you show up should work around that.`;
+  if (id === 'anchor' && own('show')) return `Last one. You wrote ${own('show')}${who ? `, about showing up for ${who}` : ''}.`;
   switch (id) {
     case 'gives': case 'thanked': return '';
     case 'asked': return gives ? `You said ${gives}. This page just took its color from that.` : '';
@@ -120,7 +127,7 @@ export function echo(id: StepId, a: Answers): string {
         : a.snag === 'say' ? (ask ? `You already have something to say. People keep asking you ${ask}.` : 'Then you will only answer questions people really ask.')
           : a.snag === 'judge' ? 'Then one person you trust sees it first.'
             : a.snag === 'money' ? 'Then you practice the price alone, before anyone hears it.' : '';
-    case 'anchor': return `Last one.${a.show === 'camera' ? ' You, on camera' : a.show === 'voice' ? ' Your voice' : a.show === 'write' ? ' Your words' : a.show === 'behind' ? ' You, behind the scenes' : ''}${a.show ? (who ? `, for ${who}.` : '.') : ''}`;
+    case 'anchor': return `Last one.${a.show && who ? ` This is for ${who}.` : ''}`;
   }
 }
 
@@ -166,7 +173,8 @@ export function strength(a: Answers): { text: string; evidence: string } | null 
   }
   return {
     text: `People come to you for this: ${mid(a.talk.asked, 80)}.`,
-    evidence: a.paid === 'yes' ? 'Strong evidence. Someone has paid for it.'
+    evidence: a.own?.paid?.trim() ? `About money you wrote ${said(a.own.paid)}. We have not checked it, so treat it as a good guess.`
+      : a.paid === 'yes' ? 'Strong evidence. Someone has paid for it.'
       : a.paid === 'thanked' ? 'Promising. People thank you for it, but nobody has tested it with money yet.'
         : 'Early. Nobody has paid for it that you have told us, so treat it as a good guess.',
   };
@@ -180,12 +188,15 @@ const SNAGS: Record<Exclude<Snag, ''>, { text: string; plan: string; tiny: strin
   judge: { text: 'You worry what people will think.', plan: 'So the first version goes to one person you trust, not to everyone.', tiny: 'send one line of my post to one person I trust' },
   money: { text: 'You feel bad asking for money.', plan: 'So you practice the price alone before anyone hears it.', tiny: 'say my price out loud once, alone' },
 };
-export const snagOf = (a: Answers) => (a.snag ? SNAGS[a.snag] : null);
+export const snagOf = (a: Answers) => a.own?.snag?.trim()
+  ? { text: `In your words: ${said(a.own.snag)}.`, plan: 'So keep the first step small enough to get past that.', tiny: 'write down one question someone asked me' }
+  : a.snag ? SNAGS[a.snag] : null;
 
 const ANCHORS: Record<Exclude<Anchor, ''>, string> = { coffee: 'I pour my morning drink', lunch: 'I eat lunch', desk: 'I sit down at my desk', night: 'I brush my teeth at night' };
 /** One habit in the shape BJ Fogg teaches in Tiny Habits: after something you already do, something tiny, then a small celebration. PURE. */
 export function tinyHabit(a: Answers): string {
-  return `After ${ANCHORS[a.anchor || 'coffee']}, I will ${snagOf(a)?.tiny ?? 'write down one question someone asked me'}. Then I will smile and say "that counts".`;
+  const cue = a.own?.anchor?.trim() ? `My cue is ${said(a.own.anchor)}. Right after it,` : `After ${a.anchor ? ANCHORS[a.anchor] : 'something I already do every day'},`;
+  return `${cue} I will ${snagOf(a)?.tiny ?? 'write down one question someone asked me'}. Then I will smile and say "that counts".`;
 }
 
 /** The idea in one line, in their own words. The first thing the ending says. */
@@ -208,7 +219,8 @@ export function paidPath(a: Answers): PaidPath {
       ai: 'turns their words into drafts, captions and a week of ideas.', you: 'check every fact with them and get a yes before anything goes out.',
     };
   }
-  const make = a.show === 'camera' ? 'Film yourself answering it in under 45 seconds. One take.'
+  const make = a.own?.show?.trim() ? `Answer it the way you wrote you would: ${said(a.own.show)}.`
+    : a.show === 'camera' ? 'Film yourself answering it in under 45 seconds. One take.'
     : a.show === 'voice' ? 'Record your answer in under 45 seconds, over one simple picture or clip, with captions.'
       : 'Write your answer in under 120 words.';
   const take = !a.talk.asked.trim() ? 'Pick one question a beginner would ask about what you enjoy.' : a.talk.followA.trim() ? 'Take the question people keep asking you.' : 'Pick one question people ask you.';
@@ -218,7 +230,8 @@ export function paidPath(a: Answers): PaidPath {
     steps: [
       `${take} ${make}`,
       `${judge} it where ${mid(a.talk.who, 60) || 'the people you want to help'} already spend time. Ask anyone stuck on the same thing to reply.`,
-      a.paid === 'yes' ? 'Offer the first person who replies the same help you were already paid for, at that price.'
+      a.own?.paid?.trim() ? `Offer the first person who replies one short session. You wrote ${said(a.own.paid)} about being paid, so set your first price from that.`
+        : a.paid === 'yes' ? 'Offer the first person who replies the same help you were already paid for, at that price.'
         : a.paid === 'thanked' ? 'Offer the first person who replies one short paid session. Pick a price you can say without wincing.'
           : 'Help the first person who replies for free. Then ask what it was worth to them. That answer points to your first price.',
     ],

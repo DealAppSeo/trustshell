@@ -112,7 +112,11 @@ export function OnboardingTalk() {
     const extra: Line[] = [];
     if (!skipped) {
       if (current.id === 'job') p.job = a;
-      else if (current.id === 'role') p.role = roleFromAnswer(a);
+      else if (current.id === 'role') {
+        p.role = roleFromAnswer(a);
+        // Their own words are kept to be quoted back. A tapped choice is not.
+        p.roleWords = current.options?.includes(a) ? undefined : a;
+      }
       else if (current.id === 'tools') p.tools = a;
       else if (current.id === 'wish') p.wish = a;
       else if (current.id === 'experience') p.experience = EXPERIENCE[a.toLowerCase()];
