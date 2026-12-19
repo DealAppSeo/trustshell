@@ -66,12 +66,12 @@
     "engine_row_id": "147",
     "engine_rows_total": 148,
     "engine_latest_write": "2026-10-21T12:02:52.654Z",
-    "missing_link": "no signed receipt or delivery evidence is bound to this feedback; issue #589 (open) lists the live mismatch",
+    "missing_link": "no signed receipt or delivery evidence is bound to this feedback; issue #589 (closed 2026-10-26) is where the check on it went red",
     "tag": "[V] chain read-back; the agent-name mapping is our DB's, not on chain"
   },
   "issue_589": {
     "url": "https://github.com/DealAppSeo/trustshell/issues/589",
-    "state": "open",
+    "state": "closed",
     "title": "🔴 e2e-honesty RED — since 2026-10-21"
   }
 }

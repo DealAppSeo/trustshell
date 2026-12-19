@@ -92,9 +92,9 @@ export function CompatibilityInfo() {
         {state.kind === 'read' && (
           <div className="space-y-2">
             <p className="text-sm text-foreground">
-              Requires{' '}
-              <span className="font-bold">{state.families}</span> different model{' '}
-              {state.families === 1 ? 'family' : 'families'} to agree.
+              <span className="font-bold">{state.families}</span> model{' '}
+              {state.families === 1 ? 'family' : 'families'} answered in the last 24 hours. A verdict needs
+              two different families to agree.
             </p>
             {state.names.length > 0 && (
               <div className="flex flex-wrap gap-1.5">

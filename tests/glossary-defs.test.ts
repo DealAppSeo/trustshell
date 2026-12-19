@@ -8,9 +8,9 @@ import { TERMS, TERMS_BY_SLUG } from '../lib/glossary';
 describe('portable harness names what travels with the agent', () => {
   const harness = TERMS_BY_SLUG['trust-harness'];
 
-  it('exists and stays shipped', () => {
+  it('exists, marked partly shipped', () => {
     expect(harness).toBeDefined();
-    expect(harness?.status).toBe('shipped');
+    expect(harness?.status).toBe('partly');
   });
 
   it('names the four portable things: memory, context, permissions, and the refuse', () => {

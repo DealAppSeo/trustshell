@@ -357,7 +357,7 @@ export default function BuildPage() {
               <Status state="MEASURED">Our engine writes RepID feedback to the ERC-8004 reputation registry on Base Sepolia. The write shown here was read back from chain.</Status>
               <Status state="NOT_CHECKED">
                 Feedback bound to its evidence: not built yet. One live agent&apos;s proof currently points at another
-                agent&apos;s attestation (<Ext href="https://github.com/DealAppSeo/trustshell/issues/589">issue #589</Ext>). See {statusLink}.
+                agent&apos;s attestation (<Ext href="https://github.com/DealAppSeo/trustshell/issues/589">issue #589</Ext>, closed 26 October 2026: the automated check went green; that does not show this was fixed, and it was not re-checked). See {statusLink}.
               </Status>
             </ul>
           </div>
