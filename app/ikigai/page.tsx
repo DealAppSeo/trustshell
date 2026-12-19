@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AskAi } from '@/components/ikigai/ask-ai';
+import { Facts } from '@/components/did-you-know';
 import { IkigaiScene } from '@/components/ikigai/scene';
 import { useTune } from '@/components/ikigai/use-tune';
 import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
 import { lookAt, madeFrom, tone } from '@/lib/ikigai-mood';
+import { FACTS } from '@/lib/did-you-know';
 import {
   ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, isChoice, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
   type Answers, type StepId,
@@ -189,6 +191,13 @@ export default function IkigaiPage() {
             <p className="mt-8 border-t border-slate-800 pt-4 text-sm text-slate-400">
               New here? <Link href="/what-is-trustshell" className="underline">See what TrustShell is</Link>. Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
             </p>
+          )}
+          {first && (
+            <section data-testid="did-you-know" aria-labelledby="dyk-h" className="mt-8">
+              <h2 id="dyk-h" className="mb-3 text-lg font-semibold text-white">Did you know</h2>
+              <Facts facts={FACTS.slice(0, 2)} />
+              <Link href="/did-you-know" className="inline-flex min-h-11 items-center text-sm text-slate-300 underline">More</Link>
+            </section>
           )}
         </main>
       </div>
