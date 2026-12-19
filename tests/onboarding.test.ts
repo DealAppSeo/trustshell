@@ -16,7 +16,8 @@ describe('onboarding: the words', () => {
     expect(TOUR).toHaveLength(5);
     for (const s of TOUR) {
       expect(s.hero.split(/\s+/).length).toBeLessThanOrEqual(12);
-      expect(s.question.endsWith('?')).toBe(true);
+      // The first screen leads with a statement (the Chief of Staff wording), not a question.
+      if (s !== TOUR[0]) expect(s.question.endsWith('?')).toBe(true);
       expect(s.answer.split(/\s+/).length).toBeLessThanOrEqual(48);
       expect(s.proof.length).toBeGreaterThan(0);
       for (const p of s.proof) if (p.href?.startsWith('http')) expect(p.href.startsWith('https://')).toBe(true);
