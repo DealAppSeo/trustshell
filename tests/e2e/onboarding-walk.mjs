@@ -107,7 +107,7 @@ try {
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));
   const moved = await fetch(`${BASE}/welcome?ref=aideaguy`, { redirect: 'manual' });
-  check('the old /welcome address redirects and keeps the query', moved.status === 307 && /\/what-is-trustshell\?ref=aideaguy$/.test(moved.headers.get('location') ?? ''), `${moved.status} ${moved.headers.get('location')}`);
+  check('the old /welcome address redirects and keeps the query', moved.status === 308 && /\/what-is-trustshell\?ref=aideaguy$/.test(moved.headers.get('location') ?? ''), `${moved.status} ${moved.headers.get('location')}`);
   const res = await page.goto(`${BASE}/what-is-trustshell?ref=aideaguy`, { waitUntil: 'networkidle' });
   check('tour: the first screen is served', res?.status() === 200, String(res?.status()));
   check('tour: it opens on the tagline and a hero', (await text()).includes('Agents earning trust, before autonomy.') && (await page.locator('h1').count()) === 1);

@@ -29,8 +29,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The tour moved to an address that says what it is. Links already shared keep working (the
-      // query comes along). Temporary (307) until Sean approves the new path: browsers cache a 308.
-      { source: '/welcome', destination: '/what-is-trustshell', permanent: false },
+      // query comes along). Sean approved the new path on 18 Dec 2026, so this is permanent (308).
+      { source: '/welcome', destination: '/what-is-trustshell', permanent: true },
       { source: `/receipt/:id${RECEIPT_ID}`, destination: `${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/:id`, permanent: false },
       { source: `/receipt/:id${RECEIPT_ID}.json`, destination: `${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/:id.json`, permanent: false },
     ];
