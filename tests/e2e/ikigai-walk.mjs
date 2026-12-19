@@ -151,7 +151,7 @@ try {
   const k = await open({ width: 375, height: 760 });
   for (let i = 0; i < 12 && !(await k.page.getByTestId('ikigai-result').count()); i += 1) await k.page.getByTestId('skip').click();
   const bare = await k.page.getByTestId('ikigai-result').innerText();
-  check('skipping everything still reaches a usable ending', /After I pour my morning drink/.test(bare) && !/undefined|null/.test(bare));
+  check('skipping everything still reaches a usable ending', /After something I already do every day/.test(bare) && !/undefined|null/.test(bare));
   check('an AI is offered when blanks were left, and nothing was sent before the button', (await k.page.getByTestId('ask-ai').count()) === 1 && k.sent.length === 0);
   await k.page.getByLabel('What are you stuck on?').fill('nobody asks me for anything');
   await k.page.getByRole('button', { name: 'Ask an AI for ideas' }).click();
