@@ -1,0 +1,31 @@
+# At most 3 open pull requests per author (CLAUDE_RULES r34). The hook that enforced this runs only in
+# Claude Code on one PC; this covers every agent. A fourth and later PR goes red, which the merge gate
+# counts as failed CI. The three oldest stay green. After closing one, re-run this check on the next.
+name: pr-cap
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  pr-cap:
+    if: github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AUTHOR: ${{ github.event.pull_request.user.login }}
+      NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: At most 3 open pull requests
+        run: |
+          older=$(gh pr list --repo "$GITHUB_REPOSITORY" --author "$AUTHOR" --state open --limit 100 \
+            --json number --jq "[.[] | select(.number < $NUMBER)] | length")
+          if [ "$older" -ge 3 ]; then
+            echo "::error::$AUTHOR already has $older older open pull requests. Land or close one first."
+            exit 1
+          fi
+          echo "$older older open pull requests."
