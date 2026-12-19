@@ -293,8 +293,21 @@ try {
   check('counting: the steps of this walk were counted', c.interview_started === 1 && c.first_result_corrected === 1 && c.profile_saved === 1 && c.share_tap === 1 && c.crisis_pause === 1, JSON.stringify(c));
   check('counting: no typed text is in the counts', c.pai_id_created === 1 && c.talk_done === 1 && !/Plan my week|Alex|walker@|nights|their resume/.test(JSON.stringify(c)));
 
+  // Seed what other pages keep: a sign-in, an email, and the key vault (IndexedDB).
+  const idb = (mode, run) => page.evaluate(([mode, run]) => new Promise((done, fail) => {
+    const open = indexedDB.open('keyval-store');
+    open.onupgradeneeded = () => open.result.createObjectStore('keyval');
+    open.onsuccess = () => { const s = open.result.transaction('keyval', mode).objectStore('keyval'); const q = run === 'put' ? s.put({ sealed: 'x' }, 'trustshell_vault_v1') : s.getAllKeys(); q.onsuccess = () => done(q.result); q.onerror = () => fail(q.error); };
+  }), [mode, run]);
+  await page.evaluate(() => { localStorage.setItem('trustshell_login_token', 't'); localStorage.setItem('trustshell_gate_email', 'walker@example.invalid'); });
+  await idb('readwrite', 'put');
+  page.once('dialog', (d) => d.dismiss());
+  await page.getByTestId('delete-all').click();
+  check('delete everything: saying no keeps it all', (await page.evaluate(() => localStorage.getItem('trustshell_login_token'))) === 't' && (await idb('readonly', 'keys')).includes('trustshell_vault_v1'));
+  page.once('dialog', (d) => d.accept());
   await page.getByTestId('delete-all').click();
   await page.getByTestId('intro').waitFor();
+  check('delete everything: the key vault and every other TrustShell key are gone', (await idb('readonly', 'keys')).length === 0 && (await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('trustshell')))).length === 0);
   check('delete everything: back to the start, nothing left in storage', (await page.evaluate(() => localStorage.getItem('trustshell.pai-profile.v1'))) === null);
 
   // --- Professional ------------------------------------------------------------------------
