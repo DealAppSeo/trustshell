@@ -219,11 +219,16 @@ try {
   await page.locator('#progress').fill('Three things done by Friday');
   await page.getByRole('button', { name: 'ChatGPT' }).click();
   await page.getByRole('button', { name: 'Never spend money' }).click();
+  await page.getByLabel('Or write your own AI').fill('Le Chat');
+  await page.getByLabel('Or write your own rule').fill('Never email my boss');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/my-pai-own-answers.png`, fullPage: true });
   engineMode = 'cap';
   await page.getByRole('button', { name: 'Show my next step' }).click();
   await page.getByTestId('error').waitFor();
   check('engine: the daily limit is named, and no model plan is shown', /resets tomorrow/.test(await page.getByTestId('error').innerText()) && (await page.getByTestId('plan').count()) === 0);
   check('engine: a plain step built from the visitor\'s words stands in, and says no model wrote it', /No AI model wrote this/.test(await page.getByTestId('scripted-step').innerText()) && (await page.getByTestId('scripted-step').innerText()).includes('Plan my week'));
+  const ownKept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
+  check('write-in: the visitor\'s own AI and rule are kept beside the tapped ones', ownKept.includes('Le Chat') && ownKept.includes('Never email my boss') && ownKept.includes('ChatGPT'));
   engineMode = 'gone';
   await page.getByTestId('ask-again').click();
   await page.waitForTimeout(1200);
