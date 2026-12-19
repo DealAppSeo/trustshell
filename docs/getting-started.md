@@ -84,11 +84,12 @@ Keys are free for testnet and currently early-access.
 
 - **GitHub issue:** [open an API key request](https://github.com/DealAppSeo/trustshell/issues/new?template=api_key_request.yml)
 - **Direct API:**
-  ```bash
-  curl -X POST https://repid-engine-production.up.railway.app/api/v1/api-key-requests/request \
-    -H "Content-Type: application/json" \
-    -d '{"email":"you@example.com","use_case":"Verifying my trading agent before execution"}'
-  ```
+
+```bash
+curl -X POST https://repid-engine-production.up.railway.app/api/v1/api-key-requests/request \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","use_case":"Verifying my trading agent before execution"}'
+```
 
 Turnaround target: within 24 hours. You'll receive a key in the form `ts_live_...`.
 

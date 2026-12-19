@@ -38,6 +38,8 @@ export type Profile = {
   job?: string;
   role?: Role;
   tools?: string;
+  /** A role typed in the person's own words. A tapped choice is never kept here. */
+  roleWords?: string;
   wish?: string;
   experience?: 'new' | 'some' | 'daily';
   color?: string;
@@ -69,6 +71,7 @@ export const PACE = {
   delightMax: 2,
 } as const;
 
+const JOB_OPTIONS: readonly string[] = ['Coding', 'Research', 'Writing and content', 'Something else'];
 const ROLE_OPTIONS: readonly string[] = ['Engineer', 'Designer', 'Vibe-coder', 'Marketer', 'Something else'];
 const ROLE_OF: Record<string, Role> = { engineer: 'engineer', designer: 'designer', 'vibe-coder': 'vibe-coder', marketer: 'marketer' };
 export const roleFromAnswer = (a: string): Role => ROLE_OF[a.trim().toLowerCase()] ?? 'other';
@@ -127,7 +130,7 @@ export function ask(id: QuestionId, p: Profile): Question {
         id, kind: 'core',
         text: 'What is the main thing you would want an AI assistant to handle for you right now?',
         why: 'So I can suggest a first thing to try.',
-        options: ['Coding', 'Research', 'Writing and content', 'Something else'],
+        options: JOB_OPTIONS,
         placeholder: 'Or say it your own way',
       };
     case 'role': {
@@ -138,7 +141,7 @@ export function ask(id: QuestionId, p: Profile): Question {
       const options = first ? [first, ...ROLE_OPTIONS.filter((o) => o !== first)] : ROLE_OPTIONS;
       return {
         id, kind: 'core',
-        text: p.job ? `You said "${short(p.job, 60)}". Which of these sounds most like you?` : 'Which of these sounds most like you?',
+        text: p.job && !JOB_OPTIONS.includes(p.job) ? `You said "${short(p.job, 60)}". Which of these sounds most like you?` : 'Which of these sounds most like you?',
         why: 'So I can pick which page to show you next.',
         options,
       };
@@ -146,7 +149,7 @@ export function ask(id: QuestionId, p: Profile): Question {
     case 'tools':
       return {
         id, kind: 'core',
-        text: p.role && p.role !== 'other' ? `As ${/^[aeiou]/.test(p.role) ? 'an' : 'a'} ${p.role}, which software do you use the most?` : 'Which software do you use the most?',
+        text: p.roleWords ? `You said "${short(p.roleWords, 60)}". Which software do you use the most?` : 'Which software do you use the most?',
         why: 'So the examples can use software you already know.',
         placeholder: 'A few names is plenty',
       };
@@ -275,7 +278,7 @@ export const tintCss = (hue: number) => `hsl(${hue} 70% 50% / ${TINT_ALPHA})`;
 /** The export: versioned plain JSON, exactly what was answered, plus what made it. */
 export function toExport(p: Profile): string {
   const clean: Record<string, unknown> = { v: 1, about: ABOUT };
-  for (const k of ['job', 'role', 'tools', 'wish', 'experience', 'color', 'book', 'savedAt'] as const) if (p[k] !== undefined) clean[k] = p[k];
+  for (const k of ['job', 'role', 'roleWords', 'tools', 'wish', 'experience', 'color', 'book', 'savedAt'] as const) if (p[k] !== undefined) clean[k] = p[k];
   return JSON.stringify(clean, null, 2) + '\n';
 }
 
@@ -292,7 +295,7 @@ export function parseStored(raw: string | null, now: number = Date.now()): Profi
       if (!Number.isFinite(saved) || now - saved > EXPIRY_DAYS * 86_400_000) return EMPTY;
     }
     const p: Profile = { v: 1 };
-    for (const k of ['job', 'tools', 'wish', 'color'] as const) if (typeof o[k] === 'string' && o[k].length <= 200) p[k] = o[k];
+    for (const k of ['job', 'roleWords', 'tools', 'wish', 'color'] as const) if (typeof o[k] === 'string' && o[k].length <= 200) p[k] = o[k];
     if (typeof o.role === 'string' && ['engineer', 'designer', 'vibe-coder', 'marketer', 'other'].includes(o.role)) p.role = o.role;
     if (['new', 'some', 'daily'].includes(o.experience)) p.experience = o.experience;
     if (typeof o.book === 'string' && WORKS.includes(o.book)) p.book = o.book;

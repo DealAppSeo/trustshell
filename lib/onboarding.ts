@@ -18,10 +18,10 @@ export const TAGLINE = 'Agents earning trust, before autonomy.';
 export const TOUR: TourScreen[] = [
   {
     id: 'what',
-    hero: 'An AI helper you stay in charge of.',
-    question: "What's a Personal AI, and why would I want one?",
+    hero: 'Your own AI Chief of Staff, on any model.',
+    question: '',
     answer:
-      "A Personal AI (PAI) is your own AI helper, built around your goals and your rules. It starts small and shows its work. That is TrustShell's idea: agents earning trust, before autonomy.",
+      'TrustShell is an open-source agent harness for building a Personal AI (PAI): a Chief of Staff that knows your goals and rules and works across ChatGPT, Claude, Grok and Gemini (in development). No vendor lock-in. We recommend using more than one.',
     proof: [
       {
         // Read 2026-12-06 from the university's own release: "66 per cent of people are already
@@ -221,7 +221,7 @@ export function newRefId(random: () => string = () => crypto.randomUUID()): stri
 }
 
 export function shareLink(origin: string, ref: string): string {
-  return `${origin.replace(/\/+$/, '')}/welcome?ref=${encodeURIComponent(ref)}`;
+  return `${origin.replace(/\/+$/, '')}/what-is-trustshell?ref=${encodeURIComponent(ref)}`;
 }
 
 /** The message a person sends themselves. It carries the link and none of their answers. */

@@ -22,6 +22,8 @@
 export type TermStatus =
   /** Running today, and you can observe it. */
   | 'shipped'
+  /** Some of it runs today; the note says which part. */
+  | 'partly'
   /** Real, but measured against a documented proxy — carries a caveat. */
   | 'approximate'
   /** Specified and wired as a contract surface; the implementation behind it is a stub. */
@@ -88,6 +90,7 @@ export const TERMS: Term[] = [
     expansion: 'Personal Agentic Interface',
     group: 'using',
     status: 'shipped',
+    note: 'This entry is the three-question page. The Personal AI at /my-pai is a different thing: it sends your words to an outside model.',
     definition:
       'A short conversation that writes your agent\'s rules (a three-question interview), then points you to the page that answers what you asked. It matches keywords and can find nothing; it does not file work or run checks for you.',
     related: ['agent', 'constitution'],
@@ -96,11 +99,11 @@ export const TERMS: Term[] = [
     slug: 'trust-harness',
     term: 'Portable Agentic Trust Harness',
     group: 'using',
-    status: 'shipped',
+    status: 'partly',
     definition:
       'What TrustShell is. A harness wraps an agent you already have rather than replacing it: the same agent keeps its reputation, its constitution and its memory of what it has done, whichever model answers the next prompt.',
     note:
-      'Portable is the operative word. Four things travel with the agent rather than with the vendor: its memory of what it has done, its working context, the permissions it has been granted, and its constitution — the ability to refuse. Switching models does not reset any of them to zero.',
+      'Not all of this runs today. What moves between models now is your rules and notes, in a signed file you export and load by hand (signed, not encrypted). Memory, working context and permissions do not move by themselves. The design: portable is the operative word. Four things travel with the agent rather than with the vendor: its memory of what it has done, its working context, the permissions it has been granted, and its constitution — the ability to refuse. Switching models does not reset any of them to zero.',
     related: ['repid', 'vault', 'no-vendor-lock-in', 'constitution', 'quarantine'],
   },
   {
@@ -486,6 +489,7 @@ export const TERMS_BY_SLUG: Record<string, Term> = Object.fromEntries(
 
 export const STATUS_LABEL: Record<TermStatus, string> = {
   shipped: 'Shipped',
+  partly: 'Partly shipped',
   approximate: 'Approximate',
   'not-live': 'Not live yet',
   'engine-only': 'In the engine, not verified here',

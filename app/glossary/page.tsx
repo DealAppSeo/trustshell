@@ -26,6 +26,7 @@ export default function GlossaryPage() {
         <p className="text-muted leading-relaxed max-w-3xl">
           Each entry carries an honest status.{' '}
           <strong className="text-foreground">Shipped</strong> means it runs today.{' '}
+          <strong className="text-foreground">Partly shipped</strong> means some of it runs, and the entry says which part.{' '}
           <strong className="text-foreground">Approximate</strong> means it is measured against a
           documented stand-in and says which way it can be wrong.{' '}
           <strong className="text-foreground">In the engine, not verified here</strong> means it exists

@@ -71,6 +71,6 @@ describe('/build chart ledger and sample receipt', () => {
     expect(charts).toContain('ledger.erc8004_feedback');
     expect(ledger.erc8004_feedback.tx).toMatch(/^0x[0-9a-f]{64}$/);
     expect(charts).toContain('>Missing:</span> signed evidence of the work');
-    expect(ledger.issue_589.state).toBe('open');
+    expect(ledger.issue_589.state).toBe('closed');
   });
 });

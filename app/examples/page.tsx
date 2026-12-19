@@ -122,6 +122,10 @@ export default async function ExamplesPage() {
           The whole walkthrough — create an agent, claim it, fund it, stake, let it trade, and
           watch its RepID move — takes a few minutes and starts anonymous.
         </p>
+        <p className="text-sm text-amber-300 max-w-2xl">
+          Not all of this works today. Staking is switched off on the engine, and a stake would be practice on a
+          test network that does not raise what an agent may spend.
+        </p>
         <div className="flex flex-wrap gap-3">
           <Link
             href="/start"

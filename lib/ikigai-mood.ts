@@ -8,7 +8,7 @@
  * CONTRAST IS FIXED, HUE IS FREE. Answers choose the hue; lightness is set here and never by an
  * answer, so no answer can make the text unreadable (tests/ikigai-mood.test.ts measures it).
  */
-import { kindOf, type Anchor, type Answers, type Kind, type Show, type Snag } from './ikigai-path';
+import { kindOf, type Anchor, type Answers, type Feel, type Kind, type Show, type Snag } from './ikigai-path';
 
 function hash(s: string): number {
   let h = 2166136261;
@@ -28,7 +28,7 @@ const SNAG_HUE: Record<Exclude<Snag, ''>, number> = { finish: 40, time: 95, seen
 
 /** The answers given so far, in the order they are asked, as [name, words]. */
 function given(a: Answers): [string, string][] {
-  return ([['gives', a.talk.gives], ['asked', a.talk.asked], ['follow', a.talk.followA], ['paid', a.paid], ['who', a.talk.who], ['snag', a.snag], ['show', a.show], ['anchor', a.anchor]] as [string, string][])
+  return ([['gives', a.talk.gives], ['asked', a.talk.asked], ['follow', a.talk.followA], ['paid', a.paid || a.own?.paid || ''], ['who', a.talk.who], ['feel', a.feel || a.own?.feel || ''], ['snag', a.snag || a.own?.snag || ''], ['show', a.show || a.own?.show || ''], ['anchor', a.anchor || a.own?.anchor || '']] as [string, string][])
     .filter(([, v]) => v.trim());
 }
 
@@ -37,8 +37,8 @@ export interface Scene { hue: number; ridges: Ridge[]; light: Anchor }
 
 export const W = 1000;
 export const H = 600;
-/** Most hills there can be: one for each of the eight answers. */
-const MOST = 8;
+/** Most hills there can be: one for each of the nine answers. */
+const MOST = 9;
 
 function ridgePath(words: string, i: number): string {
   const r = stream(words); const n = 5;
@@ -107,6 +107,43 @@ export function tuneFor(a: Answers): Tune {
   return { bpm, wave: a.show ? WAVES[a.show] : 'triangle', notes };
 }
 
+// ------------------------------------------------ nothing changes until they are asked
+
+const FEELS: Record<Exclude<Feel, ''>, { hue: number; wave: Tune['wave']; bpm: number }> = {
+  orange: { hue: 55, wave: 'triangle', bpm: 0 }, blue: { hue: 235, wave: 'sine', bpm: -10 }, green: { hue: 145, wave: 'triangle', bpm: 8 },
+  pink: { hue: 350, wave: 'sawtooth', bpm: 4 }, purple: { hue: 300, wave: 'sine', bpm: -6 },
+};
+const NAMED: Record<string, number> = { red: 25, orange: 55, yellow: 95, green: 145, teal: 185, blue: 235, purple: 300, pink: 350 };
+const NOTHING: Answers = { talk: { gives: '', asked: '', who: '', change: '', followQ: '', followA: '' }, paid: '', snag: '', show: '', anchor: '' };
+
+export const answeredFeel = (a: Answers) => !!(a.feel || a.own?.feel?.trim());
+
+/** Part of the way round the color wheel, the short way. */
+const turn = (from: number, to: number, t: number) => Math.round(from + ((((to - from) % 360) + 540) % 360 - 180) * t + 360) % 360;
+
+/**
+ * The picture and the tune to show. `level` 0 is the starting look, whatever was answered; 1 is
+ * theirs; between is part of the way, so the change arrives over more than one screen. PURE.
+ */
+export function lookAt(a: Answers, level: number): { scene: Scene; tune: Tune } {
+  const scene = sceneFor(a); const base = tuneFor(NOTHING);
+  const t = answeredFeel(a) ? Math.max(0, Math.min(1, level)) : 0;
+  const chosen = a.feel ? FEELS[a.feel] : null;
+  const words = a.own?.feel?.trim().toLowerCase() ?? '';
+  const named = Object.keys(NAMED).find((c) => words.includes(c));
+  const hue = chosen ? chosen.hue : named ? NAMED[named] : words ? hash(words) % 360 : START_HUE;
+  const shift = hue - scene.hue;
+  const look: Scene = { ...scene, hue: turn(START_HUE, hue, t), ridges: scene.ridges.map((r) => ({ ...r, hue: turn(START_HUE, (r.hue + shift + 360) % 360, t) })) };
+  if (t === 0) return { scene: look, tune: base };
+  const own = tuneFor(a);
+  const full: Tune = { ...own, wave: chosen?.wave ?? own.wave, bpm: own.bpm + (chosen?.bpm ?? 0) };
+  if (t === 1) return { scene: look, tune: full };
+  // Part way: the pace and the drone move toward theirs, and their melody comes in softly.
+  const pads = base.notes.map((n, i) => ({ ...n, midi: Math.round(n.midi + (full.notes[i].midi - n.midi) * t) }));
+  const melody = full.notes.filter((n) => n.part !== 'pad').map((n) => ({ ...n, gain: n.gain * t }));
+  return { scene: look, tune: { bpm: Math.round(base.bpm + (full.bpm - base.bpm) * t), wave: base.wave, notes: [...pads, ...melody] } };
+}
+
 /** Where the picture and the tune came from, in plain words. Only what is true of these answers. PURE. */
 export function madeFrom(a: Answers): string[] {
   const q = (s: string) => { const t = s.trim().replace(/\s+/g, ' ').replace(/[.!?,;:]+$/, ''); return `"${t.length > 60 ? `${t.slice(0, 59).trimEnd()}…` : t}"`; };
@@ -115,8 +152,9 @@ export function madeFrom(a: Answers): string[] {
   const pace = a.snag === 'time' ? 'The tune is quick, because you never find the time.' : a.snag === 'seen' ? 'The tune is slow and quiet, because you hate being seen or heard.' : a.snag === 'judge' ? 'The tune takes its time, because other people\'s opinions weigh on you.' : '';
   const end = a.paid === 'yes' ? 'The last note comes home, because someone has already paid you.' : a.paid === 'thanked' ? 'The last note stops just short of home: thanked, but not paid yet.' : a.paid === 'no' ? 'The last note is left open, because nobody has paid you yet.' : '';
   return [
-    first ? `The color and the key come from ${q(first)}.` : '',
+    answeredFeel(a) ? `The color comes from your answer about color and music.${first ? ` The key comes from ${q(first)}.` : ''}`
+      : 'The color and the tune stayed as they started, because you skipped that question.',
     `There ${n === 1 ? 'is one hill, for the one answer' : `are ${n} hills, one for each answer`} you gave.`,
-    pace, end,
+    ...(answeredFeel(a) ? [pace, end] : []),
   ].filter(Boolean);
 }

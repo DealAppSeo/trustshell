@@ -53,7 +53,11 @@ describe('trustshell.dev/receipt/:id', () => {
 
   it('the target host is pinned in code, not read from the environment', async () => {
     expect(RECEIPT_ENGINE_ORIGIN).toBe('https://repid-engine-production.up.railway.app');
-    for (const r of await nextConfig.redirects!()) expect(r.destination.startsWith(`${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/`)).toBe(true);
+    // Every redirect stays on this site, except the receipt ones, which go only to the pinned engine.
+    for (const r of await nextConfig.redirects!()) {
+      if (r.source.startsWith('/receipt/')) expect(r.destination.startsWith(`${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/`)).toBe(true);
+      else expect(r.destination).toMatch(/^\/(?!\/)/);
+    }
     const src = readFileSync(join(__dirname, '..', 'next.config.ts'), 'utf8');
     expect(src).not.toMatch(/process\.env/);
   });

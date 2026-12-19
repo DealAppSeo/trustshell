@@ -74,6 +74,9 @@ export default async function AfterCreatePage() {
                   )}
                 </p>
                 <p className="text-sm text-muted break-words">{row.body}</p>
+                {row.id === 'stake' && table.can_stake === 'false' && (
+                  <p className="text-sm text-amber-300">Not available right now: the engine says staking is switched off.</p>
+                )}
                 {row.href ? (
                   <Link
                     href={row.href}

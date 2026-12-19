@@ -3,16 +3,18 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AskAi } from '@/components/ikigai/ask-ai';
+import { Facts } from '@/components/did-you-know';
 import { IkigaiScene } from '@/components/ikigai/scene';
 import { useTune } from '@/components/ikigai/use-tune';
 import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
-import { madeFrom, sceneFor, tone, tuneFor } from '@/lib/ikigai-mood';
+import { lookAt, madeFrom, tone } from '@/lib/ikigai-mood';
+import { FACTS } from '@/lib/did-you-know';
 import {
-  ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
+  ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, isChoice, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
   type Answers, type StepId,
 } from '@/lib/ikigai-path';
-import { EMAIL_RE, REF_KEY, browserStore, countEvent, isCrisis, readRef, refRetry, refSink } from '@/lib/onboarding';
+import { EMAIL_RE, REF_KEY, TAGLINE, browserStore, countEvent, isCrisis, readRef, refRetry, refSink } from '@/lib/onboarding';
 import { EMPTY_TALK, MAX_ANSWER, emptyProfile, loadProfile, saveProfile } from '@/lib/pai-profile';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 import { saveEmail } from '@/lib/signup';
@@ -25,20 +27,28 @@ const ACCENT = { background: 'var(--ik-accent)' } as const;
 
 /** The answer already held for a step, so Back shows it again. */
 const held = (id: StepId, a: Answers): string =>
-  id === 'gives' || id === 'who' ? a.talk[id] : id === 'asked' || id === 'thanked' ? a.talk.asked : id === 'follow' ? a.talk.followA : a[id];
+  id === 'gives' || id === 'who' ? a.talk[id] : id === 'asked' || id === 'thanked' ? a.talk.asked : id === 'follow' ? a.talk.followA : a[id] ?? '';
+
+/** What goes back in the text box: what they typed, never the id of a tapped choice. */
+const typed = (id: StepId, a: Answers): string => (isChoice(id) ? a.own?.[id] ?? '' : held(id, a));
 
 function put(id: StepId, a: Answers, v: string): Answers {
   if (id === 'gives' || id === 'who') return { ...a, talk: { ...a.talk, [id]: v } };
   // A new answer here leaves the old follow-up and "has anyone paid" about something no longer said.
   if (id === 'asked' || id === 'thanked') return v === a.talk.asked ? a : { ...a, paid: '', talk: { ...a.talk, asked: v, followQ: '', followA: '' } };
   if (id === 'follow') return { ...a, talk: { ...a.talk, followQ: v ? stepFor('follow', a).text : '', followA: v } };
+  // A tapped choice is kept as its id. Anything else is their own words, kept as written.
+  const tapped = !!stepFor(id, a).options?.some((o) => o.id === v);
+  const own = { ...a.own, [id]: tapped ? '' : v };
+  const choice = tapped ? v : '';
   // "I hate being seen" takes the camera off the list, so it cannot stay chosen.
-  return { ...a, [id]: v, ...(id === 'snag' && v !== a.snag ? { show: '' } : {}) } as Answers;
+  const changed = id === 'snag' && (choice !== a.snag || (own.snag ?? '') !== (a.own?.snag ?? ''));
+  return { ...a, [id]: choice, own: changed ? { ...own, show: '' } : own, ...(changed ? { show: '' } : {}) } as Answers;
 }
 
 /**
  * The front door: the first question is on the first screen. Everything runs in this browser
- * (lib/ikigai-path.ts), and the colors and the tune follow the answers (lib/ikigai-mood.ts). Two
+ * (lib/ikigai-path.ts). The colors and the tune change only after the question about them (lib/ikigai-mood.ts). Two
  * things can be sent, each by its own button: an email address, and, for someone who left blanks,
  * a question to an AI (components/ikigai/ask-ai.tsx). "Make my own AI helper" saves the answers
  * here so /my-pai does not ask them again.
@@ -74,13 +84,11 @@ export default function IkigaiPage() {
 
   const id = trail[trail.length - 1];
   const step = stepFor(id, a);
-  // On the first question the color moves as soon as a word is recognized, before Next is pressed.
-  const shown = useMemo(() => {
-    const tried = id === 'gives' && !done ? put('gives', a, draft) : a;
-    return kindOf(tried) ? tried : a;
-  }, [id, done, a, draft]);
-  const scene = useMemo(() => sceneFor(shown), [shown]);
-  const music = useTune(useMemo(() => tuneFor(a), [a]));
+  // Nothing changes until they answer the question about color and music; then it arrives over two screens.
+  const asked = trail.indexOf('feel');
+  const level = asked < 0 ? 0 : done ? 1 : (trail.length - 1 - asked) / 2;
+  const { scene, tune } = useMemo(() => lookAt(a, level), [a, level]);
+  const music = useTune(tune);
   const look = { '--ik-accent': tone('accent', scene.hue) } as CSSProperties;
 
   function answer(v: string) {
@@ -93,14 +101,14 @@ export default function IkigaiPage() {
     setA(next);
     if (!to) { setStatement(workingStatement(next)); setDone(true); countEvent(browserStore(), 'ikigai_done'); return; }
     setTrail([...trail, to]);
-    setDraft(held(to, next));
+    setDraft(typed(to, next));
   }
   function back() {
     moved.current = true;
     if (done) { setDone(false); return; }
     const t = trail.slice(0, -1);
     setTrail(t);
-    setDraft(held(t[t.length - 1], a));
+    setDraft(typed(t[t.length - 1], a));
   }
   async function copy(what: string, text: string) {
     try { await navigator.clipboard.writeText(text); setCopied(what); } catch { setCopied('blocked'); }
@@ -142,8 +150,9 @@ export default function IkigaiPage() {
           {first && (
             <div className="mb-7" data-testid="ikigai-hero">
               {fromEvie && <p className="mb-2 text-sm font-medium text-[var(--ik-accent)]" data-testid="from-evie">You met Evie. Now it is your turn.</p>}
+              <p className="mb-2 text-sm font-medium text-[var(--ik-accent)]">{TAGLINE}</p>
               <h1 className="text-3xl font-bold leading-tight text-white sm:text-4xl">What are you good at that someone would pay for?</h1>
-              <p className="mt-3 text-slate-300">Find out in a few taps. Leave with one small step to try and your own AI helper. The colors and the music follow your answers.</p>
+              <p className="mt-3 text-slate-300">Find out in a few taps. Leave with one small step to try and your own AI helper.</p>
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
@@ -160,6 +169,8 @@ export default function IkigaiPage() {
                   <button key={o.id} type="button" aria-pressed={held(id, a) === o.id} onClick={() => answer(o.id)}
                     className={`min-h-12 rounded-lg border px-4 py-3 text-left ${held(id, a) === o.id ? 'border-[var(--ik-accent)] bg-slate-900 text-white' : 'border-slate-600 bg-slate-950/70 text-slate-100 hover:border-[var(--ik-accent)]'}`}>{o.label}</button>
                 ))}
+                <textarea aria-label="Or write your own" rows={2} maxLength={MAX_ANSWER} value={draft} onChange={(e) => setDraft(e.target.value)} className={`${FIELD} mt-2`} placeholder="Or write your own" />
+                <button type="submit" className={BTN_QUIET} disabled={!draft.trim()}>Use my words</button>
               </div>
             ) : (
               <div className="mt-4 space-y-3">
@@ -179,8 +190,15 @@ export default function IkigaiPage() {
           </form>
           {first && (
             <p className="mt-8 border-t border-slate-800 pt-4 text-sm text-slate-400">
-              New here? <Link href="/welcome" className="underline">See what TrustShell is</Link>. Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
+              New here? <Link href="/what-is-trustshell" className="underline">See what TrustShell is</Link>. Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
             </p>
+          )}
+          {first && (
+            <section data-testid="did-you-know" aria-labelledby="dyk-h" className="mt-8">
+              <h2 id="dyk-h" className="mb-3 text-lg font-semibold text-white">Did you know</h2>
+              <Facts facts={FACTS.slice(0, 2)} />
+              <Link href="/did-you-know" className="inline-flex min-h-11 items-center text-sm text-slate-300 underline">More</Link>
+            </section>
           )}
         </main>
       </div>
