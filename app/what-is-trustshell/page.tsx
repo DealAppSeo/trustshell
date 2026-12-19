@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ChiefOfStaffCopy } from '@/components/chief-of-staff-copy';
 import { BTN_MAIN, BTN_QUIET, OnboardingBar } from '@/components/onboarding-bar';
 import { LEAVING_REASONS, REF_KEY, TAGLINE, TOUR, browserStore, countEvent, readRef, refRetry, refSink } from '@/lib/onboarding';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
@@ -82,6 +83,7 @@ export default function WelcomePage() {
           )}
           {thanked && <p role="status" data-testid="leaving-thanks" className="text-sm text-slate-400">Thank you. That helps us fix it.</p>}
         </div>
+        {i === 0 && <ChiefOfStaffCopy />}
       </main>
     </div>
   );
