@@ -1,7 +1,7 @@
 /**
  * The plain-language onboarding path, driven in a real phone-width browser, end to end:
  *
- *   tour (/welcome) -> choice (/get-pai) -> Personal AI (/my-pai): make the PAI and its public ID, the
+ *   tour (/what-is-trustshell) -> choice (/get-pai) -> Personal AI (/my-pai): make the PAI and its public ID, the
  *   interview one question at a time, one outcome, a first plan, a correction, saved in this browser, still there after a reload; forget, delete, share,
  *   the optional email code; the safety pause; what the page says when the engine refuses or is gone.
  *   Then the Professional enquiry (/professional), and that the builders' path (/pai) is one link away.
@@ -46,7 +46,7 @@ process.on('exit', killApp);
 
 let ready = false;
 for (const end = Date.now() + 180_000; Date.now() < end && !ready; await new Promise((r) => setTimeout(r, 500))) {
-  try { ready = (await fetch(`${BASE}/welcome`)).ok; } catch { /* not yet */ }
+  try { ready = (await fetch(`${BASE}/what-is-trustshell`)).ok; } catch { /* not yet */ }
 }
 if (!ready) { console.error('NOT_CHECKED: the app never became ready'); process.exit(2); }
 
@@ -106,7 +106,9 @@ try {
   // --- the tour ----------------------------------------------------------------------------
   const requests = [];
   page.on('request', (r) => requests.push(r.url()));
-  const res = await page.goto(`${BASE}/welcome?ref=aideaguy`, { waitUntil: 'networkidle' });
+  const moved = await fetch(`${BASE}/welcome?ref=aideaguy`, { redirect: 'manual' });
+  check('the old /welcome address redirects and keeps the query', moved.status === 307 && /\/what-is-trustshell\?ref=aideaguy$/.test(moved.headers.get('location') ?? ''), `${moved.status} ${moved.headers.get('location')}`);
+  const res = await page.goto(`${BASE}/what-is-trustshell?ref=aideaguy`, { waitUntil: 'networkidle' });
   check('tour: the first screen is served', res?.status() === 200, String(res?.status()));
   check('tour: it opens on the tagline and a hero', (await text()).includes('Agents earning trust, before autonomy.') && (await page.locator('h1').count()) === 1);
   const foreign = requests.filter((u) => !u.startsWith(BASE) && !u.startsWith('data:'));
@@ -119,7 +121,7 @@ try {
     const bare = await clean.newPage();
     const seen = [];
     bare.on('request', (r) => seen.push(r.url()));
-    await bare.goto(`${BASE}/welcome`, { waitUntil: 'networkidle' });
+    await bare.goto(`${BASE}/what-is-trustshell`, { waitUntil: 'networkidle' });
     const out = seen.filter((u) => !u.startsWith(BASE) && !u.startsWith('data:'));
     check('tour: with no shared-link tag, loading it asks no other host for anything', out.length === 0, out.join(', '));
     await clean.close();
@@ -134,7 +136,7 @@ try {
     check('front door: no terminal command on it', !/npx |npm i|--claims/.test(t), t.match(/npx .{0,40}|npm i.{0,30}/)?.[0] ?? '');
     check('front door: its browser title is in plain words', (await front.title()) === 'TrustShell: find what you are good at, and one small way to get paid for it', await front.title());
     await front.getByRole('link', { name: 'See what TrustShell is' }).click();
-    await front.waitForURL('**/welcome');
+    await front.waitForURL('**/what-is-trustshell');
     check('front door: one link leads to the tour', (await front.getByTestId('get-pai').count()) === 1);
     await front.goBack();
     await front.getByTestId('for-developers').click();
@@ -269,7 +271,7 @@ try {
   const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => '');
   const shared = clip && clip !== 'cleared' ? clip : (await page.getByTestId('note').innerText().catch(() => ''));
   check('gift: no card is drawn while the class page is not public', (await page.getByTestId('gift').count()) === 0);
-  check('tell a friend: the message carries a /welcome?ref= link', /\/welcome\?ref=[a-z0-9]{6,}/.test(shared), shared.slice(0, 160));
+  check('tell a friend: the message carries a /what-is-trustshell?ref= link', /\/what-is-trustshell\?ref=[a-z0-9]{6,}/.test(shared), shared.slice(0, 160));
   check('tell a friend: it carries none of the visitor\'s answers', !/Plan my week|Alexandra|nights|resume/.test(shared));
 
   await page.locator('[data-testid=email] summary').click();
@@ -301,7 +303,7 @@ try {
   // Delete everything (above) also forgot where this visitor came from, as the privacy page says it does.
   check('delete: the ref and the step counts are gone too', await page.evaluate(() => !localStorage.getItem('trustshell.ref.v1') && !localStorage.getItem('trustshell.funnel-counts.v1')));
   // A fresh arrival from AIdeaGuy, so the enquiry below can carry that ref.
-  await page.goto(`${BASE}/welcome?ref=aideaguy`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/what-is-trustshell?ref=aideaguy`, { waitUntil: 'networkidle' });
   await page.goto(`${BASE}/professional`, { waitUntil: 'networkidle' });
   check('professional: its browser title is in plain words', (await page.title()) === 'TrustShell: Professional AI', await page.title());
   check('professional: it promises no reply time', !/business day|within \d|24 hours/i.test(await text()));

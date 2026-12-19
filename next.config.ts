@@ -21,13 +21,16 @@ const nextConfig: NextConfig = {
     root: process.cwd(),
   },
   // The front door is the short interview (Sean, 2026-12-16): its first question is on the first screen.
-  // `/` serves app/ikigai. The plain-language tour is at /welcome, and the developer page that used to be
+  // `/` serves app/ikigai. The plain-language tour is at /what-is-trustshell, and the developer page that used to be
   // the home page is unchanged in app/page.tsx and is reached at /developers (app/developers/page.tsx).
   async rewrites() {
     return { beforeFiles: [{ source: '/', destination: '/ikigai' }], afterFiles: [], fallback: [] };
   },
   async redirects() {
     return [
+      // The tour moved to an address that says what it is. Links already shared keep working (the
+      // query comes along). Temporary (307) until Sean approves the new path: browsers cache a 308.
+      { source: '/welcome', destination: '/what-is-trustshell', permanent: false },
       { source: `/receipt/:id${RECEIPT_ID}`, destination: `${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/:id`, permanent: false },
       { source: `/receipt/:id${RECEIPT_ID}.json`, destination: `${RECEIPT_ENGINE_ORIGIN}/api/v1/receipt/:id.json`, permanent: false },
     ];

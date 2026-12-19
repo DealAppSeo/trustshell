@@ -187,7 +187,7 @@ export default function IkigaiPage() {
           </form>
           {first && (
             <p className="mt-8 border-t border-slate-800 pt-4 text-sm text-slate-400">
-              New here? <Link href="/welcome" className="underline">See what TrustShell is</Link>. Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
+              New here? <Link href="/what-is-trustshell" className="underline">See what TrustShell is</Link>. Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
             </p>
           )}
         </main>

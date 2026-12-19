@@ -221,7 +221,7 @@ export function newRefId(random: () => string = () => crypto.randomUUID()): stri
 }
 
 export function shareLink(origin: string, ref: string): string {
-  return `${origin.replace(/\/+$/, '')}/welcome?ref=${encodeURIComponent(ref)}`;
+  return `${origin.replace(/\/+$/, '')}/what-is-trustshell?ref=${encodeURIComponent(ref)}`;
 }
 
 /** The message a person sends themselves. It carries the link and none of their answers. */
