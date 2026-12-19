@@ -143,7 +143,7 @@ export default function IkigaiPage() {
             <div className="mb-7" data-testid="ikigai-hero">
               {fromEvie && <p className="mb-2 text-sm font-medium text-[var(--ik-accent)]" data-testid="from-evie">You met Evie. Now it is your turn.</p>}
               <h1 className="text-3xl font-bold leading-tight text-white sm:text-4xl">What are you good at that someone would pay for?</h1>
-              <p className="mt-3 text-slate-300">Find out in a few taps. Leave with one small step to try and your own AI helper. The colors and the music follow your answers.</p>
+              <p className="mt-3 text-slate-300">Find out in a few taps. Leave with one small step to try and your own AI helper.</p>
             </div>
           )}
           <div className="flex items-center justify-between gap-3">
