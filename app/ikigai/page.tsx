@@ -8,6 +8,7 @@ import { IkigaiScene } from '@/components/ikigai/scene';
 import { useTune } from '@/components/ikigai/use-tune';
 import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
+import { PaiLanding } from '@/components/pai-landing/landing';
 import { lookAt, madeFrom, tone } from '@/lib/ikigai-mood';
 import { FACTS } from '@/lib/did-you-know';
 import {
@@ -56,6 +57,10 @@ function put(id: StepId, a: Answers, v: string): Answers {
 export default function IkigaiPage() {
   const [a, setA] = useState<Answers>(START);
   const [fromEvie, setFromEvie] = useState(false);
+  // `/` opens on the Personal AI landing (components/pai-landing). Its buttons start this interview here,
+  // on the same page. A link that names the interview (/ikigai, ?start, #interview, an Evie referral) skips it.
+  const [started, setStarted] = useState(false);
+  const [fromLanding, setFromLanding] = useState(false);
   const [trail, setTrail] = useState<StepId[]>(['gives']);
   const [done, setDone] = useState(false);
   const [draft, setDraft] = useState('');
@@ -70,6 +75,9 @@ export default function IkigaiPage() {
   useEffect(() => {
     const ref = readRef(window.location.search);
     if (ref?.startsWith('evie')) void Promise.resolve().then(() => setFromEvie(true)); // after the first paint, as the server draws it without
+    const { pathname, search, hash } = window.location;
+    const direct = ref?.startsWith('evie') || pathname.startsWith('/ikigai') || new URLSearchParams(search).has('start') || hash === '#interview';
+    if (direct) void Promise.resolve().then(() => setStarted(true));
     try { if (ref) localStorage.setItem(REF_KEY, ref); } catch { /* blocked storage: the visit still works */ }
     refRetry(browserStore(), REPID_ENGINE_URL);
     countEvent(browserStore(), 'tour_view', refSink(browserStore(), REPID_ENGINE_URL));
@@ -80,7 +88,7 @@ export default function IkigaiPage() {
     if (!moved.current) return;
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
-  }, [trail, done]);
+  }, [trail, done, started]);
 
   const id = trail[trail.length - 1];
   const step = stepFor(id, a);
@@ -130,6 +138,8 @@ export default function IkigaiPage() {
 
   if (paused) return <CrisisPause onBack={() => setPaused(false)} />;
 
+  if (!started) return <PaiLanding onStart={() => { moved.current = true; setFromLanding(true); setStarted(true); }} />;
+
   const musicButton = music.failed ? <p role="status" className="shrink-0 text-sm text-slate-400">No sound here</p> : (
     <button type="button" data-testid="music" aria-pressed={music.on} onClick={music.toggle} className="min-h-11 shrink-0 rounded-full border border-slate-600 bg-slate-950/70 px-4 text-sm text-slate-100 hover:border-[var(--ik-accent)]">
       {music.on ? 'Stop the music' : 'Play my music'}
@@ -146,6 +156,7 @@ export default function IkigaiPage() {
         <IkigaiScene scene={scene} className="fixed inset-0 -z-10 h-full w-full" />
         <main className={`mx-auto max-w-xl px-4 pb-12 ${first ? 'pt-6' : 'pt-2'}`}>
           {!first && backButton}
+          {first && fromLanding && <button type="button" data-testid="to-landing" onClick={() => { moved.current = true; setFromLanding(false); setStarted(false); }} className="min-h-11 min-w-11 pr-3 text-left text-sm text-slate-300 underline-offset-4 hover:underline">← Back</button>}
           {!first && <IkigaiScene scene={scene} bright className="mb-3 mt-1 block h-12 w-full rounded-xl sm:h-24" />}{/* the same picture as the ending, growing one hill per answer */}
           {first && (
             <div className="mb-7" data-testid="ikigai-hero">
