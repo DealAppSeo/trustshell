@@ -10,17 +10,18 @@ import { RecordCard } from '@/components/pai/record-card';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
 import { localDb } from '@/lib/db';
 import {
-  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refRetry, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY, forgetOnboarding,
+  AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refRetry, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY,
   type FirstAsk,
 } from '@/lib/onboarding';
 import { buildPaiExport, parsePaiExport, PAI_EXPORT_WARNING } from '@/lib/pai-export';
 import { outcomeChoices, scriptedStep } from '@/lib/pai-interview';
 import {
-  FIELDS, addLog, calledName, deleteAll, deleteField, emptyProfile, loadProfile, saveProfile,
+  FIELDS, addLog, calledName, deleteField, emptyProfile, loadProfile, saveProfile,
   type Field, type PaiProfile,
 } from '@/lib/pai-profile';
 import { createPaiId, receiptOf, type SignedReceipt } from '@/lib/pai-receipt';
 import { REPID_ENGINE_URL, engineFetch } from '@/lib/repid-engine';
+import { wipeBrowser } from '@/lib/wipe-browser';
 
 type Phase = 'load' | 'intro' | 'name' | 'talk' | 'act' | 'result' | 'home';
 const RECEIPTS_KEY = 'trustshell.pai-receipts.v1';
@@ -212,9 +213,9 @@ export default function MyPaiPage() {
   }
 
   async function forgetAll() {
-    deleteAll(store()); forgetOnboarding(store());
-    try { store()?.removeItem(RECEIPTS_KEY); } catch { /* blocked store */ }
-    if (agent) { try { await localDb.putAgents((await localDb.getAgents()).filter((x) => x.id !== agent.id)); } catch { /* nothing stored */ } }
+    if (!window.confirm('Delete everything TrustShell saved in this browser? That includes saved model keys, your other agents and their run history, and your sign-in. This cannot be undone.')) return;
+    const session = (): Storage | null => { try { return window.sessionStorage; } catch { return null; } };
+    if (!(await wipeBrowser([store(), session()]))) { setNote('Something could not be deleted. Clear this site\'s data in your browser settings.'); return; }
     setProfile(emptyProfile()); setAgent(null); setReceipts([]); setAnswer(''); setScripted(null); setJob(''); setOwn(''); setProgress(''); setAis([]); setNever([]); setPhase('intro');
   }
 
@@ -465,7 +466,7 @@ export default function MyPaiPage() {
               </div>
               <p className="mt-2 text-xs text-slate-500">Saved in this browser only. Another phone or computer will not have it, and some browsers clear it after a week away. A backup keeps it safe and moves it: load it in another browser and your PAI, its public ID and its record come with it.</p>
               <p className="mt-1 text-xs text-slate-500">{PAI_EXPORT_WARNING}</p>
-              <p className="mt-1 text-xs text-slate-500">Delete everything clears this browser. The public ID stays on the engine with its score; it holds no name or answer of yours, and nothing here can remove it yet.</p>
+              <p className="mt-1 text-xs text-slate-500">Delete everything clears what TrustShell saved in this browser, including saved model keys, other agents and your sign-in. The public ID stays on the engine with its score; it holds no name or answer of yours, and nothing here can remove it yet.</p>
             </details>
 
             <div className="space-y-3">
