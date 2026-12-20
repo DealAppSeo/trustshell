@@ -18,6 +18,7 @@ definition — rename a slug only if you also update the links to it.
 | Status | Label on the page | Means |
 |---|---|---|
 | `shipped` | Shipped | It runs today, and you can observe it. |
+| `partly` | Partly shipped | Some of it runs today; the entry says which part. |
 | `approximate` | Approximate | Real, but measured against a documented stand-in; it says which way it can be wrong. |
 | `engine-only` | In the engine, not verified here | It exists in the engine, but this site does not run it and cannot check it from here. |
 | `not-live` | Not live yet | Designed and wired as a contract surface; the implementation behind it is a stub. |

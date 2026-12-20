@@ -292,7 +292,7 @@ export function FeedbackGap() {
             <span aria-hidden="true" className="absolute left-6 top-0 h-full border-l-2 border-dashed border-amber-500 anim-grow-y" style={{ ['--d' as string]: '350ms' }} />
             <p className="ml-6 py-3 text-sm leading-relaxed text-slate-300 anim-in" style={{ ['--d' as string]: '600ms' }}>
               <span className="font-semibold text-amber-400">Missing:</span> signed evidence of the work this feedback
-              rates. Nothing binds the two yet (<Ext href={ledger.issue_589.url}>issue #589</Ext>).
+              rates. Nothing binds the two yet (<Ext href={ledger.issue_589.url}>issue #589</Ext>, now closed).
             </p>
           </li>
           <li className="rounded-lg border border-dashed border-slate-600 px-4 py-3 anim-in" style={{ ['--d' as string]: '800ms' }}>

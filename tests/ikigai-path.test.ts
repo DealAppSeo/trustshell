@@ -25,8 +25,8 @@ const everyEnding: Answers[] = [none, full].flatMap((b) =>
 
 describe('ikigai: the questions follow the answers', () => {
   it('asks about money only when there is something people ask for', () => {
-    expect(walk(full)).toEqual(['gives', 'asked', 'follow', 'paid', 'who', 'snag', 'show', 'anchor']);
-    expect(walk(none)).toEqual(['gives', 'asked', 'thanked', 'who', 'snag', 'show', 'anchor']);
+    expect(walk(full)).toEqual(['gives', 'asked', 'follow', 'paid', 'who', 'feel', 'snag', 'show', 'anchor']);
+    expect(walk(none)).toEqual(['gives', 'asked', 'thanked', 'who', 'feel', 'snag', 'show', 'anchor']);
   });
   it('never offers a camera or a microphone to someone who hates being seen or heard', () => {
     expect(stepFor('show', { ...full, snag: 'seen' }).options?.map((o) => o.id)).toEqual(['write', 'behind']);
@@ -115,7 +115,7 @@ describe('ikigai: the ending', () => {
       expect(bannedIn(text)).toEqual([]);
       expect(paidPath(a).steps).toHaveLength(3);
       expect(laterPath(a)).toHaveLength(4);
-      expect(tinyHabit(a)).toMatch(/^After I .+, I will .+\. Then I will smile/);
+      expect(tinyHabit(a)).toMatch(/^After (I|something I) .+, I will .+\. Then I will smile/);
     }
   });
 });

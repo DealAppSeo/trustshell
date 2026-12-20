@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 
 // `/` serves this page (next.config.ts), so it carries the front door's title and can be indexed.
 // It is still reached at /ikigai by the links in videos and on aideaguy.dev; the canonical address is `/`.
-const TITLE = 'TrustShell: find what you are good at, and one small way to get paid for it';
-const DESCRIPTION = 'A short, honest interview. Leave with your strengths, what gets in your way, one tiny habit and a first post to finish. Free, and your answers stay in your browser.';
+const TITLE = 'Meet your Personal AI | TrustShell';
+const DESCRIPTION = "An AI that's on your side. Choose a goal and try a first step today. TrustShell helps you check your AI’s work and decide what to trust.";
 
 export const metadata: Metadata = {
   title: TITLE,

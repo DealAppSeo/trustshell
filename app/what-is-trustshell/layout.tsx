@@ -5,9 +5,9 @@ import type { Metadata } from 'next';
 const DESCRIPTION = 'A Personal AI is your own AI helper, built around your goals and your rules. It advises and drafts, tells you what it assumed, and does not touch your accounts. Free to start.';
 
 export const metadata: Metadata = {
-  title: 'TrustShell: an AI helper you stay in charge of',
+  title: 'TrustShell: your own AI Chief of Staff',
   description: DESCRIPTION,
-  openGraph: { title: 'TrustShell: an AI helper you stay in charge of', description: DESCRIPTION, type: 'website', url: 'https://trustshell.dev' },
+  openGraph: { title: 'TrustShell: your own AI Chief of Staff', description: DESCRIPTION, type: 'website', url: 'https://trustshell.dev' },
 };
 
 export default function WelcomeLayout({ children }: { children: React.ReactNode }) {

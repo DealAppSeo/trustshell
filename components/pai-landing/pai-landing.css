@@ -1,0 +1,163 @@
+/* The Personal AI front door, Concept C (approved by Sean for #785). Every rule is scoped under
+   .pai-c, so nothing here reaches another page after a client-side navigation. The site's dark
+   header and footer step aside only while this landing is on screen (it brings its own, light). */
+body:has(.pai-c) > header,
+body:has(.pai-c) > footer { display: none; }
+html:has(.pai-c) { scroll-padding-top: 22px; }
+@media (prefers-reduced-motion: no-preference) { html:has(.pai-c) { scroll-behavior: smooth; } }
+
+.pai-c { color-scheme: light; min-height: 100vh; background: #fcfaf3; color: #113f38; font: 17px/1.55 'Segoe UI', Arial, sans-serif; --ink: #113f38; --green: #146456; --line: #ccdad1; --paper: #fcfaf3; }
+.pai-c *, .pai-c *::before, .pai-c *::after { box-sizing: border-box; }
+.pai-c a { color: inherit; text-underline-offset: 5px; }
+.pai-c a, .pai-c button, .pai-c summary { touch-action: manipulation; }
+.pai-c button { color: inherit; font: inherit; cursor: pointer; }
+.pai-c button:focus-visible, .pai-c a:focus-visible, .pai-c summary:focus-visible, .pai-c [tabindex]:focus-visible { outline: 3px solid #b45620; outline-offset: 4px; border-radius: 0; }
+.pai-c h1, .pai-c h2, .pai-c h3, .pai-c p { margin: 0; }
+.pai-c h1, .pai-c h2, .pai-c h3, .pai-c .brand { font: normal 54px/1.06 Georgia, serif; letter-spacing: -.05em; }
+.pai-c h1 { font-size: clamp(70px, 7.25vw, 108px); line-height: 1.01; }
+.pai-c h1 em { display: block; }
+.pai-c em { color: #166856; font-weight: 400; font-style: italic; }
+.pai-c h2 { font-size: clamp(42px, 4.5vw, 69px); }
+.pai-c h3 { font-size: 32px; letter-spacing: -.037em; }
+.pai-c svg { display: inline-block; flex: none; vertical-align: middle; }
+.pai-c .ico { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.pai-c .shell { width: 39px; height: 39px; }
+.pai-c .wrap { width: min(1180px, 88%); margin: auto; }
+.pai-c .row, .pai-c .brand, .pai-c .pc-nav, .pai-c .actions, .pai-c .btn, .pai-c .choice, .pai-c .label { display: flex; align-items: center; }
+.pai-c .row { justify-content: space-between; gap: 22px; }
+.pai-c .pc-header { background: #fcfaf3; border-bottom: 1px solid #133f381a; position: relative; z-index: 5; }
+.pai-c .pc-header .row { height: 86px; }
+.pai-c .brand { font-size: 30px; gap: 9px; text-decoration: none; font-weight: bold; }
+.pai-c .pc-nav { gap: clamp(20px, 3vw, 48px); }
+.pai-c .pc-nav a, .pai-c .top, .pai-c .actions, .pai-c .btn { font-size: 16px; font-weight: 600; }
+.pai-c .pc-nav a { text-decoration: none; }
+.pai-c .pc-nav a:hover { text-decoration: underline; }
+.pai-c .btn { background: var(--ink); color: white; gap: 14px; border: 0; border-radius: 40px; padding: 16px 25px; text-decoration: none; justify-content: center; width: fit-content; }
+.pai-c .btn:hover { background: #226955; }
+.pai-c .top { padding: 11px 21px; }
+.pai-c .menu { display: none; }
+.pai-c .hero { isolation: isolate; position: relative; overflow: hidden; background: linear-gradient(103deg, #fcfaf3 25%, #f5f6e9 61%, #e2eee5); }
+.pai-c .land { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.pai-c .hero .wrap { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 5%; padding: 84px 0 120px; }
+.pai-c .label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .155em; gap: 12px; color: #376557; margin-bottom: 21px; }
+.pai-c .label::before { content: ''; display: block; background: #b8763b; width: 32px; height: 2px; }
+.pai-c .tag { margin: 22px 0 0; font: 400 clamp(26px, 2.4vw, 34px)/1.2 Georgia, serif; letter-spacing: -.02em; color: var(--green); }
+.pai-c .intro > p.lede { max-width: 470px; font-size: clamp(19px, 1.52vw, 23px); line-height: 1.53; margin: 18px 0 31px; color: #34574e; }
+.pai-c .actions { gap: 23px; flex-wrap: wrap; }
+.pai-c .card { justify-self: center; width: min(452px, 100%); background: #fffef9; border: 1px solid #fff; border-radius: 25px; box-shadow: 0 16px 50px #173c3921, 0 2px 5px #173c390d; padding: 30px 32px 24px; }
+.pai-c .person { display: flex; align-items: center; gap: 10px; margin-bottom: 23px; font-weight: 650; font-size: 15px; }
+.pai-c .avatar, .pai-c .chip { display: inline-grid; place-items: center; background: #e3eee5; border-radius: 50%; width: 40px; height: 40px; flex: none; }
+.pai-c .avatar { color: #f7e7b4; background: #15594a; }
+.pai-c .avatar .shell { width: 26px; height: 26px; }
+.pai-c .sample { margin-left: auto; font-size: 12px; color: #456456; border: 1px solid #ceddd3; padding: 3px 10px; border-radius: 20px; }
+.pai-c .card h3 { max-width: 330px; margin-bottom: 23px; font-size: clamp(28px, 2.5vw, 35px); line-height: 1.12; outline: none; }
+.pai-c .choices { display: grid; gap: 9px; }
+.pai-c .choice { border: 1px solid #d7e0d9; border-radius: 14px; background: #fff; padding: 10px 13px; gap: 13px; text-align: left; width: 100%; font-size: 16px; font-weight: 600; min-height: 44px; }
+.pai-c .choice:hover { background: #f2f6ee; border-color: #67917b; }
+.pai-c .choice > .ico { margin-left: auto; width: 17px; }
+.pai-c .choice:nth-child(2) .chip { background: #fbeacc; }
+.pai-c .choice:nth-child(3) .chip { background: #e3ebf7; }
+.pai-c .fine { font-size: 13px; color: #4c655e; }
+.pai-c .card .fine { text-align: center; margin-top: 20px; }
+.pai-c .fine .ico { width: 15px; height: 15px; margin-right: 3px; vertical-align: -2px; }
+.pai-c .plain { border: none; background: none; text-decoration: underline; text-underline-offset: 4px; padding: 9px 0; font-size: 15px; min-height: 44px; }
+.pai-c .inline { border: none; background: none; padding: 0; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; color: inherit; }
+.pai-c .step { padding: 14px 18px; background: #eef4ed; border-radius: 13px; margin: 0 0 14px; font-size: 16px; }
+
+.pai-c .split { display: grid; grid-template-columns: 1fr 1fr; gap: 9%; padding: 94px 0; align-items: center; }
+.pai-c .copy p { margin: 20px 0 18px; max-width: 475px; color: #456056; font-size: 19px; }
+.pai-c .copy a, .pai-c details a { font-weight: 600; }
+.pai-c .demo { border: 1px solid var(--line); border-radius: 20px; padding: 26px 32px; background: white; }
+.pai-c .demo blockquote { margin: 6px 0 19px; font: 24px/1.33 Georgia, serif; letter-spacing: -.025em; }
+.pai-c .demo b, .pai-c .smallcap { display: inline-block; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #47685e; }
+.pai-c .demo .fine { float: right; }
+.pai-c .demo:has(details[open]) mark { background: #ffdfa7; color: inherit; }
+.pai-c mark { background: none; color: inherit; }
+.pai-c details { border-top: 1px solid var(--line); padding-top: 16px; }
+.pai-c summary { cursor: pointer; font-weight: 650; min-height: 32px; }
+.pai-c details p { padding-top: 10px; }
+.pai-c .demo details .fine { float: none; }
+.pai-c .steps { border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); gap: 5%; padding: 45px 0 74px; }
+.pai-c .steps h3 { font-size: 28px; margin: 12px 0; }
+.pai-c .steps p { color: #446058; }
+.pai-c .steps .ico { width: 29px; height: 29px; }
+.pai-c .dev { padding: 38px 0; background: #e6efe6; }
+.pai-c .dev h3 { margin: 7px 0; }
+.pai-c .dev .actions { gap: 22px; }
+.pai-c .dev .btn { font-size: 15px; padding: 13px 20px; }
+.pai-c .vision { text-align: center; padding: 85px 22px; background: #103e36; color: #fcfaf3; }
+.pai-c .vision > div { max-width: 830px; margin: auto; }
+.pai-c .vision .label { justify-content: center; color: #efcb92; }
+.pai-c .vision .label::before { display: none; }
+.pai-c .vision p { max-width: 685px; margin: 22px auto; color: #e1efe5; font-size: 19px; }
+.pai-c .vision em { color: #f6d39a; }
+.pai-c .vision h2 em { display: block; }
+.pai-c .vision .btn { background: #ffedcc; color: #123e34; margin: 30px auto 0; }
+.pai-c .pc-footer { padding: 28px 0; }
+.pai-c .pc-footer .brand { font-size: 23px; }
+.pai-c .pc-footer .shell { width: 29px; height: 29px; }
+.pai-c .pc-footer .links { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.pai-c .pc-footer .links a { display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (max-width: 1040px) {
+  .pai-c .wrap { width: 91%; }
+  .pai-c .pc-nav { gap: 18px; }
+  .pai-c .pc-nav a, .pai-c .top { font-size: 14px; }
+  .pai-c .hero .wrap { gap: 3%; grid-template-columns: 1fr 1fr; }
+  .pai-c .card { padding: 24px; }
+  .pai-c .actions { gap: 14px; }
+  .pai-c .intro h1 { font-size: clamp(54px, 7.1vw, 72px); }
+  .pai-c .split { gap: 5%; }
+  .pai-c .dev .row { flex-wrap: wrap; }
+  .pai-c .brand { font-size: 26px; }
+}
+@media (max-width: 860px) {
+  .pai-c .pc-nav { display: none; position: absolute; background: var(--paper); top: 100%; left: 0; width: 100%; padding: 15px 6% 24px; border-bottom: 1px solid var(--line); }
+  .pai-c .pc-nav.open { display: grid; }
+  .pai-c .pc-nav a { font-size: 17px; padding: 5px; min-height: 44px; display: flex; align-items: center; }
+  .pai-c .menu { display: block; background: none; border: 0; padding: 10px; min-width: 44px; min-height: 44px; }
+  .pai-c .top { margin-left: auto; }
+  .pai-c .row { gap: 9px; }
+  .pai-c .pc-header .row { height: 70px; }
+  .pai-c .split { grid-template-columns: 1fr; gap: 30px; padding: 52px 0; }
+  .pai-c .steps { gap: 20px; }
+  .pai-c .copy p { max-width: 640px; }
+  .pai-c .card { padding: 22px; }
+  .pai-c .choice { font-size: 15px; gap: 9px; }
+  .pai-c .intro > p.lede { font-size: 18px; }
+  .pai-c .hero .wrap { padding: 54px 0 94px; }
+}
+@media (max-width: 720px) {
+  .pai-c .wrap { width: 89%; }
+  .pai-c .hero .wrap { display: block; padding: 40px 0 70px; }
+  .pai-c .intro h1 { font-size: clamp(52px, 14.2vw, 75px); line-height: 1.02; }
+  .pai-c .tag { margin-top: 14px; font-size: 25px; }
+  .pai-c .intro > p.lede { margin: 12px 0 21px; font-size: 18px; line-height: 1.42; }
+  .pai-c .label { margin-bottom: 15px; font-size: 11px; }
+  .pai-c .brand { font-size: 24px; gap: 6px; }
+  .pai-c .shell { width: 31px; height: 31px; }
+  .pai-c .pc-header .row { height: 64px; }
+  .pai-c .top { display: none; }
+  .pai-c .menu { margin-left: auto; }
+  .pai-c .land { height: 560px; top: auto; width: 155%; left: -50%; }
+  .pai-c .hero { background: linear-gradient(#fcfaf3 30%, #e6efdf); }
+  .pai-c .actions { font-size: 14px; gap: 15px; }
+  .pai-c .btn { font-size: 15px; padding: 13px 19px; gap: 9px; }
+  .pai-c .card { margin: 32px auto 0; max-width: 460px; padding: 21px 19px; border-radius: 21px; }
+  .pai-c .person { margin-bottom: 14px; }
+  .pai-c .card h3 { font-size: 28px; margin-bottom: 16px; }
+  .pai-c .choice { padding: 8px 10px; }
+  .pai-c .card .fine { font-size: 12px; margin-top: 14px; }
+  .pai-c .chip { height: 34px; width: 34px; }
+  .pai-c .demo { padding: 23px 18px; }
+  .pai-c .demo blockquote { font-size: 22px; }
+  .pai-c .steps { grid-template-columns: 1fr; gap: 31px; padding: 34px 0 48px; }
+  .pai-c .steps h3 { margin: 6px 0; }
+  .pai-c .dev .actions { margin-top: 13px; }
+  .pai-c .vision { padding: 56px 22px; }
+  .pai-c .pc-footer .row { flex-wrap: wrap; gap: 12px; }
+  .pai-c h2 { font-size: 40px; }
+  .pai-c .copy p, .pai-c .vision p { font-size: 17px; }
+  .pai-c .intro .actions .btn { padding-inline: 16px; }
+  .pai-c .hero .intro { max-width: 480px; margin: auto; }
+}

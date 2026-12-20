@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 
 const MENU = [
-  { href: '/welcome', label: 'What is TrustShell' },
+  { href: '/what-is-trustshell', label: 'What is TrustShell' },
   { href: '/privacy.html', label: 'How my data is used' },
   { href: '/get-pai', label: 'Get my PAI' },
   { href: '/professional', label: 'Talk to a human' },
@@ -23,7 +23,7 @@ export function OnboardingBar({ step, of, onBack }: { step?: number; of?: number
         <button type="button" data-testid="bar-back" onClick={onBack ?? (() => window.history.back())} className="min-h-11 min-w-11 text-left text-sm text-slate-300">
           ← Back
         </button>
-        <Link href="/welcome" className="font-semibold text-white">TrustShell</Link>
+        <Link href="/what-is-trustshell" className="font-semibold text-white">TrustShell</Link>
         <button type="button" data-testid="bar-menu" aria-expanded={open} aria-controls="onboarding-menu" onClick={() => setOpen((o) => !o)} className="min-h-11 min-w-11 text-right text-sm text-slate-300">
           Menu
         </button>

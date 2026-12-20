@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ChiefOfStaffMore } from '@/components/chief-of-staff-copy';
 import { BTN_MAIN, BTN_QUIET, OnboardingBar } from '@/components/onboarding-bar';
 import { LEAVING_REASONS, REF_KEY, TAGLINE, TOUR, browserStore, countEvent, readRef, refRetry, refSink } from '@/lib/onboarding';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
@@ -45,8 +46,9 @@ export default function WelcomePage() {
       <main className="mx-auto max-w-xl px-4 pb-10 pt-6" data-testid={`tour-${screen.id}`}>
         {i === 0 && <p className="text-sm text-amber-400">{TAGLINE}</p>}
         <h1 className="mt-2 text-3xl font-bold leading-tight text-white">{screen.hero}</h1>
-        <h2 className="mt-6 text-lg font-semibold text-slate-200">{screen.question}</h2>
+        {screen.question && <h2 className="mt-6 text-lg font-semibold text-slate-200">{screen.question}</h2>}
         <p className="mt-2 text-lg leading-relaxed text-slate-300">{screen.answer}</p>
+        {i === 0 && <ChiefOfStaffMore />}
         <ul className="mt-6 space-y-3">
           {screen.proof.map((p) => (
             <li key={p.text} className="rounded-lg border border-slate-800 p-3 text-sm text-slate-300">

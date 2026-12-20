@@ -5,7 +5,7 @@ import {
   readCounts, readRef, shareLink, shareText, ackWasSent, giftLink, forgetOnboarding, MY_REF_KEY, REF_KEY, REF_SENT_KEY, REF_STEPS, REF_TRACK_PATH, refRetry, refStepRow, refSink,
 } from '../lib/onboarding';
 
-const PAGES = ['app/ikigai/page.tsx', 'app/ikigai/layout.tsx', 'components/pai/crisis-pause.tsx', 'app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx', 'components/pai/interview.tsx', 'components/pai/draft-check.tsx', 'components/pai/record-card.tsx'];
+const PAGES = ['app/ikigai/page.tsx', 'app/ikigai/layout.tsx', 'components/pai/crisis-pause.tsx', 'app/what-is-trustshell/page.tsx', 'app/get-pai/page.tsx', 'app/my-pai/page.tsx', 'app/professional/page.tsx', 'components/onboarding-bar.tsx', 'components/pai/interview.tsx', 'components/pai/draft-check.tsx', 'components/pai/record-card.tsx'];
 const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8');
 /** What a visitor can read: text between tags and inside quotes, with code comments removed. */
 const visible = (f: string) => src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/^import .*$/gm, '');
@@ -16,7 +16,8 @@ describe('onboarding: the words', () => {
     expect(TOUR).toHaveLength(5);
     for (const s of TOUR) {
       expect(s.hero.split(/\s+/).length).toBeLessThanOrEqual(12);
-      expect(s.question.endsWith('?')).toBe(true);
+      // The first screen leads with a statement (the Chief of Staff wording), not a question.
+      if (s !== TOUR[0]) expect(s.question.endsWith('?')).toBe(true);
       expect(s.answer.split(/\s+/).length).toBeLessThanOrEqual(48);
       expect(s.proof.length).toBeGreaterThan(0);
       for (const p of s.proof) if (p.href?.startsWith('http')) expect(p.href.startsWith('https://')).toBe(true);
@@ -307,7 +308,7 @@ describe('onboarding: a browser that refuses storage', () => {
     expect(gate.tokenHeader()).toEqual({ 'x-agent-gate-token': 'tok-1' });
   });
   it('no onboarding page hands the bare localStorage name to a helper', () => {
-    for (const page of ['app/welcome/page.tsx', 'app/get-pai/page.tsx', 'app/professional/page.tsx', 'app/my-pai/page.tsx']) {
+    for (const page of ['app/what-is-trustshell/page.tsx', 'app/get-pai/page.tsx', 'app/professional/page.tsx', 'app/my-pai/page.tsx']) {
       expect(fs.readFileSync(page, 'utf8')).not.toMatch(/\((?:window\.)?localStorage\s*[,)]/);
     }
   });

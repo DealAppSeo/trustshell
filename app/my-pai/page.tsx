@@ -73,6 +73,8 @@ export default function MyPaiPage() {
   const [progress, setProgress] = useState('');
   const [ais, setAis] = useState<string[]>([]);
   const [never, setNever] = useState<string[]>([]);
+  const [ownAi, setOwnAi] = useState('');
+  const [ownNever, setOwnNever] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [answer, setAnswer] = useState('');
@@ -169,6 +171,7 @@ export default function MyPaiPage() {
     called: calledName(profile) || undefined, lessons: profile.lessons.map((l) => l.text),
   });
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const withOwn = (list: string[], v: string) => (v.trim() && !list.includes(v.trim()) ? [...list, v.trim().slice(0, MAX_JOB)] : list);
   const pasteThis = () => scripted?.prompt ?? (answer.split(/PASTE THIS:\s*/i)[1] ?? '').trim();
 
   async function copyPrompt() {
@@ -323,9 +326,12 @@ export default function MyPaiPage() {
           <form data-testid="act" className="mt-4 space-y-5" onSubmit={(e) => {
             e.preventDefault();
             if (!chosen()) return;
-            if ([chosen(), progress].some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; } // before anything is saved or sent
-            keep({ ...profile, outcome: chosen(), progress: progress.trim().slice(0, MAX_JOB), firstJob: profile.firstJob || chosen(), ais, never });
-            void run({ ...asked(), job: chosen(), progress });
+            if ([chosen(), progress, ownAi, ownNever].some(isCrisis)) { setPaused(true); countEvent(store(), 'crisis_pause'); return; } // before anything is saved or sent
+            // What they typed joins what they tapped.
+            const allAis = withOwn(ais, ownAi); const allNever = withOwn(never, ownNever);
+            setAis(allAis); setNever(allNever); setOwnAi(''); setOwnNever('');
+            keep({ ...profile, outcome: chosen(), progress: progress.trim().slice(0, MAX_JOB), firstJob: profile.firstJob || chosen(), ais: allAis, never: allNever });
+            void run({ ...asked(), job: chosen(), progress, ...(allAis.length ? { ais: allAis } : {}), ...(allNever.length ? { never: allNever } : {}) });
           }}>
             <fieldset>
               <legend className="mb-1 font-medium text-white">Pick one outcome to work on first.</legend>
@@ -348,6 +354,7 @@ export default function MyPaiPage() {
                   <button key={c} type="button" aria-pressed={ais.includes(c)} onClick={() => toggle(ais, setAis, c)} className={`min-h-11 rounded-full border px-4 text-sm ${ais.includes(c) ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
                 ))}
               </div>
+              <input aria-label="Or write your own AI" maxLength={60} value={ownAi} onChange={(e) => setOwnAi(e.target.value)} className={`${FIELD} mt-2`} placeholder="Or write your own" />
             </fieldset>
             <fieldset>
               <legend className="mb-1 font-medium text-white">What should I never do?</legend>
@@ -356,6 +363,7 @@ export default function MyPaiPage() {
                   <button key={c} type="button" aria-pressed={never.includes(c)} onClick={() => toggle(never, setNever, c)} className={`min-h-11 rounded-lg border px-4 text-left text-sm ${never.includes(c) ? 'border-amber-500 bg-amber-500/20 text-white' : 'border-slate-600 text-slate-300'}`}>{c}</button>
                 ))}
               </div>
+              <input aria-label="Or write your own rule" maxLength={MAX_JOB} value={ownNever} onChange={(e) => setOwnNever(e.target.value)} className={`${FIELD} mt-2`} placeholder="Or write your own" />
             </fieldset>
             <p className="text-sm text-slate-400">Pressing the button sends the outcome, what counts as progress and your choices above to our engine and one outside AI model.</p>
             <button type="submit" className={BTN_MAIN} disabled={busy || !chosen()}>{busy ? 'Writing your next step…' : 'Show my next step'}</button>

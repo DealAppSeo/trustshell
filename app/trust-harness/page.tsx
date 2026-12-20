@@ -62,7 +62,7 @@ const CONTROLS: ReadonlyArray<Control> = [
   {
     name: 'Harness',
     verb: 'the signed RECORD',
-    one: 'Who owns the agent, what it agreed to, and what it has earned — carried across every surface.',
+    one: 'Who owns the agent, what it agreed to, and what it has earned — carried across every surface. (Today: rules and notes only, exported and loaded by hand.)',
     safety: 'A person is at the root. Revoking a grant marks it, and everything delegated under it, not live in the engine’s record. Tool calls are not yet gated on that.',
     efficiency: 'RepID is held by the TrustShell engine against the agent id, not by the model provider, so switching to a cheaper or better model is a routing change, not starting over.',
   },
@@ -142,6 +142,9 @@ export default function TrustHarnessPage() {
               Behaviour that checks out builds a portable reputation. A clean streak can restore a
               band the owner granted — it can never raise the cap above what the person signed. A
               Caught, an off-list payee, or a dispute drops the band and asks the person.
+            </p>
+            <p className="mt-2 text-sm text-muted leading-relaxed">
+              <ClaimTag tag="roadmap" /> Not enforced today: guard levels run in shadow mode and are off by default.
             </p>
           </li>
           <li className="rounded-xl border border-border bg-card p-5">

@@ -10,6 +10,7 @@ import { GROUPS, TERMS, STATUS_LABEL, HYPERDAG_GLOSSARY, type Term } from '@/lib
  */
 const STATUS_CLASS: Record<Term['status'], string> = {
   shipped: 'border-accent/40 text-accent',
+  partly: 'border-border text-muted',
   approximate: 'border-border text-muted',
   'not-live': 'border-border text-muted',
   'engine-only': 'border-border text-muted',

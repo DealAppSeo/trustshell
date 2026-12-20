@@ -64,8 +64,8 @@ describe('ikigai: the picture and the tune', () => {
   });
   it('are explained only with what the person said', () => {
     expect(madeFrom(none)).toHaveLength(1);
-    expect(madeFrom(full).join(' ')).toMatch(/"fixing old bikes".*8 hills.*never find the time.*left open/);
-    for (const paid of ['', 'yes', 'thanked', 'no'] as Paid[]) expect(/paid/.test(madeFrom({ ...full, paid }).join(' '))).toBe(paid !== '');
-    expect(bannedIn(madeFrom(full).join(' '))).toEqual([]);
+    expect(madeFrom({ ...full, feel: 'orange' }).join(' ')).toMatch(/"fixing old bikes".*9 hills.*never find the time.*left open/);
+    for (const paid of ['', 'yes', 'thanked', 'no'] as Paid[]) expect(/paid/.test(madeFrom({ ...full, feel: 'orange', paid }).join(' '))).toBe(paid !== '');
+    expect(bannedIn(madeFrom({ ...full, feel: 'orange' }).join(' '))).toEqual([]);
   });
 });
