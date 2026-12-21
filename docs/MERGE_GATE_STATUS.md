@@ -1,6 +1,6 @@
 # Merge gate: where it stands
 
-Written 2026-12-20. Facts below were read on that date; check them again before relying on them.
+Opened 2026-12-20; updated 2026-12-21. Each fact was read on the date it names (the workflow run and the rehearsal below were read on 2026-12-21); check them again before relying on them.
 
 ## What is in place
 
