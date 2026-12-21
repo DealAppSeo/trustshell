@@ -14,6 +14,15 @@ Written 2026-12-20. Facts below were read on that date; check them again before 
 - It has not yet been shown that two family reviews on one commit are posted and counted by the gate. This page was added by the pull request that tests that.
 - Agents share the owner's GitHub login, so a family review is evidence, not proof.
 
+## What the first rehearsal showed (2026-12-21)
+
+- On the first commit of this pull request three reviewers answered, from three families: Grok (xAI), Codex (OpenAI) and Qwen (Alibaba). Each posted a review comment in the format the gate reads, and each said NOT_CHECKED.
+- The reason is the change, not the reviewers: a documentation-only change has no tests to run and no claims the files can settle, so two of the six checklist items cannot be checked.
+- The gate counted 0 PASS reports from 0 families, which is the correct result for three NOT_CHECKED answers.
+- Two of the fallback reviewers were broken that day (a model removed by its host, and a free model returning an error). The review loop was changed to try other free models instead.
+
+A rehearsal that needs a PASS needs a change with tests and a description whose claims the diff can settle.
+
 ## Before `merge-gate` becomes required
 
 1. A real pull request gets two review comments from two different model families on the same commit.
