@@ -7,7 +7,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { evaluate, fromClaudeHook, loadRules, makeEvent, testRules, type Decision, type RawEvent } from '../lib/rules';
+import { cleanCodePoints } from '../lib/action-evidence';
 import { EXIT_REFUSED } from './guard';
+
+/** Cleaned before encoding: an escaped control character would come back to life in whatever reads the JSON. */
+const toJson = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (typeof x === 'string' ? cleanCodePoints(x, true) : x));
 
 type IO = { out: (s: string) => void; err: (s: string) => void };
 
@@ -26,14 +30,16 @@ function hookDeny(io: IO, hook: unknown, reason: string): number {
     hook === 'UserPromptSubmit'
       ? { decision: 'block', reason }
       : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
-  io.out(JSON.stringify(json));
+  io.out(toJson(json));
   io.err(reason);
   return 2;
 }
 
 const message = (d: Decision): string => `trustshell rule ${d.rule_id}: ${d.why} Fix: ${d.fix}`;
 
-export function runRules(argv: string[], io: IO, stdin: () => string = readStdin): number {
+export function runRules(argv: string[], raw: IO, stdin: () => string = readStdin): number {
+  // Rules files and arguments are text someone else may have written: print them as text.
+  const io: IO = { out: (s) => raw.out(cleanCodePoints(s, true)), err: (s) => raw.err(cleanCodePoints(s, true)) };
   const [sub, ...rest] = argv;
   // Read the format first, so a later usage error still answers in the hook's protocol.
   const claude = rest[rest.indexOf('--format') + 1] === 'claude' && rest.includes('--format');
@@ -52,7 +58,7 @@ export function runRules(argv: string[], io: IO, stdin: () => string = readStdin
     if (sub === 'test') {
       const results = testRules(loadRules(path));
       const bad = results.filter((r) => !r.ok);
-      if (json) io.out(JSON.stringify(results));
+      if (json) io.out(toJson(results));
       else if (bad.length === 0) io.out(`${results.length} rules ok`);
       else for (const r of bad) io.out(`${r.rule_id}: ${r.problems.join('; ')}`);
       return bad.length === 0 ? 0 : 1;
@@ -63,18 +69,18 @@ export function runRules(argv: string[], io: IO, stdin: () => string = readStdin
     const event = format === 'claude' ? fromClaudeHook(payload) : makeEvent(payload as RawEvent);
     const d = evaluate(event, loadRules(path));
     if (format === 'json') {
-      io.out(JSON.stringify(d));
+      io.out(toJson(d));
       return d.decision === 'allow' ? 0 : EXIT_REFUSED;
     }
     if (d.decision === 'allow') return 0;
     // A prompt hook has no "ask": printing one would let the prompt through.
     if (d.decision === 'deny' || event.kind === 'prompt') return hookDeny(io, hook, message(d));
-    io.out(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: message(d) } }));
+    io.out(toJson({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: message(d) } }));
     return 0;
   } catch (e) {
     const why = `NOT_CHECKED ${(e as Error).message}`;
     if (claude) return hookDeny(io, hook, `trustshell rules: ${why}. Nothing was allowed.`);
-    if (sub === 'check') io.out(JSON.stringify({ decision: 'NOT_CHECKED', why }));
+    if (sub === 'check') io.out(toJson({ decision: 'NOT_CHECKED', why }));
     io.err(why);
     return 2;
   }

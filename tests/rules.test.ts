@@ -51,12 +51,28 @@ test('deny beats ask beats allow; none, not_tool, in and kind are honoured', () 
   expect(evaluate(makeEvent({ prompt: 'boom' }), rules).matched).toEqual(['p']);
 });
 
-test('a harmless nested tool_input cannot hide the call beside it', () => {
+test('neither half of a nested call can hide the other: an ambiguous call is refused', () => {
+  const zap = { command: 'zap' };
+  const ls = { command: 'ls' };
+  for (const [tool, input] of [
+    ['Bash', { ...zap, tool_input: ls }], // decoy inside
+    ['use_tool', { tool_name: 'a__b', ...ls, tool_input: zap }], // decoy outside
+    ['mcp__x__write', { branch: 'zap', tool_input: {} }],
+  ] as const) {
+    expect(() => makeEvent({ tool, input })).toThrow(/ambiguous/);
+    expect(cli(['check', '--format', 'claude'], { hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }).code).toBe(2);
+  }
   const rules = parseRules([{ id: 'zap', decision: 'deny', why: 'w', fix: 'f', when: [{ all: ['zap'] }] }]);
-  const decide = (tool: string, input: unknown) => evaluate(makeEvent({ tool, input }), rules).decision;
-  expect(decide('Bash', { command: 'zap', tool_input: { command: 'ls' } })).toBe('deny');
-  expect(decide('mcp__x__write', { branch: 'zap', tool_input: {} })).toBe('deny');
-  expect(decide('use_tool', { tool_name: 'a__b', tool_input: { command: 'zap' } })).toBe('deny');
+  expect(evaluate(makeEvent({ tool: 'use_tool', input: { tool_name: 'a__b', tool_input: zap } }), rules).decision).toBe('deny');
+});
+
+test('rule text reaches the terminal without control or reordering characters', () => {
+  const file = join(dir, 'control.json');
+  writeFileSync(file, JSON.stringify([{ id: 'zap', decision: 'deny', why: 'a\u001b[2Jb\u202ec', fix: 'f', when: [{ all: ['zap'] }] }]));
+  const r = cli(['check', '--format', 'claude', '--rules', file], { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'zap' } });
+  expect(r.code).toBe(2);
+  expect(r.err).toContain('a [2Jbc');
+  expect(r.err + r.out).not.toMatch(/[\u001b\u202e]|\\u001b|\\u202e/);
 });
 
 test('testRules: an exempted tool needs a fixture too', () => {

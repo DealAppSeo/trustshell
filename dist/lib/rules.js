@@ -16,8 +16,17 @@ const node_path_1 = require("node:path");
 const zod_1 = require("zod");
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const squash = (s) => s.replace(/\s+/g, ' ').toLowerCase();
-/** GrokCode nests the real input under input.tool_input. Unwrap it only when nothing else is there: a key beside it could be the call that really runs. */
-const realInput = (input) => isObj(input.tool_input) && Object.keys(input).every((k) => k === 'tool_input' || k === 'tool_name') ? input.tool_input : input;
+/**
+ * GrokCode nests the real input under input.tool_input. With anything else beside it, one half can be a decoy for the
+ * other and nothing here says which half runs, so the call is refused, not judged on a guess.
+ */
+function realInput(input) {
+    if (!isObj(input.tool_input))
+        return input;
+    if (Object.keys(input).some((k) => k !== 'tool_input' && k !== 'tool_name'))
+        throw new Error('ambiguous call: a nested tool_input beside other input');
+    return input.tool_input;
+}
 function makeEvent(raw) {
     if (!isObj(raw))
         throw new Error('event is not a JSON object');
