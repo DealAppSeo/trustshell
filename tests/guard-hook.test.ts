@@ -143,6 +143,14 @@ describe('the built CLI, run as a harness runs it', () => {
     for (const env of set) expect(hook(env, bash).status).toBe(HOOK_BLOCK);
   }, 180_000);
 
+  // It exited 3 here, which is a hook error, not a block (Strix looked at this on #795; reproduced 2026-12-23).
+  it('a backend address the CLI refuses still ends in 0 or 2', () => {
+    for (const TRUSTSHELL_API_URL of ['not a url', 'http://example.com']) {
+      expect(hook({ TRUSTSHELL_API_URL }, bash).status).toBe(HOOK_BLOCK);
+      expect(hook({ TRUSTSHELL_API_URL }, bash, loose).status).toBe(HOOK_ALLOW);
+    }
+  }, 180_000);
+
   it('blocks with no policy, and on no input', () => {
     expect(hook({}, bash, join(root, 'nowhere')).status).toBe(HOOK_BLOCK);
     expect(hook({}, '').status).toBe(HOOK_BLOCK);

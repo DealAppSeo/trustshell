@@ -1924,6 +1924,10 @@ function fatalLine(e) {
 /** Entry point: parse argv, run, exit with the returned code. */
 async function main(argv = process.argv.slice(2)) {
     quietSqliteWarning();
+    // The hook answers 0 or 2 and nothing else, so it runs before anything here that can end another way: a refused
+    // TRUSTSHELL_API_URL made it exit 3, which a harness reads as a hook error, and the tool call may then run.
+    if (argv[0] === 'guard' && argv[1] === 'hook')
+        process.exit(await (0, guard_hook_1.runGuardHook)(argv.slice(2), realIO, guard_hook_1.readHookStdin));
     const args = parseArgs(argv);
     // The owner policy, if the person wrote one, decides before the command runs (src/cli/guard.ts).
     const code = await (0, guard_1.runGuarded)(args, () => run(args, makeClient()), realIO);
