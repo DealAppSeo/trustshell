@@ -88,6 +88,7 @@ const cli_1 = require("../learn/cli");
 const bundle_1 = require("./bundle");
 const guard_1 = require("./guard");
 const record_1 = require("./record");
+const rules_1 = require("./rules");
 const run_1 = require("../sandbox/run");
 const guardrails_1 = require("../lib/guardrails");
 const api_url_1 = require("../lib/api-url");
@@ -316,6 +317,9 @@ COMMANDS
   record <sub>               RECORD: a local, time-stamped store of goals, rules, observations and outcomes
                              (~/.trustshell/record.db, or --db <path>): init, goal add, rule add|set|retire|import,
                              note, import-observations, outcome add, report [--days N]. Every sub takes --json.
+  rules test|check           RULES: your own JSON rules over a tool call or a prompt. test runs each rule's fixtures;
+      [--rules <file|folder>] check reads one event on stdin and answers allow, ask or deny (--format claude: as a
+                             Claude Code hook). Default: the starter rules. It fails closed. Local, no network.
   guard init [--days N] [--force]
                              GUARD: write ~/.trustshell/policy.json, the engine kernel's owner-policy
                              fields (subject, actions, per_tx_raw, daily_raw, total_raw, expires_at,
@@ -478,6 +482,8 @@ function parseArgs(argv) {
         return { command: 'guard', guardArgv: argv.slice(1), json: false, verify: false };
     if (argv[0] === 'record')
         return { command: 'record', recordArgv: argv.slice(1), json: false, verify: false };
+    if (argv[0] === 'rules')
+        return { command: 'rules', rulesArgv: argv.slice(1), json: false, verify: false };
     if (argv[0] === 'run')
         return { command: 'run', runArgv: argv.slice(1), json: false, verify: false };
     if (argv[0] === 'sandbox')
@@ -1145,6 +1151,9 @@ async function run(args, client, io = realIO) {
         case 'record':
             // Local sqlite file only. Opens no socket.
             return (0, record_1.runRecord)(args.recordArgv ?? [], io);
+        case 'rules':
+            // Reads the rules file and stdin. Opens no socket.
+            return (0, rules_1.runRules)(args.rulesArgv ?? [], io);
         case 'run':
             // Starts the caller's command only after the policy allows it.
             return (0, guard_1.runRun)(args.runArgv ?? [], io);
@@ -1916,6 +1925,10 @@ function fatalLine(e) {
 async function main(argv = process.argv.slice(2)) {
     quietSqliteWarning();
     const args = parseArgs(argv);
+    // rules runs first: a hook reads any exit but 2 as "go on", so no client or owner-policy exit may sit in front
+    // of it. It executes and sends nothing, so the policy has nothing to decide here.
+    if (args.command === 'rules')
+        process.exit((0, rules_1.runRules)(args.rulesArgv ?? [], realIO));
     // The owner policy, if the person wrote one, decides before the command runs (src/cli/guard.ts).
     const code = await (0, guard_1.runGuarded)(args, () => run(args, makeClient()), realIO);
     process.exit(code);

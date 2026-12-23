@@ -80,6 +80,8 @@ const NONE_RUNS = {
   },
   // record writes one row to a database under a RELATIVE home, inside the temp cwd, never ~/.trustshell.
   record: { args: ['record', 'note', '--kind', 'decision', '--text', 'egress check'], env: { TRUSTSHELL_HOME: 'home' }, stdout: 'observation 1 recorded', exit: 0 },
+  // rules reads one file. The path is absolute: the compiled CLI here does not sit next to rules/.
+  rules: { args: ['rules', 'test', '--rules', join(ROOT, 'rules', 'starter.json')], env: {}, stdout: 'rules ok', exit: 0 },
   // quarantine list reads the local memory file. An empty temp file holds nothing.
   // (`quarantine release --check hal` is a separate row: it dials the classify endpoint.)
   quarantine: { args: ['quarantine', 'list'], env: {}, stdout: 'quarantined COUNT 0', exit: 0 },
