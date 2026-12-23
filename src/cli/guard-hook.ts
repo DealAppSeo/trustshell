@@ -17,7 +17,7 @@
  *
  * MONEY AND POSTS. The harness names a tool; it does not say what the tool costs or whether it posts, and the call's
  * own arguments are the agent's word. So `spend`, `post` and the limits cannot be applied here, and `unweighable`
- * refuses, under a policy with such rules, every tool that could spend or post.
+ * refuses, under a policy with such rules, every tool that could spend, post or rewrite the policy.
  *
  * WHAT THIS IS NOT. The policy lists tool NAMES. Allow Bash and `rm`, or `trustshell guard allow`, is allowed with
  * it. Local guardrails for a cooperative agent, not a security boundary.
@@ -53,28 +53,29 @@ export const PRELOAD_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_AUDIT', 'LD_LIBRA
 const CONNECTED = /^mcp__/;
 
 /**
- * Built-in tools of Claude Code and Codex that read or edit local files or keep a list: they neither spend nor post.
+ * Built-in tools of Claude Code and Codex that read local files or keep a list: they neither spend, post nor write.
  * Everything else may (a command, a web request, a subagent, a tool added later), so a name missing here is refused
- * where it matters, never waved through.
+ * where it matters, never waved through. File writers are left out because one write to the policy file removes the
+ * rules this protects (Strix, #795).
  */
-const LOCAL_ONLY = new Set(['Read', 'Glob', 'Grep', 'Edit', 'Write', 'NotebookEdit', 'TodoWrite', 'apply_patch', 'update_plan']);
+const READ_ONLY = new Set(['Read', 'Glob', 'Grep', 'TodoWrite', 'update_plan']);
 
 /**
  * Why a tool is refused before the policy is asked, or null. The policy would weigh every call as class `other`,
  * with no amount, so an allowed tool passed whatever the owner's caps said (Strix, #795). Two rules:
- *   - a policy with a spend or post rule, or a limit above 0, lets through LOCAL_ONLY tools alone, since those rules
+ *   - a policy with a spend or post rule, or a limit above 0, lets through READ_ONLY tools alone, since those rules
  *     would be skipped without a word for any other;
  *   - a connected tool is listed by its own name: the bare `tool` was given for read and other tools, and this may
  *     be neither.
  */
 function unweighable(tool: string, home: string): string | null {
-  if (LOCAL_ONLY.has(tool)) return null;
+  if (READ_ONLY.has(tool)) return null;
   const p = loadPolicy(home);
   if (p.state !== 'ok') return null; // no policy, or a damaged one: the check itself refuses
   const { actions, per_tx_raw, daily_raw, total_raw } = p.doc.policy;
   if (CONNECTED.test(tool) && !actions.includes(`tool:${tool}`)) return `the owner policy does not list tool:${tool}, and a connected tool must be listed by name`;
   if (actions.includes('spend') || actions.includes('post') || [per_tx_raw, daily_raw, total_raw].some((n) => n !== '0')) {
-    return 'the owner policy has spend, post or limit rules, and a hook cannot tell what this tool spends or posts. Use a rules folder without them for this agent';
+    return 'the owner policy has spend, post or limit rules, and a hook cannot tell what this tool spends or posts, or stop it changing those rules. Use a rules folder without them for this agent';
   }
   return null;
 }

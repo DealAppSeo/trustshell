@@ -169,8 +169,8 @@ describe('the built CLI, run as a harness runs it', () => {
     expect(hook({}, pay, rules('named', named)).status).toBe(HOOK_ALLOW);
     expect(hook({}, pay, rules('bare', ['allow', 'tool'])).stderr).toContain('must be listed by name');
     for (const [name, rule] of [['spend', ['allow', 'spend']], ['post', ['allow', 'post']], ['cap', ['limit', 'per-tx', '100']]] as Array<[string, string[]]>) {
-      const home = rules(name, named, ['allow', 'tool:Read'], ['allow', 'tool:Bash'], ['allow', 'tool:SomethingNew'], rule);
-      for (const stdin of [pay, bash, JSON.stringify({ tool_name: 'SomethingNew' })]) {
+      const home = rules(name, named, ['allow', 'tool:Read'], ['allow', 'tool:Bash'], ['allow', 'tool:Write'], ['allow', 'tool:apply_patch'], ['allow', 'tool:SomethingNew'], rule);
+      for (const stdin of [pay, bash, ...['Write', 'apply_patch', 'SomethingNew'].map((tool_name) => JSON.stringify({ tool_name }))]) {
         const no = hook({}, stdin, home);
         expect(no.status).toBe(HOOK_BLOCK);
         expect(no.stderr).toContain('cannot tell what this tool spends or posts');
