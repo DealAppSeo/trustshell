@@ -110,7 +110,7 @@ const accountHome = (): string => join(userInfo().homedir, '.trustshell');
 export function checkerEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
   const keep = ['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'];
   const kept = Object.entries(env).filter(([k]) => keep.includes(k.toUpperCase()));
-  return { ...Object.fromEntries(kept), TRUSTSHELL_HOME: home } as NodeJS.ProcessEnv;
+  return { ...Object.fromEntries(kept), TRUSTSHELL_HOME: home } as unknown as NodeJS.ProcessEnv;
 }
 
 type Spawned = { exit: number | null; out: string; timedOut?: boolean; failed?: boolean };
