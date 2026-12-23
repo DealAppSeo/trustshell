@@ -157,7 +157,7 @@ describe('the built CLI, run as a harness runs it', () => {
   }, 180_000);
 
   // A payment tool the policy lists passed with any amount: the hook gives the policy no class and no amount.
-  it('a connected tool cannot slip past the owner\'s money and posting rules', () => {
+  it('no tool that could spend or post slips past the owner\'s money and posting rules', () => {
     const pay = JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'mcp__bank__pay', tool_input: { amount: 1_000_000 } });
     const rules = (name: string, ...cmds: string[][]) => {
       const home = join(root, name);
@@ -169,10 +169,12 @@ describe('the built CLI, run as a harness runs it', () => {
     expect(hook({}, pay, rules('named', named)).status).toBe(HOOK_ALLOW);
     expect(hook({}, pay, rules('bare', ['allow', 'tool'])).stderr).toContain('must be listed by name');
     for (const [name, rule] of [['spend', ['allow', 'spend']], ['post', ['allow', 'post']], ['cap', ['limit', 'per-tx', '100']]] as Array<[string, string[]]>) {
-      const home = rules(name, named, ['allow', 'tool:Read'], rule);
-      const no = hook({}, pay, home);
-      expect(no.status).toBe(HOOK_BLOCK);
-      expect(no.stderr).toContain('cannot tell what a connected tool spends or posts');
+      const home = rules(name, named, ['allow', 'tool:Read'], ['allow', 'tool:Bash'], ['allow', 'tool:SomethingNew'], rule);
+      for (const stdin of [pay, bash, JSON.stringify({ tool_name: 'SomethingNew' })]) {
+        const no = hook({}, stdin, home);
+        expect(no.status).toBe(HOOK_BLOCK);
+        expect(no.stderr).toContain('cannot tell what this tool spends or posts');
+      }
       expect(hook({}, JSON.stringify({ tool_name: 'Read' }), home).status).toBe(HOOK_ALLOW);
     }
   }, 180_000);
