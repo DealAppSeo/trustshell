@@ -1,4 +1,3 @@
-import { z } from 'zod';
 export interface HarnessEvent {
     harness: string;
     kind: 'tool' | 'prompt';
@@ -26,240 +25,6 @@ export interface Decision {
 }
 export declare function makeEvent(raw: RawEvent): HarnessEvent;
 export declare function fromClaudeHook(json: unknown): HarnessEvent;
-declare const RuleSchema: z.ZodObject<{
-    id: z.ZodString;
-    kind: z.ZodDefault<z.ZodEnum<["tool", "prompt"]>>;
-    decision: z.ZodEnum<["deny", "ask"]>;
-    why: z.ZodString;
-    fix: z.ZodString;
-    when: z.ZodArray<z.ZodEffects<z.ZodObject<{
-        tool: z.ZodOptional<z.ZodString>;
-        not_tool: z.ZodOptional<z.ZodString>;
-        all: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodString, z.ZodObject<{
-            in: z.ZodString;
-            re: z.ZodString;
-        }, "strict", z.ZodTypeAny, {
-            re: string;
-            in: string;
-        }, {
-            re: string;
-            in: string;
-        }>]>, "many">>;
-        none: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodString, z.ZodObject<{
-            in: z.ZodString;
-            re: z.ZodString;
-        }, "strict", z.ZodTypeAny, {
-            re: string;
-            in: string;
-        }, {
-            re: string;
-            in: string;
-        }>]>, "many">>;
-        subagent: z.ZodOptional<z.ZodBoolean>;
-    }, "strict", z.ZodTypeAny, {
-        none?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-        tool?: string | undefined;
-        subagent?: boolean | undefined;
-        not_tool?: string | undefined;
-        all?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-    }, {
-        none?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-        tool?: string | undefined;
-        subagent?: boolean | undefined;
-        not_tool?: string | undefined;
-        all?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-    }>, {
-        none?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-        tool?: string | undefined;
-        subagent?: boolean | undefined;
-        not_tool?: string | undefined;
-        all?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-    }, {
-        none?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-        tool?: string | undefined;
-        subagent?: boolean | undefined;
-        not_tool?: string | undefined;
-        all?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-    }>, "many">;
-    fixtures: z.ZodOptional<z.ZodObject<{
-        deny: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
-            tool: z.ZodString;
-            input: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            cwd: z.ZodOptional<z.ZodString>;
-            subagent: z.ZodOptional<z.ZodBoolean>;
-        }, "strict", z.ZodTypeAny, {
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        }, {
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        }>, z.ZodObject<{
-            prompt: z.ZodString;
-        }, "strict", z.ZodTypeAny, {
-            prompt: string;
-        }, {
-            prompt: string;
-        }>]>, "many">>;
-        allow: z.ZodOptional<z.ZodArray<z.ZodUnion<[z.ZodObject<{
-            tool: z.ZodString;
-            input: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
-            cwd: z.ZodOptional<z.ZodString>;
-            subagent: z.ZodOptional<z.ZodBoolean>;
-        }, "strict", z.ZodTypeAny, {
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        }, {
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        }>, z.ZodObject<{
-            prompt: z.ZodString;
-        }, "strict", z.ZodTypeAny, {
-            prompt: string;
-        }, {
-            prompt: string;
-        }>]>, "many">>;
-    }, "strict", z.ZodTypeAny, {
-        allow?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-        deny?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-    }, {
-        allow?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-        deny?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-    }>>;
-}, "strict", z.ZodTypeAny, {
-    kind: "tool" | "prompt";
-    why: string;
-    decision: "ask" | "deny";
-    id: string;
-    when: {
-        none?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-        tool?: string | undefined;
-        subagent?: boolean | undefined;
-        not_tool?: string | undefined;
-        all?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-    }[];
-    fix: string;
-    fixtures?: {
-        allow?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-        deny?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-    } | undefined;
-}, {
-    why: string;
-    decision: "ask" | "deny";
-    id: string;
-    when: {
-        none?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-        tool?: string | undefined;
-        subagent?: boolean | undefined;
-        not_tool?: string | undefined;
-        all?: (string | {
-            re: string;
-            in: string;
-        })[] | undefined;
-    }[];
-    fix: string;
-    kind?: "tool" | "prompt" | undefined;
-    fixtures?: {
-        allow?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-        deny?: ({
-            tool: string;
-            cwd?: string | undefined;
-            subagent?: boolean | undefined;
-            input?: Record<string, unknown> | undefined;
-        } | {
-            prompt: string;
-        })[] | undefined;
-    } | undefined;
-}>;
 interface Match {
     in: string;
     re: RegExp;
@@ -271,8 +36,25 @@ export interface CompiledClause {
     all: Match[];
     none: Match[];
 }
-export interface Rule extends Omit<z.infer<typeof RuleSchema>, 'when'> {
+export interface RuleFixture {
+    tool?: string;
+    input?: Record<string, unknown>;
+    cwd?: string;
+    subagent?: boolean;
+    prompt?: string;
+}
+/** Written out, not inferred: an inferred type puts the schema library's own types, and its version, into the published .d.ts. */
+export interface Rule {
+    id: string;
+    kind: 'tool' | 'prompt';
+    decision: 'deny' | 'ask';
+    why: string;
+    fix: string;
     when: CompiledClause[];
+    fixtures?: {
+        deny?: RuleFixture[];
+        allow?: RuleFixture[];
+    };
 }
 export declare function parseRules(input: unknown): Rule[];
 export declare function loadRules(path: string): Rule[];

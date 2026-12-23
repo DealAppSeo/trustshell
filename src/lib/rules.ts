@@ -80,7 +80,17 @@ const RuleSchema = z.strictObject({
 
 interface Match { in: string; re: RegExp }
 export interface CompiledClause { tool?: RegExp; not_tool?: RegExp; subagent?: boolean; all: Match[]; none: Match[] }
-export interface Rule extends Omit<z.infer<typeof RuleSchema>, 'when'> { when: CompiledClause[] }
+export interface RuleFixture { tool?: string; input?: Record<string, unknown>; cwd?: string; subagent?: boolean; prompt?: string }
+/** Written out, not inferred: an inferred type puts the schema library's own types, and its version, into the published .d.ts. */
+export interface Rule {
+  id: string;
+  kind: 'tool' | 'prompt';
+  decision: 'deny' | 'ask';
+  why: string;
+  fix: string;
+  when: CompiledClause[];
+  fixtures?: { deny?: RuleFixture[]; allow?: RuleFixture[] };
+}
 
 export function parseRules(input: unknown): Rule[] {
   if (!Array.isArray(input)) throw new Error('rules must be a JSON array');
