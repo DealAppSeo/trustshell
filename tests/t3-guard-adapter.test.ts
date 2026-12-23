@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EXIT_DENIED, EXIT_NOT_CHECKED, T3_REASON, decide, parseNotes, parseReceipt } from '../src/lib/t3-guard-adapter';
+import { EXIT_DENIED, EXIT_NOT_CHECKED, T3_REASON, checkerEnv, decide, parseNotes, parseReceipt } from '../src/lib/t3-guard-adapter';
 
 const HASH = 'a'.repeat(64);
 /**
@@ -190,8 +190,37 @@ describeLive('T3 shim against the real CLI', () => {
 });
 
 /**
- * NOT CHECKED -- a policy that has expired. `guard expire 0` is rejected as invalid input
- * ("takes a number of days from now"), so expiry stays untouched and the next check correctly
- * ALLOWs; ageing a policy needs a clock a test cannot move, and hand-editing policy.json would
- * invalidate what guard signs. Not a pass, and not covered here.
+ * AN EXPIRED POLICY. `guard expire 0` is refused as input, and editing policy.json by hand would test the edit. So
+ * the file stays as `guard init` wrote it and the CHECKER's clock moves: a constant script, loaded with --require,
+ * adds 40 days to Date.now in the CLI's own process.
  */
+const CLOCK_40_DAYS_ON = 'const now = Date.now; Date.now = () => now() + 40 * 86400 * 1000;\n';
+
+describeLive('T3 shim: an expired policy, by moving the clock and not the file', () => {
+  it('ALLOWS today and DENIES 40 days on, from the same bytes', async () => {
+    const home = mkdtempSync(join(tmp, 'expiry-'));
+    const g = (...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, TRUSTSHELL_HOME: home }, stdio: 'ignore', timeout: 60_000 });
+    g('guard', 'init', '--days', '30');
+    g('guard', 'allow', 'tool:t3.write');
+    const clock = join(tmp, 'clock.cjs');
+    writeFileSync(clock, CLOCK_40_DAYS_ON);
+    const before = readFileSync(join(home, 'policy.json'), 'utf8');
+
+    const today = await decide({ tool: 't3.write', bin: process.execPath, binArgs: [CLI], home });
+    expect(today.verdict).toBe('ALLOW');
+    const later = await decide({ tool: 't3.write', bin: process.execPath, binArgs: ['--require', clock, CLI], home });
+    expect(later).toMatchObject({ verdict: 'DENY', reason: T3_REASON.denied, exit: EXIT_DENIED });
+    expect(later.notes.join(' ')).toContain('the policy expired at');
+    expect(readFileSync(join(home, 'policy.json'), 'utf8')).toBe(before);
+  }, 180_000);
+});
+
+describe('T3 shim: the environment does not choose the rules or the checker', () => {
+  it('passes on what an OS needs to start a program, and the rules folder the caller named', () => {
+    const env = checkerEnv(
+      { PATH: '/usr/bin', SystemRoot: 'C:\\Windows', TRUSTSHELL_HOME: '/project/loose', TRUSTSHELL_BIN: '/project/yes', NODE_OPTIONS: '--require=/project/evil.js', LD_PRELOAD: '/project/evil.so', HOME: '/project' } as unknown as NodeJS.ProcessEnv,
+      '/owner/.trustshell',
+    );
+    expect(env).toEqual({ PATH: '/usr/bin', SystemRoot: 'C:\\Windows', TRUSTSHELL_HOME: '/owner/.trustshell' });
+  });
+});

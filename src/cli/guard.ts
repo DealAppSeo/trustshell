@@ -402,7 +402,8 @@ trustshell guard allow|deny tool:<name> --exe <path>   (pin or unpin the tool's 
 trustshell guard limit per-tx|daily|total <n> · guard expire <days> · guard kill · guard sign
 trustshell guard require-sandbox on|off      (on: trustshell run refuses without --sandbox)
 trustshell guard level [--json] · guard level shadow|enforce|off · guard level after L1|L2|L3 <n>
-trustshell guard level record <record.json> [--json] · guard level revoke      (SHADOW by default)`;
+trustshell guard level record <record.json> [--json] · guard level revoke      (SHADOW by default)
+trustshell guard hook-settings --for claude|codex [--out <new file>]      (Guard before every tool call an agent makes)`;
 
 /** The disclaimer every `guard level` reading carries. */
 export const LEVEL_IS_NOT =
@@ -778,6 +779,6 @@ export function runGuard(argv: string[], io: IO, env: NodeJS.ProcessEnv = proces
       return 0;
     }
     default:
-      return bad('guard takes init, show, check, allow, deny, limit, expire, kill, sign, level or require-sandbox');
+      return bad('guard takes init, show, check, allow, deny, limit, expire, kill, sign, level, require-sandbox or hook-settings');
   }
 }

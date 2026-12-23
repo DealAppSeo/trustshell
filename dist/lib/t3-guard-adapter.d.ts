@@ -57,8 +57,12 @@ export type T3Request = {
     tool: string;
     cls?: 'read' | 'other' | 'post' | 'spend';
     amount?: number | string | null;
-    /** TRUSTSHELL_HOME for this call. A folder with no policy means NOT_CHECKED, which denies. */
+    /**
+     * The rules folder. Default: .trustshell in the OS account's home. A folder with no policy means NOT_CHECKED,
+     * which denies. TRUSTSHELL_HOME is NOT read: see checkerEnv.
+     */
     home?: string | null;
+    /** Default: this package's own CLI, run by this node. TRUSTSHELL_BIN is NOT read: see checkerEnv. */
     bin?: string;
     /** Args that come BEFORE guard's own, e.g. ['dist/cli/index.js'] when bin is node. */
     binArgs?: string[];
@@ -68,6 +72,13 @@ export type T3Request = {
 };
 export declare function parseReceipt(text: string): T3Receipt | null;
 export declare function parseNotes(text: string): string[];
+/**
+ * PURE. The environment the checker runs with. A project folder can set the caller's environment (Claude Code
+ * applies `env` from a project's settings, measured 2026-12-22 in a folder nobody trusted), so where the rules
+ * are and which checker answers come from the caller, and nothing else is passed on but what an OS needs to
+ * start a program. TRUSTSHELL_HOME, TRUSTSHELL_BIN and NODE_OPTIONS each turned a DENY into an ALLOW before this.
+ */
+export declare function checkerEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv;
 /**
  * Ask the owner policy about one action, over the CLI, as a foreign harness must.
  * Inside this repo prefer `guardDecide` from src/lib/guardrails -- this exists for callers

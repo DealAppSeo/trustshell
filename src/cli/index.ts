@@ -75,6 +75,7 @@ import { join } from 'node:path';
 import { runLearn } from '../learn/cli';
 import { runBundle } from './bundle';
 import { EXIT_REFUSED, runGuard, runGuarded, runRun } from './guard';
+import { readHookStdin, runGuardHook, runHookSettings } from './guard-hook';
 import { runRecord } from './record';
 import { sandboxCli } from '../sandbox/run';
 import { GUARD_RECORD_SCHEMA, trustshellHome } from '../lib/guardrails';
@@ -452,6 +453,10 @@ COMMANDS
   guard check --tool <name> [--class read|other|post|spend] [--amount <n>]
                              Ask the policy about any action from any harness. Recorded.
                              EXIT 0 ALLOWED, 5 DENIED, 2 NOT_CHECKED (no policy).
+  guard hook-settings --for claude|codex [--out <new file>]
+                             Print the settings that put Guard in front of every tool call an agent makes,
+                             also under T3 Code. They run guard hook, which exits 0 (allowed) or 2 (blocked).
+                             By tool NAME only: allow Bash and every command is allowed.
   guard level [shadow|enforce|off]  SHADOW, off until turned on: an autonomy level (L0 observe, L1 read-only,
                              L2 workspace, L3 broader) that rises with Inspect records SUPPORTED in full and
                              falls on a CONTRADICTED one, an out-of-lane refusal or revocation. Shadow records
@@ -1237,6 +1242,8 @@ export async function run(
 
     case 'guard':
       // Local files only. Opens no socket.
+      if (args.guardArgv?.[0] === 'hook') return runGuardHook(args.guardArgv.slice(1), io, readHookStdin);
+      if (args.guardArgv?.[0] === 'hook-settings') return runHookSettings(args.guardArgv.slice(1), io);
       return runGuard(args.guardArgv ?? [], io);
 
     case 'record':
