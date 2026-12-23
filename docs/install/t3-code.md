@@ -7,6 +7,7 @@ Puts TrustShell's Guard in front of every tool call that Claude Code or Codex ma
 ## Before you rely on it
 
 - **It checks the tool's name, not what the tool does.** Allow `Bash` and every command is allowed, including deleting files and changing TrustShell's own rules.
+- **Spending limits do not apply here.** The hook is told a tool's name, not what it costs or posts. So a connected (MCP) tool must be allowed by its own name, and if your rules allow `spend` or `post` or set a limit above 0, every connected tool is blocked. Built-in tools are still judged by name only, so an allowed `Bash` can spend or post.
 - **It is a guardrail, not a security boundary.** Anything running as you can change the rules or remove the hook.
 - **Not tested inside the T3 Code app, or on Windows.** Tested on Linux on 2026-12-22 with the Claude engine T3 Code 0.1.17 uses (Agent SDK 0.3.326, Claude Code 2.1.326) in Full access, and with Codex 0.179.0's app-server, which T3 Code talks to. Both used a fake model.
 - **Codex is weaker.** Codex skips the hook until you trust it. If the hook cannot start, Codex runs the command anyway.

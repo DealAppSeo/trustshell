@@ -15,12 +15,16 @@
  * own .claude/settings.json can set environment variables for the hook, in a folder nobody trusted, so a hook that
  * read TRUSTSHELL_HOME took its rules from the project it was meant to judge.
  *
+ * MONEY AND POSTS. The harness names a tool; it does not say what the tool costs or whether it posts, and the call's
+ * own arguments are the agent's word. So `spend`, `post` and the limits cannot be applied here, and `unweighable`
+ * refuses the connected (MCP) tools a policy with such rules would otherwise let through by name.
+ *
  * WHAT THIS IS NOT. The policy lists tool NAMES. Allow Bash and `rm`, or `trustshell guard allow`, is allowed with
  * it. Local guardrails for a cooperative agent, not a security boundary.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
-import { POLICY_FILE, homeShadowWarning, trustshellHome } from '../lib/guardrails';
+import { POLICY_FILE, homeShadowWarning, loadPolicy, trustshellHome } from '../lib/guardrails';
 import { decide, type T3Decision, type T3Request } from '../lib/t3-guard-adapter';
 
 type IO = { out: (s: string) => void; err: (s: string) => void };
@@ -45,6 +49,27 @@ const TOOL_NAME = /^[A-Za-z0-9_.:][A-Za-z0-9_.:-]{0,127}$/;
  */
 export const PRELOAD_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_AUDIT', 'LD_LIBRARY_PATH', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH'] as const;
 
+/** Both harnesses name a connected tool mcp__<server>__<tool>. Their built-in tools never start this way. */
+const CONNECTED = /^mcp__/;
+
+/**
+ * Why a connected tool is refused before the policy is asked, or null. The policy would weigh it as class `other`,
+ * with no amount, so a listed payment tool passed whatever the owner's caps said (Strix, #795). Two rules:
+ *   - it is listed by its own name: the bare `tool` was given for read and other tools, and this may be neither;
+ *   - the policy has no spend or post rule and no limit above 0, since those would be skipped without a word.
+ */
+function unweighable(tool: string, home: string): string | null {
+  if (!CONNECTED.test(tool)) return null;
+  const p = loadPolicy(home);
+  if (p.state !== 'ok') return null; // no policy, or a damaged one: the check itself refuses
+  const { actions, per_tx_raw, daily_raw, total_raw } = p.doc.policy;
+  if (!actions.includes(`tool:${tool}`)) return `the owner policy does not list tool:${tool}, and a connected tool must be listed by name`;
+  if (actions.includes('spend') || actions.includes('post') || [per_tx_raw, daily_raw, total_raw].some((n) => n !== '0')) {
+    return 'the owner policy has spend, post or limit rules, and a hook cannot tell what a connected tool spends or posts';
+  }
+  return null;
+}
+
 /** One tool call, decided. `stdin` is read by the caller so a test needs no process. */
 export async function runGuardHook(argv: string[], io: IO, stdin: () => string, ask: (r: T3Request) => Promise<T3Decision> = decide): Promise<number> {
   const block = (why: string): number => {
@@ -63,6 +88,8 @@ export async function runGuardHook(argv: string[], io: IO, stdin: () => string, 
     const { tool_name: tool, hook_event_name: event } = (call ?? {}) as { tool_name?: unknown; hook_event_name?: unknown };
     if (event !== undefined && event !== 'PreToolUse') return block('this hook answers PreToolUse only');
     if (typeof tool !== 'string' || !TOOL_NAME.test(tool)) return block('the tool call has no name a policy can list');
+    const why = unweighable(tool, home);
+    if (why) return block(`${tool} was not allowed: ${why}`);
     const d = await ask({ tool, home });
     if (d.verdict === 'ALLOW') return HOOK_ALLOW;
     const rec = d.receipt ? ` (record ${d.receipt.record})` : '';
