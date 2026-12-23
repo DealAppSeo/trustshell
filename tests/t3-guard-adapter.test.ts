@@ -29,27 +29,48 @@ const CLI = process.env['TRUSTSHELL_BIN'] ?? (existsSync(BUILT_CLI) ? BUILT_CLI 
 let tmp = '';
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 't3guard-'));
+  runnerPath = join(tmp, 'fake-guard.js');
+  writeFileSync(runnerPath, FAKE_RUNNER);
+  chmodSync(runnerPath, 0o755);
 });
 
-/** A stand-in for the CLI that exits how we tell it and prints guard's real shapes. */
-function fakeGuard(opts: { exit: number; out?: string; sleepMs?: number }): string {
-  const p = join(tmp, `fake-${Math.random().toString(36).slice(2)}.js`);
-  writeFileSync(
-    p,
-    [
-      '#!/usr/bin/env node',
-      `const go = () => { if (${JSON.stringify(opts.out ?? '')}) process.stdout.write(${JSON.stringify(opts.out ?? '')});`,
-      `  process.exit(${opts.exit}); };`,
-      `${opts.sleepMs ? `setTimeout(go, ${opts.sleepMs});` : 'go();'}`,
-    ].join('\n'),
-  );
-  chmodSync(p, 0o755);
-  return p;
+/**
+ * A stand-in for the CLI that exits how we tell it and prints guard's real shapes.
+ *
+ * The runner below is a CONSTANT: no value is ever interpolated into it. An earlier version
+ * built each fake by splicing `JSON.stringify(opts.out)` into source text, and CodeQL flagged
+ * it (code scanning 45/46, "code construction depends on an improperly sanitized value"). The
+ * inputs here are test-local literals, so there was no injection path -- but a test for a
+ * guard is a poor place to argue that constructing code from values is fine, and behaviour as
+ * DATA is simpler anyway. Each fake is now a JSON file this one fixed script reads.
+ */
+const FAKE_RUNNER = `#!/usr/bin/env node
+'use strict';
+const spec = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
+const go = () => {
+  if (spec.out) process.stdout.write(spec.out);
+  process.exit(spec.exit);
+};
+if (spec.sleepMs > 0) setTimeout(go, spec.sleepMs); else go();
+`;
+
+let runnerPath = '';
+
+/** Returns the args to put in `binArgs`, with `bin` set to this node. */
+function fakeGuard(opts: { exit: number; out?: string; sleepMs?: number }): string[] {
+  const spec = join(tmp, `spec-${Math.random().toString(36).slice(2)}.json`);
+  writeFileSync(spec, JSON.stringify({ exit: opts.exit, out: opts.out ?? '', sleepMs: opts.sleepMs ?? 0 }));
+  return [runnerPath, spec];
+}
+
+/** `decide` takes a binary plus leading args; a fake is always `node <runner> <spec>`. */
+function fake(opts: { exit: number; out?: string; sleepMs?: number }) {
+  return { bin: process.execPath, binArgs: fakeGuard(opts) };
 }
 
 describe('T3 shim: the CLI exit-code mapping', () => {
   it('ALLOWS only an exit 0 that guard recorded', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', bin: fakeGuard({ exit: 0, out: `ALLOWED  record 4 ${HASH}\n` }) });
+    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: `ALLOWED  record 4 ${HASH}\n` }) });
     expect(d.verdict).toBe('ALLOW');
     expect(d.reason).toBe(T3_REASON.allowed);
     expect(d.receipt).toEqual({ record: 4, hash: HASH });
@@ -57,7 +78,7 @@ describe('T3 shim: the CLI exit-code mapping', () => {
 
   it('DENIES on exit 5 and keeps guard\'s own reasons', async () => {
     const out = `DENIED  record 2 ${HASH}\n  - the owner policy does not list tool:t3.write\n`;
-    const d = await decide({ tool: 't3.write', cls: 'other', bin: fakeGuard({ exit: EXIT_DENIED, out }) });
+    const d = await decide({ tool: 't3.write', cls: 'other', ...fake({ exit: EXIT_DENIED, out }) });
     expect(d.verdict).toBe('DENY');
     expect(d.reason).toBe(T3_REASON.denied);
     expect(d.notes).toContain('the owner policy does not list tool:t3.write');
@@ -66,13 +87,13 @@ describe('T3 shim: the CLI exit-code mapping', () => {
   // The case this file exists for.
   it('DENIES on exit 2, because no policy is not an allow', async () => {
     const out = 'NOT_CHECKED no policy at /x/policy.json; nothing was decided. This is not an allow.\n';
-    const d = await decide({ tool: 't3.write', cls: 'other', bin: fakeGuard({ exit: EXIT_NOT_CHECKED, out }) });
+    const d = await decide({ tool: 't3.write', cls: 'other', ...fake({ exit: EXIT_NOT_CHECKED, out }) });
     expect(d.verdict).toBe('DENY');
     expect(d.reason).toBe(T3_REASON.noPolicy);
   });
 
   it('DENIES an undocumented exit code', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', bin: fakeGuard({ exit: 137 }) });
+    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 137 }) });
     expect(d.verdict).toBe('DENY');
     expect(d.reason).toBe(T3_REASON.unknownExit);
     expect(d.exit).toBe(137);
@@ -86,20 +107,19 @@ describe('T3 shim: the checker not answering is never permission', () => {
   });
 
   it('DENIES when the checker hangs', async () => {
-    const bin = fakeGuard({ exit: 0, out: `ALLOWED record 1 ${HASH}\n`, sleepMs: 5000 });
-    const d = await decide({ tool: 't3.read', cls: 'read', bin, timeoutMs: 250 });
+    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: `ALLOWED record 1 ${HASH}\n`, sleepMs: 5000 }), timeoutMs: 250 });
     expect(d).toMatchObject({ verdict: 'DENY', reason: T3_REASON.timeout });
   });
 });
 
 describe('T3 shim: an allow nobody recorded is not evidence', () => {
   it('DENIES an exit 0 with no record line', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', bin: fakeGuard({ exit: 0, out: 'ALLOWED\n' }) });
+    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: 'ALLOWED\n' }) });
     expect(d).toMatchObject({ verdict: 'DENY', reason: T3_REASON.noReceipt });
   });
 
   it('allows it only when that is switched off explicitly', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', requireReceipt: false, bin: fakeGuard({ exit: 0, out: 'ALLOWED\n' }) });
+    const d = await decide({ tool: 't3.read', cls: 'read', requireReceipt: false, ...fake({ exit: 0, out: 'ALLOWED\n' }) });
     expect(d.verdict).toBe('ALLOW');
   });
 });
