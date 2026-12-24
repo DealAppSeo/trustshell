@@ -15,13 +15,20 @@
  *   - the arguments could not be hashed (ethers missing) → REFUSE
  *
  * "Bound to this request" matters: an ALLOW for a different args_hash, tool, agent or amount is
- * somebody else's ALLOW. The answer carries a receipt preview; we check it names exactly what we
- * asked about, that every check in it PASSED, and that its hash matches its body.
+ * somebody else's ALLOW. The answer carries a receipt: a preview (`receipt_preview`), or, when the
+ * engine keeps a durable ledger and RESERVED the spend, the recorded one (`receipt`, persisted:true).
+ * Either way we check it names exactly what we asked about, that every check in it PASSED, and that its
+ * hash matches its body.
  *
- * ARGUMENTS NEVER LEAVE THE PROCESS. Pass `args` and they are hashed here (keccak256 of canonical
+ * ARGUMENTS NEVER LEAVE THE PROCESS, with one exception you ask for by name (next paragraph). Pass `args` and they are hashed here (keccak256 of canonical
  * JSON — the same function the engine uses; a shared test vector pins the two together); only the
  * hash is sent. The request body is built from a fixed list of fields, so nothing else can ride
  * along, and an input carrying a field outside that list is refused rather than half-forwarded.
+ *
+ * `sendPostText: true` SENDS A POST'S ARGUMENTS, so HAL can read what you are about to publish. A hash
+ * cannot be fact-checked: without this a post can only come back NOT_CHECKED. The engine passes the text
+ * to third-party AI providers and does not store it. Off by default, posts only, and what is sent is
+ * exactly what was hashed. An engine with HAL switched off answers 400, which is a refusal like any other.
  *
  * A CLIENT THAT OBEYS IS CO-OPERATING. `/decide` is a dry decision: this module cannot stop a
  * caller that ignores a REFUSE. Enforcement is where the engine wraps the tool (`runUnderKernel`);
@@ -62,13 +69,13 @@ export const KERNEL_TRUSTED_SIGNERS_ENV = 'TRUSTSHELL_KERNEL_TRUSTED_SIGNERS';
 export type KernelVerdict = 'ALLOW' | 'DENY' | 'NOT_CHECKED';
 export type KernelToolClass = 'read' | 'spend' | 'post' | 'other';
 
-/** What the client sends the kernel. Arguments are hashed locally and never transmitted. */
+/** What the client sends the kernel. Arguments are hashed locally and not transmitted, unless `sendPostText`. */
 export interface KernelCallInput {
   agent: { agent_id: string; agent_name: string };
   tool: { name: string; class: KernelToolClass };
   /** Where the turn came from: Cli | Site | Mcp | Market. */
   origin: string;
-  /** The tool's arguments. Hashed here; only the hash is sent. */
+  /** The tool's arguments. Hashed here; only the hash is sent, unless `sendPostText`. */
   args?: unknown;
   /** Or a hash you computed with `hashKernelArgs`. */
   args_hash?: string;
@@ -85,8 +92,10 @@ export interface KernelClientOptions {
   apiKey?: string;
   /** Injected for tests. Defaults to the global fetch. */
   fetch?: typeof fetch;
-  /** Default 10 000 ms. A timeout is a REFUSE. */
+  /** Default 10 000 ms, or 30 000 with `sendPostText` (HAL asks several models). A timeout is a REFUSE. */
   timeoutMs?: number;
+  /** For a post: also send `args`, so HAL can check the text. It reaches third-party AI providers. Default off. */
+  sendPostText?: boolean;
   /** Pinned Ed25519 public keys (0x + 64 hex). Defaults to TRUSTSHELL_KERNEL_TRUSTED_SIGNERS. */
   trustedSigners?: readonly string[];
 }
@@ -267,6 +276,7 @@ export async function kernelReceiptAuthenticity(receipt: unknown, trusted: reado
 const INPUT_KEYS = new Set(['agent', 'tool', 'origin', 'args', 'args_hash', 'amount_raw', 'payee', 'asset', 'chain_id']);
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const DEFAULT_TIMEOUT_MS = 10_000;
+const POST_TEXT_TIMEOUT_MS = 30_000;
 
 function client(reason: string, detail: string, argsHash: string | null = null, status: number | null = null): KernelOutcome {
   return { allowed: false, verdict: 'NOT_CHECKED', source: 'client', args_hash: argsHash, receipt: null, reasons: [{ code: reason, detail }], http_status: status };
@@ -296,7 +306,7 @@ async function bindingFault(receipt: unknown, input: KernelCallInput, argsHash: 
   const r = receipt as unknown as KernelReceipt;
   if (r.header.schema !== KERNEL_RECEIPT_SCHEMA && r.header.schema !== KERNEL_RECEIPT_SCHEMA_SIGNED) return 'the receipt is not kernel-receipt/1 or kernel-receipt/2';
   if (r.decision.verdict !== 'ALLOW' || r.decision.blocking !== false) return 'the receipt does not say ALLOW';
-  if (r.decision.executed !== false) return 'a preview receipt claims the call already ran';
+  if (r.decision.executed !== false) return 'the receipt claims the call already ran';
   if (!Array.isArray(r.decision.checks) || r.decision.checks.length === 0 || r.decision.checks.some((c) => c.outcome !== 'PASS')) return 'the ALLOW does not rest on passing checks';
   if (r.request.args_hash?.toLowerCase() !== argsHash.toLowerCase()) return 'the ALLOW is for different arguments';
   if (r.request.tool?.name !== input.tool.name || r.request.tool?.class !== input.tool.class) return 'the ALLOW is for a different tool';
@@ -324,6 +334,11 @@ export async function kernelDecide(input: KernelCallInput, opts: KernelClientOpt
       return client('malformed_input', 'agent, tool and origin are required');
     }
 
+    const sendText = opts.sendPostText === true;
+    if (sendText && (input.tool.class !== 'post' || !('args' in input) || input.args_hash !== undefined)) {
+      return client('malformed_input', 'sendPostText needs a post with args (and no args_hash): there is no text to check otherwise');
+    }
+
     let argsHash: string;
     if (typeof input.args_hash === 'string') {
       if (!HEX32.test(input.args_hash)) return client('malformed_input', 'args_hash must be 0x followed by 64 hex characters');
@@ -331,7 +346,7 @@ export async function kernelDecide(input: KernelCallInput, opts: KernelClientOpt
     } else if ('args' in input) {
       argsHash = (await hashKernelArgs(input.args)).toLowerCase();
     } else {
-      return client('malformed_input', 'pass args (hashed here, never sent) or args_hash');
+      return client('malformed_input', 'pass args (hashed here) or args_hash');
     }
 
     // The body is built field by field. Nothing the caller added can ride along.
@@ -344,6 +359,8 @@ export async function kernelDecide(input: KernelCallInput, opts: KernelClientOpt
       payee: input.payee ?? null,
       asset: input.asset ?? null,
       chain_id: input.chain_id ?? null,
+      // The bytes that were hashed, not the caller's object: a Date or a toJSON would travel differently.
+      ...(sendText ? { post_args: JSON.parse(kernelCanonicalJson(input.args)) as unknown } : {}),
     };
 
     const trusted = kernelTrustedSigners(opts.trustedSigners);
@@ -353,7 +370,7 @@ export async function kernelDecide(input: KernelCallInput, opts: KernelClientOpt
     if (!doFetch) return client('no_fetch', 'there is no fetch to ask the kernel with', argsHash);
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? (sendText ? POST_TEXT_TIMEOUT_MS : DEFAULT_TIMEOUT_MS));
     let res: Response;
     try {
       res = await doFetch(`${apiUrlOf(opts)}/api/v1/kernel/decide`, {
@@ -398,7 +415,9 @@ export async function kernelDecide(input: KernelCallInput, opts: KernelClientOpt
     if (decision['verdict'] !== verdict || j['blocking'] !== (verdict !== 'ALLOW')) {
       return client('inconsistent_response', 'the verdict and the decision disagree', argsHash, 200);
     }
-    const receipt = (isObj(j['receipt_preview']) ? (j['receipt_preview'] as unknown as KernelReceipt) : null);
+    // A reserved spend (persisted:true) carries the recorded row as `receipt`; everything else a preview.
+    const sentBack = isObj(j['receipt_preview']) ? j['receipt_preview'] : j['persisted'] === true && isObj(j['receipt']) ? j['receipt'] : null;
+    const receipt = sentBack as unknown as KernelReceipt | null;
     const reasons = Array.isArray(j['reasons'])
       ? (j['reasons'] as unknown[]).filter((x): x is { code: string; detail: string } => isObj(x) && typeof x['code'] === 'string' && typeof x['detail'] === 'string')
       : [];
