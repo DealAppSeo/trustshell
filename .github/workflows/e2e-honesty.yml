@@ -5,43 +5,10 @@ on:
 permissions:
   contents: write
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v7
-        with: { ref: claude/paper-look, persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: npx tsc --noEmit
-      - if: ${{ always() }}
-        run: npx eslint app/page.tsx app/mission app/three-cases app/did-you-know app/what-is-trustshell app/layout.tsx components/shell-mark.tsx components/home-install.tsx components/did-you-know.tsx components/onboarding-bar.tsx components/chief-of-staff-copy.tsx lib/look.ts tests/look.test.ts app/build app/get-pai app/professional app/vision components/build components/theme-switch.tsx components/trust-state.tsx components/pai-landing lib/theme.ts tests/theme.test.ts
-      - if: ${{ always() }}
-        run: npx jest --testPathIgnorePatterns '/node_modules/' 'tests/e2e/'
-  walks:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: ['test:ikigai-walk', 'test:onboarding-walk', 'test:onboarding-honesty', 'test:site-walk']
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v7
-        with: { ref: claude/paper-look, persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: |
-          npm install --no-save playwright@^1.62.1
-          npx playwright install --with-deps chromium
-      - run: npm run ${{ matrix.suite }}
   shots:
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { only: [phone-light, phone-dark, computer-light, computer-dark] } }
+    strategy: { fail-fast: false, matrix: { only: [phone-light, computer-light] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

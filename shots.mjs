@@ -54,7 +54,7 @@ await Promise.all(Object.entries(VP).filter(([n]) => n === SIZE).map(async ([vn,
       h[s] = createHash('sha256').update(img).digest('hex').slice(0, 12);
       if (isNew) { await snap({ path: `${OUT}/${s}-${process.env.ONLY}-${nm(r)}-top.png` }); }
       if (isNew && s === 'after') rep.pages[`${vn} ${r}`] = await p.evaluate(audit);
-      if (!isNew && h.before && h.before !== h.after && s === 'after') await snap({ fullPage: true, path: `${OUT}/diff-${process.env.ONLY}-${nm(r)}.jpg`, type: 'jpeg', quality: 60 });
+      if (!isNew && h.before && h.before !== h.after && s === 'after') for (const w of ['before', 'after']) await pages[w].screenshot({ fullPage: true, timeout: 15000, path: `${OUT}/diff-${w}-${process.env.ONLY}-${nm(r)}.jpg`, type: 'jpeg', quality: 60 }).catch(() => {});
       if (s === 'after') rep.graph[r] = await p.evaluate(() => [...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname));
     }
     if (r === '/build') { await pages.after.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((d) => setTimeout(d, 40)); } }); await pages.after.waitForTimeout(500); await pages.after.screenshot({ fullPage: true, path: `${OUT}/after-${process.env.ONLY}-build.png` }); rep.pages[`${vn} /build scrolled`] = await pages.after.evaluate(audit); }
