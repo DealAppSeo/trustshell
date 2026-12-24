@@ -1,0 +1,34 @@
+/**
+ * Which look a page wears. The new look (app/paper.css) is the DEFAULT: a page that is not on a list
+ * below gets it without doing anything. So a new page needs no styling decision, and moving an old
+ * page over is: delete its line here, then swap its hard-coded dark classes for the shared ones.
+ *
+ * components/top-nav.tsx stamps the answer on the site header (data-look), and app/paper.css reads it
+ * from there. tests/look.test.ts keeps the lists honest: every line names a real page, and a page that
+ * is off the list carries none of the old dark classes.
+ */
+export type Look = 'paper' | 'dark';
+
+/** The front page and its interview bring their own look: the landing is light, the interview changes color with the answers. */
+export const OWN_LOOK = ['/', '/ikigai'] as const;
+
+/** Still on the old black look. This list only gets shorter. */
+export const OLD_DARK_PAGES = [
+  '/about-me', '/after-create', '/agents', '/belts', '/bind', '/build', '/builders', '/campaign', '/check', '/chess',
+  '/connect', '/create', '/demo', '/devs', '/docs', '/docs/api-reference', '/docs/getting-started', '/earn-trust',
+  '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/get-pai', '/glossary',
+  '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', '/how-verification', '/inspect',
+  '/lab/start', '/lab/talk', '/lab/test-agent', '/lab/try', '/layers', '/leaderboard', '/market', '/model-card', '/more',
+  '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/professional', '/repid', '/run', '/run/[agentId]',
+  '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trust-medical', '/trustkeys', '/vision', '/wallet',
+  '/why', '/why/blame', '/why/cost', '/why/harness',
+] as const;
+
+const DARK = [...OWN_LOOK, ...OLD_DARK_PAGES].map((route) => new RegExp(`^${route.replace(/\[[^\]]+\]/g, '[^/]+')}/?$`));
+
+export function lookFor(pathname: string): Look {
+  return DARK.some((re) => re.test(pathname)) ? 'dark' : 'paper';
+}
+
+/** The color a phone paints its browser bar. */
+export const BROWSER_BAR: Record<Look, string> = { paper: '#fcfaf3', dark: '#0a0a0a' };

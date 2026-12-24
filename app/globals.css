@@ -1,9 +1,12 @@
 @import "tailwindcss";
+@import "./paper.css";
 
-/* The site is designed dark: most surfaces hardcode dark backgrounds and
-   light text, so a light-mode token set renders white-on-white for any
-   visitor whose OS prefers light. Tokens are therefore pinned to the dark
-   palette for everyone until a real light theme is designed. */
+/* paper:... applies only on pages that wear the new look (app/paper.css, lib/look.ts). */
+@custom-variant paper (:root:has(> body > header[data-look='paper']) &);
+
+/* The OLD black look, for the pages still listed in lib/look.ts. Those surfaces hardcode dark
+   backgrounds and light text, so these tokens stay pinned dark for them whatever the visitor's
+   system prefers. Every other page takes the light tokens in app/paper.css. */
 :root {
   color-scheme: dark;
   --background: #0a0a0a;
