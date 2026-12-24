@@ -72,6 +72,11 @@ const shot = (page, name) => (SHOTS ? page.screenshot({ path: join(SHOTS, `${nam
 
 try {
   for (const [name, viewport] of [['phone', { width: 375, height: 760 }], ['desktop', { width: 1280, height: 800 }]]) {
+    const l = await open(viewport, '/');
+    check(`${name}: the front page says ikigai and offers the interview, and nothing scrolls sideways`, (await l.page.getByTestId('find-ikigai').isVisible()) && (await fits(l.page)));
+    await shot(l.page, `${name}-0-front`);
+    await l.ctx.close();
+
     const s = await open(viewport); const { page } = s;
     const box = await page.getByTestId('q-gives').locator('textarea').boundingBox();
     check(`${name}: the first question can be answered without scrolling`, box && box.y + box.height <= viewport.height, JSON.stringify(box));
