@@ -25,6 +25,8 @@
  */
 
 import { spawn } from 'node:child_process';
+import { userInfo } from 'node:os';
+import { join } from 'node:path';
 
 /** The CLI's own numbers. Kept here so a reader of this file does not have to go looking. */
 export const EXIT_ALLOWED = 0;
@@ -63,8 +65,12 @@ export type T3Request = {
   tool: string;
   cls?: 'read' | 'other' | 'post' | 'spend';
   amount?: number | string | null;
-  /** TRUSTSHELL_HOME for this call. A folder with no policy means NOT_CHECKED, which denies. */
+  /**
+   * The rules folder. Default: .trustshell in the OS account's home. A folder with no policy means NOT_CHECKED,
+   * which denies. TRUSTSHELL_HOME is NOT read: see checkerEnv.
+   */
   home?: string | null;
+  /** Default: this package's own CLI, run by this node. TRUSTSHELL_BIN is NOT read: see checkerEnv. */
   bin?: string;
   /** Args that come BEFORE guard's own, e.g. ['dist/cli/index.js'] when bin is node. */
   binArgs?: string[];
@@ -89,11 +95,29 @@ export function parseNotes(text: string): string[] {
     .slice(0, 8);
 }
 
+/** This package's CLI. Started by path: `trustshell` on PATH is a .cmd on Windows, which spawn cannot start. */
+const OWN_CLI = join(__dirname, '..', 'cli', 'index.js');
+
+/** From the OS account, not HOME or USERPROFILE, which are environment too. */
+const accountHome = (): string => join(userInfo().homedir, '.trustshell');
+
+/**
+ * PURE. The environment the checker runs with. A project folder can set the caller's environment (Claude Code
+ * applies `env` from a project's settings, measured 2026-12-22 in a folder nobody trusted), so where the rules
+ * are and which checker answers come from the caller, and nothing else is passed on but what an OS needs to
+ * start a program. TRUSTSHELL_HOME, TRUSTSHELL_BIN and NODE_OPTIONS each turned a DENY into an ALLOW before this.
+ */
+export function checkerEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv {
+  const keep = ['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'];
+  const kept = Object.entries(env).filter(([k]) => keep.includes(k.toUpperCase()));
+  return { ...Object.fromEntries(kept), TRUSTSHELL_HOME: home } as unknown as NodeJS.ProcessEnv;
+}
+
 type Spawned = { exit: number | null; out: string; timedOut?: boolean; failed?: boolean };
 
-function spawnGuard(bin: string, args: string[], home: string | null, timeoutMs: number): Promise<Spawned> {
+function spawnGuard(bin: string, args: string[], home: string, timeoutMs: number): Promise<Spawned> {
   return new Promise((resolve) => {
-    const env = { ...process.env, ...(home ? { TRUSTSHELL_HOME: home } : {}) };
+    const env = checkerEnv(process.env, home);
     let child: ReturnType<typeof spawn>;
     try {
       child = spawn(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -154,16 +178,24 @@ export async function decide(request: T3Request): Promise<T3Decision> {
   const cls = request.cls ?? 'other';
   if (!CLASSES.has(cls)) return deny(T3_REASON.badInput, [`unknown class ${cls}`]);
 
-  const args = [...(request.binArgs ?? []), 'guard', 'check', '--tool', tool, '--class', cls];
+  const own = request.bin === undefined;
+  const args = [...(own ? [OWN_CLI] : request.binArgs ?? []), 'guard', 'check', '--tool', tool, '--class', cls];
   if (request.amount !== undefined && request.amount !== null) {
     if (!Number.isFinite(Number(request.amount))) return deny(T3_REASON.badInput, ['amount is not a number']);
     args.push('--amount', String(request.amount));
   }
 
+  let home: string;
+  try {
+    home = request.home ?? accountHome();
+  } catch {
+    return deny(T3_REASON.badInput, ['no rules folder given, and this OS account has no home folder']);
+  }
+
   const r = await spawnGuard(
-    request.bin ?? process.env['TRUSTSHELL_BIN'] ?? 'trustshell',
+    request.bin ?? process.execPath,
     args,
-    request.home ?? process.env['TRUSTSHELL_HOME'] ?? null,
+    home,
     Number.isFinite(request.timeoutMs) ? (request.timeoutMs as number) : 20_000,
   );
 

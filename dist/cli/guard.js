@@ -333,7 +333,8 @@ trustshell guard allow|deny tool:<name> --exe <path>   (pin or unpin the tool's 
 trustshell guard limit per-tx|daily|total <n> · guard expire <days> · guard kill · guard sign
 trustshell guard require-sandbox on|off      (on: trustshell run refuses without --sandbox)
 trustshell guard level [--json] · guard level shadow|enforce|off · guard level after L1|L2|L3 <n>
-trustshell guard level record <record.json> [--json] · guard level revoke      (SHADOW by default)`;
+trustshell guard level record <record.json> [--json] · guard level revoke      (SHADOW by default)
+trustshell guard hook-settings --for claude|codex [--out <new file>]      (Guard before every tool call an agent makes)`;
 /** The disclaimer every `guard level` reading carries. */
 exports.LEVEL_IS_NOT = 'Local guardrails for cooperative agents, not a security boundary: anything running as you can edit the policy or autonomy.jsonl, or hand guard level record a record.json it made up (a record is unsigned).';
 function runLine(p) {
@@ -770,6 +771,6 @@ function runGuard(argv, io, env = process.env) {
             return 0;
         }
         default:
-            return bad('guard takes init, show, check, allow, deny, limit, expire, kill, sign, level or require-sandbox');
+            return bad('guard takes init, show, check, allow, deny, limit, expire, kill, sign, level, require-sandbox or hook-settings');
     }
 }

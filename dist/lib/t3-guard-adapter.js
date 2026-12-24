@@ -28,8 +28,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.OUTCOME_RECORDING = exports.T3_REASON = exports.EXIT_DENIED = exports.EXIT_NOT_CHECKED = exports.EXIT_ALLOWED = void 0;
 exports.parseReceipt = parseReceipt;
 exports.parseNotes = parseNotes;
+exports.checkerEnv = checkerEnv;
 exports.decide = decide;
 const node_child_process_1 = require("node:child_process");
+const node_os_1 = require("node:os");
+const node_path_1 = require("node:path");
 /** The CLI's own numbers. Kept here so a reader of this file does not have to go looking. */
 exports.EXIT_ALLOWED = 0;
 exports.EXIT_NOT_CHECKED = 2;
@@ -58,9 +61,24 @@ function parseNotes(text) {
         .map((l) => l.slice(2).trim())
         .slice(0, 8);
 }
+/** This package's CLI. Started by path: `trustshell` on PATH is a .cmd on Windows, which spawn cannot start. */
+const OWN_CLI = (0, node_path_1.join)(__dirname, '..', 'cli', 'index.js');
+/** From the OS account, not HOME or USERPROFILE, which are environment too. */
+const accountHome = () => (0, node_path_1.join)((0, node_os_1.userInfo)().homedir, '.trustshell');
+/**
+ * PURE. The environment the checker runs with. A project folder can set the caller's environment (Claude Code
+ * applies `env` from a project's settings, measured 2026-12-22 in a folder nobody trusted), so where the rules
+ * are and which checker answers come from the caller, and nothing else is passed on but what an OS needs to
+ * start a program. TRUSTSHELL_HOME, TRUSTSHELL_BIN and NODE_OPTIONS each turned a DENY into an ALLOW before this.
+ */
+function checkerEnv(env, home) {
+    const keep = ['PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR'];
+    const kept = Object.entries(env).filter(([k]) => keep.includes(k.toUpperCase()));
+    return { ...Object.fromEntries(kept), TRUSTSHELL_HOME: home };
+}
 function spawnGuard(bin, args, home, timeoutMs) {
     return new Promise((resolve) => {
-        const env = { ...process.env, ...(home ? { TRUSTSHELL_HOME: home } : {}) };
+        const env = checkerEnv(process.env, home);
         let child;
         try {
             child = (0, node_child_process_1.spawn)(bin, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -121,13 +139,21 @@ async function decide(request) {
     const cls = request.cls ?? 'other';
     if (!CLASSES.has(cls))
         return deny(exports.T3_REASON.badInput, [`unknown class ${cls}`]);
-    const args = [...(request.binArgs ?? []), 'guard', 'check', '--tool', tool, '--class', cls];
+    const own = request.bin === undefined;
+    const args = [...(own ? [OWN_CLI] : request.binArgs ?? []), 'guard', 'check', '--tool', tool, '--class', cls];
     if (request.amount !== undefined && request.amount !== null) {
         if (!Number.isFinite(Number(request.amount)))
             return deny(exports.T3_REASON.badInput, ['amount is not a number']);
         args.push('--amount', String(request.amount));
     }
-    const r = await spawnGuard(request.bin ?? process.env['TRUSTSHELL_BIN'] ?? 'trustshell', args, request.home ?? process.env['TRUSTSHELL_HOME'] ?? null, Number.isFinite(request.timeoutMs) ? request.timeoutMs : 20000);
+    let home;
+    try {
+        home = request.home ?? accountHome();
+    }
+    catch {
+        return deny(exports.T3_REASON.badInput, ['no rules folder given, and this OS account has no home folder']);
+    }
+    const r = await spawnGuard(request.bin ?? process.execPath, args, home, Number.isFinite(request.timeoutMs) ? request.timeoutMs : 20000);
     const receipt = parseReceipt(r.out);
     const notes = parseNotes(r.out);
     // The checker not answering is never permission.

@@ -87,6 +87,7 @@ const node_path_1 = require("node:path");
 const cli_1 = require("../learn/cli");
 const bundle_1 = require("./bundle");
 const guard_1 = require("./guard");
+const guard_hook_1 = require("./guard-hook");
 const record_1 = require("./record");
 const run_1 = require("../sandbox/run");
 const guardrails_1 = require("../lib/guardrails");
@@ -331,6 +332,10 @@ COMMANDS
   guard check --tool <name> [--class read|other|post|spend] [--amount <n>]
                              Ask the policy about any action from any harness. Recorded.
                              EXIT 0 ALLOWED, 5 DENIED, 2 NOT_CHECKED (no policy).
+  guard hook-settings --for claude|codex [--out <new file>]
+                             Print the settings that put Guard in front of every tool call an agent makes,
+                             also under T3 Code. They run guard hook, which exits 0 (allowed) or 2 (blocked).
+                             By tool NAME only: allow Bash and every command is allowed.
   guard level [shadow|enforce|off]  SHADOW, off until turned on: an autonomy level (L0 observe, L1 read-only,
                              L2 workspace, L3 broader) that rises with Inspect records SUPPORTED in full and
                              falls on a CONTRADICTED one, an out-of-lane refusal or revocation. Shadow records
@@ -1141,6 +1146,10 @@ async function run(args, client, io = realIO) {
             return (0, bundle_1.runBundle)(args.bundleArgv ?? [], io);
         case 'guard':
             // Local files only. Opens no socket.
+            if (args.guardArgv?.[0] === 'hook')
+                return (0, guard_hook_1.runGuardHook)(args.guardArgv.slice(1), io, guard_hook_1.readHookStdin);
+            if (args.guardArgv?.[0] === 'hook-settings')
+                return (0, guard_hook_1.runHookSettings)(args.guardArgv.slice(1), io);
             return (0, guard_1.runGuard)(args.guardArgv ?? [], io);
         case 'record':
             // Local sqlite file only. Opens no socket.
@@ -1915,6 +1924,10 @@ function fatalLine(e) {
 /** Entry point: parse argv, run, exit with the returned code. */
 async function main(argv = process.argv.slice(2)) {
     quietSqliteWarning();
+    // The hook answers 0 or 2 and nothing else, so it runs before anything here that can end another way: a refused
+    // TRUSTSHELL_API_URL made it exit 3, which a harness reads as a hook error, and the tool call may then run.
+    if (argv[0] === 'guard' && argv[1] === 'hook')
+        process.exit(await (0, guard_hook_1.runGuardHook)(argv.slice(2), realIO, guard_hook_1.readHookStdin));
     const args = parseArgs(argv);
     // The owner policy, if the person wrote one, decides before the command runs (src/cli/guard.ts).
     const code = await (0, guard_1.runGuarded)(args, () => run(args, makeClient()), realIO);
