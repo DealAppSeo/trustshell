@@ -67,6 +67,7 @@ html:has(.pai-c) { scroll-padding-top: 22px; }
 
 .pai-c .split { display: grid; grid-template-columns: 1fr 1fr; gap: 9%; padding: 94px 0; align-items: center; }
 .pai-c .ikigai { background: #f5f0e1; }
+.pai-c .ikigai a { text-decoration: underline; text-underline-offset: 3px; }
 .pai-c .ikigai .btn { margin-top: 26px; }
 .pai-c .ikigai .copy .fine { margin: 12px 0 0; font-size: 14px; }
 .pai-c .parts { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
