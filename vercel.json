@@ -2,7 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "claude/first-testers-2026-12-18": false
+      "claude/first-testers-2026-12-18": false,
+      "claude/paper-look-shots": false
     }
   }
 }
