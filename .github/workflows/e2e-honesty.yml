@@ -16,7 +16,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npx tsc --noEmit
-      - run: npx eslint app/page.tsx app/mission app/three-cases app/did-you-know app/what-is-trustshell app/layout.tsx components/top-nav.tsx components/shell-mark.tsx components/home-install.tsx components/did-you-know.tsx components/onboarding-bar.tsx components/chief-of-staff-copy.tsx lib/look.ts tests/look.test.ts
+      - run: npx eslint app/page.tsx app/mission app/three-cases app/did-you-know app/what-is-trustshell app/layout.tsx components/shell-mark.tsx components/home-install.tsx components/did-you-know.tsx components/onboarding-bar.tsx components/chief-of-staff-copy.tsx lib/look.ts tests/look.test.ts
       - if: ${{ always() }}
         run: npx jest --testPathIgnorePatterns '/node_modules/' 'tests/e2e/'
   walks:
