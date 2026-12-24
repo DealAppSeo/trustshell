@@ -375,6 +375,39 @@ describe('kernelDecide: only a clean ALLOW, bound to this request, is a yes', ()
     }
   });
 
+  describe('sendPostText: a post travels with its text only when asked', () => {
+    const post = (over: Partial<KernelCallInput> = {}): KernelCallInput => ({ agent: { agent_id: AGENT, agent_name: 'n' }, tool: { name: 'social.post', class: 'post' }, origin: 'Cli', args: { text: 'Gold is Au.' }, ...over });
+    const spy = async (input: KernelCallInput, sendPostText?: boolean) => {
+      const bodies: any[] = [];
+      const answer = await allowAnswer({ ...input, args_hash: input.args_hash ?? (await hashKernelArgs(input.args)) });
+      const out = await kernelDecide(input, { sendPostText, fetch: (async (_u: string, init: { body: string }) => { bodies.push(JSON.parse(init.body)); return json(200, answer); }) as unknown as typeof fetch });
+      return { out, bodies };
+    };
+
+    it('off (the default): no text in the body', async () => {
+      const { out, bodies } = await spy(post());
+      expect(out.allowed).toBe(true);
+      expect(JSON.stringify(bodies)).not.toContain('Gold');
+      expect(bodies[0]).not.toHaveProperty('post_args');
+    });
+
+    it('on: what is sent hashes to the args_hash beside it, whatever object the caller passed', async () => {
+      for (const args of [{ text: 'Gold is Au.' }, { text: 'x', at: new Date(0), skip: undefined }]) {
+        const { out, bodies } = await spy(post({ args }), true);
+        expect(out.allowed).toBe(true);
+        expect(await hashKernelArgs(bodies[0].post_args)).toBe(bodies[0].args_hash);
+      }
+    });
+
+    it('on, with nothing to read (a spend, or a hash only) → REFUSE before anything is sent', async () => {
+      for (const input of [callInput(), post({ args: undefined, args_hash: VECTOR_ARGS_HASH })]) {
+        const { out, bodies } = await spy(input, true);
+        expect(out).toMatchObject({ allowed: false, reasons: [{ code: 'malformed_input' }] });
+        expect(bodies).toHaveLength(0);
+      }
+    });
+  });
+
   it('sends the hash, the stated fields and nothing else — the arguments never leave', async () => {
     const input = callInput({ args: { resource: 'https://example.invalid/paid', secret_note: 'do not transmit' } });
     const f = fakeFetch(async () => json(200, await allowAnswer(input)));

@@ -26,13 +26,20 @@ exports.kernelReceipt = kernelReceipt;
  *   - the arguments could not be hashed (ethers missing) → REFUSE
  *
  * "Bound to this request" matters: an ALLOW for a different args_hash, tool, agent or amount is
- * somebody else's ALLOW. The answer carries a receipt preview; we check it names exactly what we
- * asked about, that every check in it PASSED, and that its hash matches its body.
+ * somebody else's ALLOW. The answer carries a receipt: a preview (`receipt_preview`), or, when the
+ * engine keeps a durable ledger and RESERVED the spend, the recorded one (`receipt`, persisted:true).
+ * Either way we check it names exactly what we asked about, that every check in it PASSED, and that its
+ * hash matches its body.
  *
- * ARGUMENTS NEVER LEAVE THE PROCESS. Pass `args` and they are hashed here (keccak256 of canonical
+ * ARGUMENTS NEVER LEAVE THE PROCESS, with one exception you ask for by name (next paragraph). Pass `args` and they are hashed here (keccak256 of canonical
  * JSON — the same function the engine uses; a shared test vector pins the two together); only the
  * hash is sent. The request body is built from a fixed list of fields, so nothing else can ride
  * along, and an input carrying a field outside that list is refused rather than half-forwarded.
+ *
+ * `sendPostText: true` SENDS A POST'S ARGUMENTS, so HAL can read what you are about to publish. A hash
+ * cannot be fact-checked: without this a post can only come back NOT_CHECKED. The engine passes the text
+ * to third-party AI providers and does not store it. Off by default, posts only, and what is sent is
+ * exactly what was hashed. An engine with HAL switched off answers 400, which is a refusal like any other.
  *
  * A CLIENT THAT OBEYS IS CO-OPERATING. `/decide` is a dry decision: this module cannot stop a
  * caller that ignores a REFUSE. Enforcement is where the engine wraps the tool (`runUnderKernel`);
@@ -170,6 +177,7 @@ async function kernelReceiptAuthenticity(receipt, trusted) {
 const INPUT_KEYS = new Set(['agent', 'tool', 'origin', 'args', 'args_hash', 'amount_raw', 'payee', 'asset', 'chain_id']);
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const DEFAULT_TIMEOUT_MS = 10000;
+const POST_TEXT_TIMEOUT_MS = 30000;
 function client(reason, detail, argsHash = null, status = null) {
     return { allowed: false, verdict: 'NOT_CHECKED', source: 'client', args_hash: argsHash, receipt: null, reasons: [{ code: reason, detail }], http_status: status };
 }
@@ -198,7 +206,7 @@ async function bindingFault(receipt, input, argsHash) {
     if (r.decision.verdict !== 'ALLOW' || r.decision.blocking !== false)
         return 'the receipt does not say ALLOW';
     if (r.decision.executed !== false)
-        return 'a preview receipt claims the call already ran';
+        return 'the receipt claims the call already ran';
     if (!Array.isArray(r.decision.checks) || r.decision.checks.length === 0 || r.decision.checks.some((c) => c.outcome !== 'PASS'))
         return 'the ALLOW does not rest on passing checks';
     if (r.request.args_hash?.toLowerCase() !== argsHash.toLowerCase())
@@ -233,6 +241,10 @@ async function kernelDecide(input, opts = {}) {
         if (!isObj(input.agent) || typeof input.agent.agent_id !== 'string' || !isObj(input.tool) || typeof input.tool.name !== 'string' || typeof input.tool.class !== 'string' || typeof input.origin !== 'string') {
             return client('malformed_input', 'agent, tool and origin are required');
         }
+        const sendText = opts.sendPostText === true;
+        if (sendText && (input.tool.class !== 'post' || !('args' in input) || input.args_hash !== undefined)) {
+            return client('malformed_input', 'sendPostText needs a post with args (and no args_hash): there is no text to check otherwise');
+        }
         let argsHash;
         if (typeof input.args_hash === 'string') {
             if (!HEX32.test(input.args_hash))
@@ -243,7 +255,7 @@ async function kernelDecide(input, opts = {}) {
             argsHash = (await hashKernelArgs(input.args)).toLowerCase();
         }
         else {
-            return client('malformed_input', 'pass args (hashed here, never sent) or args_hash');
+            return client('malformed_input', 'pass args (hashed here) or args_hash');
         }
         // The body is built field by field. Nothing the caller added can ride along.
         const body = {
@@ -255,6 +267,8 @@ async function kernelDecide(input, opts = {}) {
             payee: input.payee ?? null,
             asset: input.asset ?? null,
             chain_id: input.chain_id ?? null,
+            // The bytes that were hashed, not the caller's object: a Date or a toJSON would travel differently.
+            ...(sendText ? { post_args: JSON.parse(kernelCanonicalJson(input.args)) } : {}),
         };
         const trusted = kernelTrustedSigners(opts.trustedSigners);
         if (trusted === null)
@@ -263,7 +277,7 @@ async function kernelDecide(input, opts = {}) {
         if (!doFetch)
             return client('no_fetch', 'there is no fetch to ask the kernel with', argsHash);
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+        const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? (sendText ? POST_TEXT_TIMEOUT_MS : DEFAULT_TIMEOUT_MS));
         let res;
         try {
             res = await doFetch(`${apiUrlOf(opts)}/api/v1/kernel/decide`, {
@@ -312,7 +326,9 @@ async function kernelDecide(input, opts = {}) {
         if (decision['verdict'] !== verdict || j['blocking'] !== (verdict !== 'ALLOW')) {
             return client('inconsistent_response', 'the verdict and the decision disagree', argsHash, 200);
         }
-        const receipt = (isObj(j['receipt_preview']) ? j['receipt_preview'] : null);
+        // A reserved spend (persisted:true) carries the recorded row as `receipt`; everything else a preview.
+        const sentBack = isObj(j['receipt_preview']) ? j['receipt_preview'] : j['persisted'] === true && isObj(j['receipt']) ? j['receipt'] : null;
+        const receipt = sentBack;
         const reasons = Array.isArray(j['reasons'])
             ? j['reasons'].filter((x) => isObj(x) && typeof x['code'] === 'string' && typeof x['detail'] === 'string')
             : [];
