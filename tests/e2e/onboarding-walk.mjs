@@ -142,6 +142,16 @@ try {
     // The page counts the visit, so the sample's privacy line may only speak about the choices made in it.
     const privacy = (await front.getByTestId('pai-sample-privacy').innerText()).trim();
     check('front door: the sample\'s privacy line speaks only about its choices', /choices/i.test(privacy) && !/nothing sent|nothing is sent/i.test(privacy), privacy);
+    // Someone who came from a video for their ikigai: one tap to the first question, from the card and from the section.
+    for (const way of ['start-ikigai', 'find-ikigai']) {
+      await front.getByTestId(way).click();
+      await front.getByTestId('q-gives').waitFor();
+      check(`front door: ${way} opens the interview in one tap`, (await front.getByTestId('pai-landing').count()) === 0);
+      await front.getByTestId('to-landing').click();
+      await front.getByTestId('pai-landing').waitFor();
+    }
+    check('front door: the ikigai section gives a source for its number', (await front.getByTestId('ikigai-door').getByRole('link', { name: 'Gallup, 2026' }).count()) === 1);
+    check('front door: nothing scrolls sideways', await front.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await front.getByTestId('pai-sample').getByRole('button', { name: 'Grow my business' }).click();
     await front.getByTestId('pai-sample').getByRole('button', { name: 'A past customer' }).click();
     check('front door: the sample ends on one step for today', await front.getByTestId('pai-sample').getByRole('heading', { name: 'One step for today' }).isVisible());
