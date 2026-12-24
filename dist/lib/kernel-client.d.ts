@@ -8,7 +8,7 @@ export declare const KERNEL_RECEIPT_SIGNATURE_DOMAIN = "hyperdag.kernel-receipt.
 export declare const KERNEL_TRUSTED_SIGNERS_ENV = "TRUSTSHELL_KERNEL_TRUSTED_SIGNERS";
 export type KernelVerdict = 'ALLOW' | 'DENY' | 'NOT_CHECKED';
 export type KernelToolClass = 'read' | 'spend' | 'post' | 'other';
-/** What the client sends the kernel. Arguments are hashed locally and never transmitted. */
+/** What the client sends the kernel. Arguments are hashed locally and not transmitted, unless `sendPostText`. */
 export interface KernelCallInput {
     agent: {
         agent_id: string;
@@ -20,7 +20,7 @@ export interface KernelCallInput {
     };
     /** Where the turn came from: Cli | Site | Mcp | Market. */
     origin: string;
-    /** The tool's arguments. Hashed here; only the hash is sent. */
+    /** The tool's arguments. Hashed here; only the hash is sent, unless `sendPostText`. */
     args?: unknown;
     /** Or a hash you computed with `hashKernelArgs`. */
     args_hash?: string;
@@ -36,8 +36,10 @@ export interface KernelClientOptions {
     apiKey?: string;
     /** Injected for tests. Defaults to the global fetch. */
     fetch?: typeof fetch;
-    /** Default 10 000 ms. A timeout is a REFUSE. */
+    /** Default 10 000 ms, or 30 000 with `sendPostText` (HAL asks several models). A timeout is a REFUSE. */
     timeoutMs?: number;
+    /** For a post: also send `args`, so HAL can check the text. It reaches third-party AI providers. Default off. */
+    sendPostText?: boolean;
     /** Pinned Ed25519 public keys (0x + 64 hex). Defaults to TRUSTSHELL_KERNEL_TRUSTED_SIGNERS. */
     trustedSigners?: readonly string[];
 }
