@@ -7,7 +7,8 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { only: [phone, computer] } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -29,9 +30,9 @@ jobs:
       - env: { NEXT_PUBLIC_REPID_ENGINE_URL: 'https://stub-engine.invalid', NEXT_PUBLIC_SUPABASE_URL: 'https://stub-supabase.invalid', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_stub' }
         run: |
           (cd _before && npx next start --port 4001 &) ; (cd _after && npx next start --port 4002 &) ; sleep 8
-          cp shots.mjs pw/ && cd pw && node shots.mjs
+          cp shots.mjs pw/ && cd pw && ONLY=${{ matrix.only }} node shots.mjs
       - if: ${{ always() }}
         run: |
           rm -rf _before _after
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
-          git add -A -f shots && git commit -qm "chore: pictures and measurements" && git push origin HEAD:claude/paper-look-shots
+          git add -A -f shots && git commit -qm "chore: pictures and measurements" && for i in 1 2 3; do git pull -q --rebase origin claude/paper-look-shots && git push origin HEAD:claude/paper-look-shots && break; sleep 3; done

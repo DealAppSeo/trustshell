@@ -31,7 +31,7 @@ const audit = () => {
   const wide = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('pre')).slice(0, 5).map((e) => e.tagName + '.' + String(e.className).slice(0, 60));
   return { low, small, taps, overflow: document.documentElement.scrollWidth - innerWidth, wide, h1: getComputedStyle(document.querySelector('h1') ?? document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor, theme: [...document.querySelectorAll('meta[name=theme-color]')].map((m) => m.content), headings: [...document.querySelectorAll('h1,h2,h3')].map((h) => h.tagName[1]).join('') };
 };
-await Promise.all(Object.entries(VP).map(async ([vn, viewport]) => {
+await Promise.all(Object.entries(VP).filter(([n]) => n === process.env.ONLY).map(async ([vn, viewport]) => {
   const pages = {};
   for (const s of ['before', 'after']) {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: vn === 'phone' ? 2 : 1, reducedMotion: 'reduce' });
@@ -46,13 +46,13 @@ await Promise.all(Object.entries(VP).map(async ([vn, viewport]) => {
       const p = pages[s];
       try { await p.goto(B[s] + r, { waitUntil: 'load', timeout: 20000 }); await p.waitForTimeout(700); await p.evaluate(() => document.fonts.ready); } catch (e) { h[s] = 'ERR ' + e.message.slice(0, 80); continue; }
       const isNew = NEW.includes(r) || r === '/no-such-page';
-      const snap = async (o) => { for (let i = 0; ; i++) try { return await p.screenshot({ timeout: 15000, ...o }); } catch (e) { if (i > 2) throw e; (rep.retries ??= []).push(`${s} ${vn} ${r}`); await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(900); } };
+      const snap = async (o) => { for (let i = 0; ; i++) try { return await p.screenshot({ timeout: 12000, ...o }); } catch (e) { (rep.retries ??= []).push(`${s} ${vn} ${r}`); console.log('slow', s, vn, r); if (i > 0) { p.failed = true; return Buffer.from(s); } await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(900); } };
       const img = await snap({ fullPage: true, ...(isNew ? { path: `${OUT}/${s}-${vn}-${r.slice(1).replace(/\//g, '_')}.png` } : {}) });
       h[s] = createHash('sha256').update(img).digest('hex').slice(0, 12);
-      if (isNew) { await p.screenshot({ path: `${OUT}/${s}-${vn}-${r.slice(1).replace(/\//g, '_')}-top.png` }); }
+      if (isNew) { await snap({ path: `${OUT}/${s}-${vn}-${r.slice(1).replace(/\//g, '_')}-top.png` }); }
       if (isNew && s === 'after') rep.pages[`${vn} ${r}`] = await p.evaluate(audit);
-      if (!isNew && h.before && h.before !== h.after && s === 'after') await p.screenshot({ fullPage: true, path: `${OUT}/diff-${vn}-${r.slice(1).replace(/\//g, '_') || 'home'}.jpg`, type: 'jpeg', quality: 60 });
-      if (s === 'after' && vn === 'computer') rep.graph[r] = await p.evaluate(() => [...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname));
+      if (!isNew && h.before && h.before !== h.after && s === 'after') await snap({ fullPage: true, path: `${OUT}/diff-${vn}-${r.slice(1).replace(/\//g, '_') || 'home'}.jpg`, type: 'jpeg', quality: 60 });
+      if (s === 'after') rep.graph[r] = await p.evaluate(() => [...document.querySelectorAll('a[href]')].filter((a) => a.origin === location.origin).map((a) => a.pathname));
     }
     if (!NEW.includes(r)) rep.same[`${vn} ${r}`] = h.before === h.after ? 'same' : h;
   }
@@ -65,6 +65,6 @@ await Promise.all(Object.entries(VP).map(async ([vn, viewport]) => {
     await p.goto(B.after + '/did-you-know'); await p.getByRole('link', { name: '← Home' }).click(); await p.waitForTimeout(900); await p.screenshot({ path: `${OUT}/after-phone-nav-home.png` });
   }
 }));
-writeFileSync(`${OUT}/report.json`, JSON.stringify(rep, null, 1));
+writeFileSync(`${OUT}/report-${process.env.ONLY}.json`, JSON.stringify(rep, null, 1));
 console.log(JSON.stringify(rep.pages, null, 1), rep.errs, Object.entries(rep.same).filter(([, v]) => v !== 'same'));
 await browser.close(); process.exit(0);
