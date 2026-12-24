@@ -123,7 +123,7 @@ describe('ikigai: the ending', () => {
 describe('ikigai: the four parts, and from side hustle to main gig', () => {
   it('shows the four parts in their own words, and leaves the rest plainly open', () => {
     expect(circles(full).map((c) => c.known)).toEqual([true, true, true, false]);
-    expect(circles(full).slice(0, 3).map((c) => c.words).join(' ')).toMatch(/Explaining things.*Their resume.*People going back to work/);
+    expect(circles(full).slice(0, 3).map((c) => c.words).join(' ')).toMatch(/Explaining things.*People come to you for this: Their resume.*People going back to work/);
     expect(circles(none).every((c) => !c.known && c.words.startsWith('Still open.'))).toBe(true);
     for (const a of everyEnding) {
       expect(circles(a)).toHaveLength(4);

@@ -272,7 +272,7 @@ export function circles(a: Answers): Circle[] {
   const open = a.paid === 'thanked' ? 'Still open. People have thanked you, and nobody has paid yet.' : a.paid === 'no' ? 'Still open. Nobody has paid yet, so this is the part to test first.' : 'Still open. This is the part to test first.';
   return [
     part('What you love', short(a.talk.gives, 80), 'Still open. Notice what makes two hours pass this week.'),
-    part('What you are good at', short(a.talk.asked, 80), 'Still open. Ask two people what they would come to you for.'),
+    part('What you are good at', a.talk.asked.trim() ? `People come to you for this: ${short(a.talk.asked, 80)}` : '', 'Still open. Ask two people what they would come to you for.'),
     part('Who needs it', short(a.talk.who, 80), 'Still open. Think of one real person you would like to help.'),
     part('What someone would pay for', paid, open),
   ];

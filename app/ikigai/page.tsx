@@ -282,7 +282,7 @@ export default function IkigaiPage() {
           <p className="mt-2 text-slate-200">Keep your day job while you test it. In one U.S. study, people who started on the side and went full time later were about a third less likely to give it up than people who left a job to start.</p>
           <p className="mt-1 text-xs text-slate-400">Source (2014): <a className="underline" href={DAY_JOB_URL} target="_blank" rel="noopener noreferrer">Raffiee and Feng, as reported by Inc.</a></p>
           <p className="mt-4 font-medium text-white">How many people would it take?</p>
-          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          <div className="mt-2 grid gap-3 sm:grid-cols-2 sm:items-end">
             <label className="block text-sm text-slate-300">What you need each month
               <input inputMode="decimal" autoComplete="off" maxLength={12} value={need} onChange={(e) => setNeed(e.target.value)} className={`${FIELD} mt-1`} placeholder="Your number" />
             </label>
