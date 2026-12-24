@@ -9,10 +9,10 @@ import { useTune } from '@/components/ikigai/use-tune';
 import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
 import { PaiLanding } from '@/components/pai-landing/landing';
-import { lookAt, madeFrom, tone } from '@/lib/ikigai-mood';
+import { answeredFeel, lookAt, tone } from '@/lib/ikigai-mood';
 import { FACTS } from '@/lib/did-you-know';
 import {
-  ASK_A_FRIEND, aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, isChoice, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
+  ASK_A_FRIEND, MAIN_GIG_SIGNS, aiPrompt, circles, echo, firstPost, gigSum, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, isChoice, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
   type Answers, type StepId,
 } from '@/lib/ikigai-path';
 import { EMAIL_RE, REF_KEY, TAGLINE, browserStore, countEvent, isCrisis, readRef, refRetry, refSink } from '@/lib/onboarding';
@@ -20,6 +20,8 @@ import { EMPTY_TALK, MAX_ANSWER, emptyProfile, loadProfile, saveProfile } from '
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 import { saveEmail } from '@/lib/signup';
 
+// Read on 23 Dec 2026. The study: Raffiee and Feng, "Should I Quit My Day Job?", Academy of Management Journal, 2014.
+const DAY_JOB_URL = 'https://www.inc.com/jessica-stillman/should-you-quit-your-day-job-study-says-no.html';
 const GROUP_URL = 'https://www.linkedin.com/groups/41401385/';
 const START: Answers = { talk: { ...EMPTY_TALK }, paid: '', snag: '', show: '', anchor: '' };
 // Nearly solid: the picture behind shows at the edges, never through the words.
@@ -67,6 +69,8 @@ export default function IkigaiPage() {
   const [statement, setStatement] = useState('');
   const [paused, setPaused] = useState(false);
   const [copied, setCopied] = useState('');
+  const [need, setNeed] = useState('');
+  const [each, setEach] = useState('');
   const [email, setEmail] = useState('');
   const [mail, setMail] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
   const heading = useRef<HTMLHeadingElement>(null);
@@ -102,6 +106,7 @@ export default function IkigaiPage() {
   function answer(v: string) {
     const text = v.trim().slice(0, MAX_ANSWER);
     if (isCrisis(text)) { music.stop(); setPaused(true); countEvent(browserStore(), 'crisis_pause'); return; }
+    if (id === 'feel' && !text) music.stop(); // the button goes with the answer, so the sound goes too
     if (trail.length === 1) countEvent(browserStore(), 'ikigai_started');
     const next = put(id, a, text);
     const to = nextStep(id, next);
@@ -140,7 +145,8 @@ export default function IkigaiPage() {
 
   if (!started) return <PaiLanding onStart={() => { moved.current = true; setFromLanding(true); setStarted(true); }} />;
 
-  const musicButton = music.failed ? <p role="status" className="shrink-0 text-sm text-slate-400">No sound here</p> : (
+  // No music, and no word of it, until they have answered the question about it.
+  const musicButton = !answeredFeel(a) ? null : music.failed ? <p role="status" className="shrink-0 text-sm text-slate-400">No sound here</p> : (
     <button type="button" data-testid="music" aria-pressed={music.on} onClick={music.toggle} className="min-h-11 shrink-0 rounded-full border border-slate-600 bg-slate-950/70 px-4 text-sm text-slate-100 hover:border-[var(--ik-accent)]">
       {music.on ? 'Stop the music' : 'Play my music'}
     </button>
@@ -238,13 +244,21 @@ export default function IkigaiPage() {
         <section className={CARD} data-testid="made">
           <h2 className="text-lg font-semibold text-white">What your answers made</h2>
           <IkigaiScene scene={scene} bright className="mt-3 block aspect-[2/1] w-full rounded-lg" />
-          <ul className="mt-3 space-y-1 text-sm text-slate-300">{madeFrom(a).map((t) => <li key={t}>{t}</li>)}</ul>
-          <div className="mt-3">{musicButton}</div>
+          {musicButton && <div className="mt-3">{musicButton}</div>}
         </section>
 
         <section className={CARD}>
-          <label htmlFor="statement" className="block text-lg font-semibold text-white">Your working statement</label>
-          <p className="mt-1 text-sm text-slate-400">The start of your ikigai: what you love, what you are good at, who needs it and what someone would pay for. Change any of it.</p>
+          <h2 className="text-lg font-semibold text-white">The start of your ikigai</h2>
+          <dl className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="circles">
+            {circles(a).map((c) => (
+              <div key={c.name} className={`rounded-lg border p-3 ${c.known ? 'border-[var(--ik-accent)] bg-slate-900' : 'border-dashed border-slate-600'}`}>
+                <dt className="text-sm font-semibold text-[var(--ik-accent)]">{c.name}</dt>
+                <dd className={`mt-1 break-words ${c.known ? 'text-slate-100' : 'text-sm text-slate-300'}`}>{c.words}</dd>
+              </div>
+            ))}
+          </dl>
+          <label htmlFor="statement" className="mt-5 block font-semibold text-white">Your working statement</label>
+          <p className="mt-1 text-sm text-slate-400">What you love, what you are good at, who needs it and what someone would pay for, in one place. Change any of it.</p>
           <textarea id="statement" data-testid="statement" rows={4} maxLength={400} value={statement} onChange={(e) => setStatement(e.target.value)} className={`${FIELD} mt-3`} placeholder="There was too little for a draft. Write one line of your own." />
         </section>
 
@@ -261,6 +275,26 @@ export default function IkigaiPage() {
           <h2 className="text-lg font-semibold text-white">One tiny habit, from today</h2>
           <p className="mt-2 text-lg text-slate-100">{tinyHabit(a)}</p>
           <p className="mt-2 text-sm text-slate-400">The shape comes from BJ Fogg&apos;s book Tiny Habits. If it feels too big, make it smaller.</p>
+        </section>
+
+        <section className={CARD} data-testid="main-gig">
+          <h2 className="text-lg font-semibold text-white">From side hustle to main gig</h2>
+          <p className="mt-2 text-slate-200">Keep your day job while you test it. In one U.S. study, people who started on the side and went full time later were about a third less likely to give it up than people who left a job to start.</p>
+          <p className="mt-1 text-xs text-slate-400">Source (2014): <a className="underline" href={DAY_JOB_URL} target="_blank" rel="noopener noreferrer">Raffiee and Feng, as reported by Inc.</a></p>
+          <p className="mt-4 font-medium text-white">How many people would it take?</p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm text-slate-300">What you need each month
+              <input inputMode="decimal" autoComplete="off" maxLength={12} value={need} onChange={(e) => setNeed(e.target.value)} className={`${FIELD} mt-1`} placeholder="Your number" />
+            </label>
+            <label className="block text-sm text-slate-300">What one person might pay you in a month
+              <input inputMode="decimal" autoComplete="off" maxLength={12} value={each} onChange={(e) => setEach(e.target.value)} className={`${FIELD} mt-1`} placeholder="Your guess" />
+            </label>
+          </div>
+          <p role="status" data-testid="gig-sum" className="mt-3 text-lg text-slate-100">{gigSum(need, each)}</p>
+          <p className="mt-1 text-sm text-slate-400">This only divides your two numbers. It is not a forecast. They stay on this page and are gone when you close it.</p>
+          <p className="mt-4 font-medium text-white">Three signs it is ready for more of your week</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-200">{MAIN_GIG_SIGNS.map((s) => <li key={s}>{s}</li>)}</ul>
+          <p className="mt-2 text-sm text-slate-400">These are rules of thumb, not a promise. Your situation may need more.</p>
         </section>
 
         <section className="space-y-3 rounded-xl border border-[var(--ik-accent)] bg-slate-950/90 p-4">

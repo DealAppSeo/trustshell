@@ -268,6 +268,7 @@ export default function MyPaiPage() {
 
         {phase === 'intro' && (
           <section data-testid="intro" className="mt-4 space-y-4">
+            {(profile.ikigai || Object.values(profile.talk).some((v) => v.trim())) && <p data-testid="answers-here" className="rounded-lg border border-emerald-500/50 bg-slate-900 p-3 text-slate-100">Your interview answers came with you, so you won&apos;t be asked them again. Next, give your AI a name.</p>}
             <p className="text-lg text-slate-300">Make your PAI, answer a few questions one at a time, and leave with one small thing to try. Free. No payment details. Stop any time.</p>
             <ul className="list-disc space-y-1 pl-5 text-sm text-slate-400" data-testid="disclosure">
               <li>Making your PAI asks our engine for a public ID. No name or answer of yours is sent with it.</li>

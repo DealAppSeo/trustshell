@@ -9,7 +9,15 @@ import './pai-landing.css';
  * (next.config.ts), and that page shows this first. The card is a preset sample: the choices made in
  * it are not typed, sent or saved (the page itself still counts the visit, as app/ikigai does). Its last button, and "Start with the short interview" below, open the real
  * interview on the same page through `onStart`, so no link here leads back to this landing.
+ *
+ * Added 23 Dec 2026 for people who arrive from Sean's short videos looking for their ikigai: the first choice in the
+ * card and the "Side hustle to main gig" section. Both open the interview in one tap. The rest is as approved.
  */
+
+// Both read on 23 Dec 2026. Gallup: 32% of U.S. employees engaged (2026 report, data collected in 2025).
+const GALLUP_URL = 'https://www.gallup.com/workplace/704063/state-global-workplace-united-states-country-level-data.aspx';
+const IKIGAI_URL = 'https://www.japan.go.jp/kizuna/_userdata/pdf/2022/spring2022/ikigai_japanese_secret_to_a_joyful_life.pdf';
+const PARTS = ['What you love', 'What you are good at', 'Who needs it', 'What someone would pay for'] as const;
 
 type Plan = { goal: string; question: string; options: [string, string]; steps: [string, string] };
 const PLANS: Plan[] = [
@@ -98,6 +106,9 @@ function Sample({ onStart }: { onStart: () => void }) {
       <>
         <h3 ref={title} tabIndex={-1}>What would you like help with today?</h3>
         <div className="choices">
+          <button type="button" className="choice" data-testid="start-ikigai" onClick={onStart}>
+            <span className="chip"><Ico id="sun" /></span>Turn what I love into my main gig <Arrow />
+          </button>
           {PLANS.map((p, i) => (
             <button key={p.goal} type="button" className="choice" onClick={() => go({ at: 'ask', i })}>
               <span className="chip"><Ico id={GOAL_ICONS[i]} /></span>{p.goal} <Arrow />
@@ -160,6 +171,7 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
           <symbol id="pc-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
           <symbol id="pc-case" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="3" /><path d="M8 7V5q0-2 2-2h4q2 0 2 2v2M2 11q10 6 20 0M12 12v4" /></symbol>
           <symbol id="pc-leaf" viewBox="0 0 24 24"><path d="M12 22v-9Q12 3 22 3q0 10-10 10Zm0 5Q2 18 2 8q10 0 10 10Z" /></symbol>
+          <symbol id="pc-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" /><path d="M12 1.5v3m0 15v3M1.5 12h3m15 0h3M4.6 4.6l2.1 2.1m10.6 10.6 2.1 2.1m0-14.8-2.1 2.1M6.7 17.3l-2.1 2.1" /></symbol>
           <symbol id="pc-book" viewBox="0 0 24 24"><path d="M12 6Q6 2 2 4v15q5-2 10 1 5-3 10-1V4q-4-2-10 2v14" /></symbol>
           <symbol id="pc-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" /></symbol>
           <symbol id="pc-check" viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6ZM8 12l3 3 5-6" /></symbol>
@@ -198,6 +210,27 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
               </div>
             </div>
             <Sample onStart={onStart} />
+          </div>
+        </section>
+
+        <section className="ikigai" id="ikigai" data-testid="ikigai-door">
+          <div className="wrap split">
+            <div className="copy">
+              <div className="label">Side hustle to main gig</div>
+              <h2>Do what you love. <em>Help someone with it.</em></h2>
+              <p>Only about 1 in 3 U.S. employees feel engaged at work. <a href={GALLUP_URL} target="_blank" rel="noopener noreferrer">Gallup, 2026</a></p>
+              <p>If you have an idea you keep putting off, start with about nine short questions. You leave with one side hustle to try and a first step for this week. Keep your day job while you test it.</p>
+              <button type="button" className="btn" data-testid="find-ikigai" onClick={onStart}>Find my ikigai <Arrow /></button>
+              <p className="fine">Free. No sign-up.</p>
+            </div>
+            <div>
+              <ol className="parts">{PARTS.map((t) => <li key={t}>{t}</li>)}</ol>
+              <details>
+                <summary>What does ikigai mean?</summary>
+                <p>It is a Japanese word for what brings value and joy to life. <a href={IKIGAI_URL} target="_blank" rel="noopener noreferrer">Government of Japan, 2022</a></p>
+                <p>These four parts are a popular way to look for it. Nobody has to fill all four on day one.</p>
+              </details>
+            </div>
           </div>
         </section>
 

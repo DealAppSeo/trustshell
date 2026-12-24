@@ -4,7 +4,7 @@
  * better tested than the person said, and no ending promises what anyone will earn.
  */
 import {
-  aiPrompt, echo, firstPost, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, stuckPrompt, tinyHabit, workingStatement,
+  MAIN_GIG_SIGNS, aiPrompt, amount, circles, echo, firstPost, gigSum, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, stepFor, stepsLeft, strength, stuckPrompt, tinyHabit, workingStatement,
   type Anchor, type Answers, type Paid, type Show, type Snag, type StepId,
 } from '../lib/ikigai-path';
 import { bannedIn } from '../lib/onboarding';
@@ -117,6 +117,39 @@ describe('ikigai: the ending', () => {
       expect(laterPath(a)).toHaveLength(4);
       expect(tinyHabit(a)).toMatch(/^After (I|something I) .+, I will .+\. Then I will smile/);
     }
+  });
+});
+
+describe('ikigai: the four parts, and from side hustle to main gig', () => {
+  it('shows the four parts in their own words, and leaves the rest plainly open', () => {
+    expect(circles(full).map((c) => c.known)).toEqual([true, true, true, false]);
+    expect(circles(full).slice(0, 3).map((c) => c.words).join(' ')).toMatch(/Explaining things.*Their resume.*People going back to work/);
+    expect(circles(none).every((c) => !c.known && c.words.startsWith('Still open.'))).toBe(true);
+    for (const a of everyEnding) {
+      expect(circles(a)).toHaveLength(4);
+      expect(circles(a)[3].known).toBe(a.paid === 'yes'); // thanks is not payment
+      expect(circles(a).map((c) => c.words).join(' ')).not.toMatch(/undefined|null|""/);
+    }
+  });
+  it('keeps their own words about being paid', () => {
+    expect(circles({ ...none, own: { paid: 'my aunt gave me twenty bucks' } })[3]).toMatchObject({ known: true });
+    expect(circles({ ...none, own: { paid: 'my aunt gave me twenty bucks' } })[3].words).toMatch(/my aunt gave me twenty bucks/);
+  });
+  it('reads a number the way people type one, and nothing else', () => {
+    expect([amount('3000'), amount('3,000'), amount(' $45.50 '), amount('1,234,567')]).toEqual([3000, 3000, 45.5, 1234567]);
+    for (const bad of ['', '0', '-5', 'lots', '3,00', '1e9', '12 a month', '.', '$']) expect(amount(bad)).toBeNull();
+  });
+  it('only divides their two numbers, rounding up to whole people', () => {
+    expect(gigSum('3000', '')).toBe('');
+    expect(gigSum('', '100')).toBe('');
+    expect(gigSum('3000', '100')).toBe('That is 30 people paying you each month. Start with one.');
+    expect(gigSum('3000', '99')).toMatch(/^That is 31 people .* a lot for one person/);
+    expect(gigSum('50', '100')).toMatch(/^That is 1 person paying/);
+    expect(gigSum('0.3', '0.1')).toMatch(/^That is 3 people/); // not 4: 0.3 / 0.1 is a hair over 3 in floating point
+  });
+  it('gives the signs in the plan as rules of thumb, with no banned word and no amount', () => {
+    expect(planText(full, workingStatement(full))).toMatch(/rules of thumb\):\n- Three people/);
+    expect(bannedIn([...MAIN_GIG_SIGNS, gigSum('3000', '10')].join(' '))).toEqual([]);
   });
 });
 
