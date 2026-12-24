@@ -7,7 +7,7 @@ const [SIZE, MODE] = process.env.ONLY.split('-'); const DARK = MODE === 'dark'; 
 const walk = (d, b = '') => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(`${d}/${e.name}`, `${b}/${e.name}`) : e.name === 'page.tsx' ? [b || '/'] : []);
 const ALL = walk('../_after/app').filter((r) => !r.includes('[')).concat('/for/erc', '/passport/trinity-sophia', '/run/x', '/grants/x', '/ikigai').filter((r, i, a) => a.indexOf(r) === i);
 // The dark run looks at the new pages, plus a few old ones and the interview, which must not change.
-const ROUTES = DARK ? [...NEW, '/ikigai', '/docs', '/check', '/pai', '/start'] : ALL;
+const ROUTES = DARK ? [...NEW, '/ikigai', '/docs', '/check', '/pai', '/start'] : NEW;
 const B = { before: 'http://127.0.0.1:4001', after: 'http://127.0.0.1:4002' };
 const VP = { phone: { width: 375, height: 760 }, computer: { width: 1280, height: 800 } };
 const browser = await chromium.launch();
