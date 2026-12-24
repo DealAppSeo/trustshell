@@ -17,13 +17,13 @@ const LAB = ['start', 'talk', 'test-agent', 'try'].map((step) => `/lab/${step}`)
 
 /** Still on the old black look. This list only gets shorter. */
 export const OLD_DARK_PAGES: readonly string[] = [
-  '/about-me', '/after-create', '/agents', '/belts', '/bind', '/build', '/builders', '/campaign', '/check', '/chess',
+  '/about-me', '/after-create', '/agents', '/belts', '/bind', '/builders', '/campaign', '/check', '/chess',
   '/connect', '/create', '/demo', '/devs', '/docs', '/docs/api-reference', '/docs/getting-started', '/earn-trust',
-  '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/get-pai', '/glossary',
+  '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/glossary',
   '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', '/how-verification', '/inspect',
   ...LAB, '/layers', '/leaderboard', '/market', '/model-card', '/more',
-  '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/professional', '/repid', '/run', '/run/[agentId]',
-  '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trust-medical', '/trustkeys', '/vision', '/wallet',
+  '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/repid', '/run', '/run/[agentId]',
+  '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trust-medical', '/trustkeys', '/wallet',
   '/why', '/why/blame', '/why/cost', '/why/harness',
 ];
 
@@ -33,5 +33,5 @@ export function lookFor(pathname: string): Look {
   return DARK.some((re) => re.test(pathname)) ? 'dark' : 'paper';
 }
 
-/** The color a phone paints its browser bar. */
-export const BROWSER_BAR: Record<Look, string> = { paper: '#fcfaf3', dark: '#0a0a0a' };
+/** The color a phone paints its browser bar. night is the new look with the visitor's dark switch on (lib/theme.ts). */
+export const BROWSER_BAR = { paper: '#fcfaf3', night: '#0c1f1b', dark: '#0a0a0a' } as const;

@@ -149,7 +149,7 @@ html:has(.pai-c) { scroll-padding-top: 22px; }
   .pai-c .shell { width: 31px; height: 31px; }
   .pai-c .pc-header .row { height: 64px; }
   .pai-c .top { display: none; }
-  .pai-c .menu { margin-left: auto; }
+  .pai-c .ts-theme { margin-left: auto; }
   .pai-c .land { height: 560px; top: auto; width: 155%; left: -50%; }
   .pai-c .hero { background: linear-gradient(#fcfaf3 30%, #e6efdf); }
   .pai-c .actions { font-size: 14px; gap: 15px; }
@@ -172,4 +172,50 @@ html:has(.pai-c) { scroll-padding-top: 22px; }
   .pai-c .copy p, .pai-c .vision p { font-size: 17px; }
   .pai-c .intro .actions .btn { padding-inline: 16px; }
   .pai-c .hero .intro { max-width: 480px; margin: auto; }
+}
+
+/* DARK, by the visitor's switch or their device (lib/theme.ts). The same page at night: the colors are app/paper.css's
+   dark set, the button is the cream one from the vision band, and the hills lose their sun and keep a moon. The rules
+   above are untouched, so the approved light page is exactly as it was. */
+:root[data-theme='dark'] .pai-c { color-scheme: dark; background: #0c1f1b; color: #f3f1e7; --ink: #f3f1e7; --green: #8fd0b5; --line: #2a4f46; --paper: #0c1f1b; }
+:root[data-theme='dark'] .pai-c :is(a, button, summary, [tabindex]):focus-visible { outline-color: #f0a56b; }
+:root[data-theme='dark'] .pai-c em { color: #8fd0b5; }
+:root[data-theme='dark'] .pai-c .pc-header { background: #0c1f1b; border-bottom-color: #2a4f46; }
+:root[data-theme='dark'] .pai-c .btn { background: #ffedcc; color: #123e34; }
+:root[data-theme='dark'] .pai-c .btn:hover { background: #f6d39a; }
+:root[data-theme='dark'] .pai-c .hero { background: linear-gradient(103deg, #0c1f1b 25%, #0f2a25 61%, #143a33); }
+:root[data-theme='dark'] .pai-c .label { color: #9dc4b3; }
+:root[data-theme='dark'] .pai-c .intro > p.lede { color: #c3d6cd; }
+:root[data-theme='dark'] .pai-c .card { background: #12302a; border-color: #2a4f46; box-shadow: 0 16px 50px #0006; }
+:root[data-theme='dark'] .pai-c .chip { background: #1f4a40; }
+:root[data-theme='dark'] .pai-c .choice { background: #163a32; border-color: #2a4f46; }
+:root[data-theme='dark'] .pai-c .choice:hover { background: #1d493f; border-color: #6f9a87; }
+:root[data-theme='dark'] .pai-c .choice:nth-child(1) .chip { background: #5a3a26; }
+:root[data-theme='dark'] .pai-c .choice:nth-child(3) .chip { background: #574519; }
+:root[data-theme='dark'] .pai-c .choice:nth-child(4) .chip { background: #2b3f5c; }
+:root[data-theme='dark'] .pai-c .sample { color: #a9c2b8; border-color: #3b6458; }
+:root[data-theme='dark'] .pai-c .step { background: #1a443b; }
+:root[data-theme='dark'] .pai-c .ikigai { background: #1f2a20; }
+:root[data-theme='dark'] .pai-c .parts li, :root[data-theme='dark'] .pai-c .demo { background: #12302a; }
+:root[data-theme='dark'] .pai-c :is(.fine, .copy p, .steps p) { color: #a9c2b8; }
+:root[data-theme='dark'] .pai-c :is(.demo b, .smallcap) { color: #9dc4b3; }
+:root[data-theme='dark'] .pai-c .demo:has(details[open]) mark { background: #6b4a2c; }
+:root[data-theme='dark'] .pai-c .dev { background: #16372f; }
+:root[data-theme='dark'] .pai-c .vision .label { color: #efcb92; }
+:root[data-theme='dark'] .pai-c .vision em { color: #f6d39a; }
+:root[data-theme='dark'] .pai-c .land circle { fill: #efe6cb; }
+:root[data-theme='dark'] .pai-c .land [fill='#c5d8c6'] { fill: #1d443b; }
+:root[data-theme='dark'] .pai-c .land [fill='#a3bfa9'] { fill: #1a3e36; }
+:root[data-theme='dark'] .pai-c .land [fill='#7eaa94'] { fill: #173931; }
+:root[data-theme='dark'] .pai-c .land [fill='#d5dfbd'] { fill: #1c4037; }
+:root[data-theme='dark'] .pai-c .land [fill='#91b49a'] { fill: #18392f; }
+:root[data-theme='dark'] .pai-c .land [fill='#5b8b77'] { fill: #14332b; }
+:root[data-theme='dark'] .pai-c .land [fill='#eed99c'] { fill: #5d5532; }
+:root[data-theme='dark'] .pai-c .land [fill='#315f50'] { fill: #0f2b24; }
+:root[data-theme='dark'] .pai-c .land [fill='#163f36'] { fill: #091a16; }
+:root[data-theme='dark'] .pai-c .land [fill='#406e59'] { fill: #12312a; }
+:root[data-theme='dark'] .pai-c .land [fill='#285744'] { fill: #0e2822; }
+:root[data-theme='dark'] .pai-c .land [fill='#7b9981'] { fill: #12312a; }
+@media (max-width: 720px) {
+  :root[data-theme='dark'] .pai-c .hero { background: linear-gradient(#0c1f1b 30%, #143a33); }
 }

@@ -10,7 +10,11 @@
    A component that also appears on an old dark page keeps its dark classes and adds paper: ones,
    for example "text-slate-300 paper:text-muted".
 
-   The values are the front page's own. tests/look.test.ts fails if the two drift apart, or if a text
+   LIGHT AND DARK. Every color above has a dark value further down, and the visitor's switch (lib/theme.ts,
+   components/theme-switch.tsx) flips them all. A page built from these names gets both without doing anything.
+   A color written by hand gets neither, so add a name here instead.
+
+   The light values are the front page's own. tests/look.test.ts fails if the two drift apart, or if a text
    color drops under 4.5:1 on any surface it is meant for. */
 
 :root:has(> body > header[data-look='paper']) {
@@ -28,6 +32,12 @@
   --focus: #b45620;
   --button: #113f38;
   --button-hover: #226955;
+  --button-ink: #ffffff;
+  --line-strong: #67917b;
+  --warn: #8a4513;
+  --select: #f8e0cf;
+  --thumb: #a3bfa9;
+  --thumb-hover: #7eaa94;
   --tint: #e6efe6;
   --sand: #f5f0e1;
   /* Verdicts: no red and green pair, and none of them is the button's green. */
@@ -36,7 +46,7 @@
   --state-not-checked: #5a6672;
   --state-failed: #a3283c;
   --font-serif-paper: Georgia, serif;
-  scrollbar-color: #a3bfa9 #f5f0e1;
+  scrollbar-color: var(--thumb) var(--sand);
 
   & body {
     background: var(--background);
@@ -52,10 +62,41 @@
   }
   & :is(h1, h2) em { color: var(--accent); font-style: italic; }
   & :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
-  & ::selection { background: #f8e0cf; color: var(--foreground); }
-  & ::-webkit-scrollbar-track { background: #f5f0e1; }
-  & ::-webkit-scrollbar-thumb { background: #a3bfa9; }
-  & ::-webkit-scrollbar-thumb:hover { background: #7eaa94; }
+  & ::selection { background: var(--select); color: var(--foreground); }
+  & ::-webkit-scrollbar-track { background: var(--sand); }
+  & ::-webkit-scrollbar-thumb { background: var(--thumb); }
+  & ::-webkit-scrollbar-thumb:hover { background: var(--thumb-hover); }
+}
+
+/* DARK: the same page at night. The ground is the front page's deep green taken down, never the old black, and the
+   button is the cream one from the front page's own dark band. */
+:root[data-theme='dark']:has(> body > header[data-look='paper']) {
+  color-scheme: dark;
+  --background: #0c1f1b;
+  --foreground: #f3f1e7;
+  --muted: #a9c2b8;
+  --accent: #8fd0b5;
+  --card: #12302a;
+  --card-foreground: #f3f1e7;
+  --border: #2a4f46;
+  --lede: #c3d6cd;
+  --eyebrow: #9dc4b3;
+  --rule: #d98a4b;
+  --focus: #f0a56b;
+  --button: #ffedcc;
+  --button-hover: #f6d39a;
+  --button-ink: #123e34;
+  --line-strong: #6f9a87;
+  --warn: #f3b27a;
+  --tint: #16372f;
+  --sand: #1f2a20;
+  --select: #6b4a2c;
+  --thumb: #3b6458;
+  --thumb-hover: #4f7f70;
+  --state-measured: #7fe0cf;
+  --state-approximate: #a9e6da;
+  --state-not-checked: #b8c6c0;
+  --state-failed: #ffb3bd;
 }
 
 /* Sizes sit in the base layer, so one utility class on a page can still change one of them. */
@@ -86,15 +127,21 @@
   .ts-prose a:not(.ts-btn, .ts-btn-quiet):hover, .ts-link:hover { color: var(--accent); text-decoration-thickness: 2px; }
 
   .ts-btn, .ts-btn-quiet { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 12px 24px; border: 1px solid var(--button); border-radius: 40px; font-size: 16px; font-weight: 600; line-height: 1.25; text-align: center; text-decoration: none; cursor: pointer; }
-  .ts-btn { background: var(--button); color: #fff; }
+  .ts-btn { background: var(--button); color: var(--button-ink); }
   .ts-btn:hover { background: var(--button-hover); border-color: var(--button-hover); }
-  .ts-btn-quiet { background: transparent; color: var(--foreground); border-color: #67917b; }
+  .ts-btn-quiet { background: transparent; color: var(--foreground); border-color: var(--line-strong); }
   .ts-btn-quiet:hover { background: var(--tint); }
   .ts-btn:disabled, .ts-btn-quiet:disabled { opacity: 0.5; cursor: default; }
 
   .ts-card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: clamp(18px, 2.6vw, 30px); }
   .ts-tint { background: var(--tint); border-radius: 20px; padding: clamp(20px, 3vw, 36px); }
   .ts-sand { background: var(--sand); border-radius: 20px; padding: clamp(20px, 3vw, 36px); }
+
+  /* The light and dark switch, here and on the front page. */
+  .ts-theme { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+  .ts-theme:hover { background: rgb(103 145 123 / 0.22); }
+  .ts-theme .sun, :root[data-theme='dark'] .ts-theme .moon { display: none; }
+  :root[data-theme='dark'] .ts-theme .sun { display: inline; }
 
   /* Commands and program output: the front page's deep green, with its own light text and verdicts, so
      text-foreground, text-muted and var(--state-*) stay readable inside it. */

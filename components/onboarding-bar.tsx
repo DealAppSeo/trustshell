@@ -47,6 +47,6 @@ export function OnboardingBar({ step, of, onBack }: { step?: number; of?: number
   );
 }
 
-export const BTN_MAIN = 'block w-full min-h-12 rounded-lg bg-amber-500 px-5 py-3 text-center text-base font-semibold text-slate-950 disabled:opacity-50 paper:rounded-[40px] paper:bg-(--button) paper:text-white paper:hover:bg-(--button-hover)';
-export const BTN_QUIET = 'block w-full min-h-12 rounded-lg border border-slate-600 px-5 py-3 text-center text-base font-medium text-slate-100 disabled:opacity-50 paper:rounded-[40px] paper:border-[#67917b] paper:font-semibold paper:text-foreground paper:hover:bg-(--tint)';
-export const FIELD = 'w-full min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/60 paper:border-[#67917b] paper:bg-card paper:text-foreground paper:placeholder:text-muted';
+export const BTN_MAIN = 'block w-full min-h-12 rounded-lg bg-amber-500 px-5 py-3 text-center text-base font-semibold text-slate-950 disabled:opacity-50 paper:rounded-[40px] paper:bg-(--button) paper:text-(--button-ink) paper:hover:bg-(--button-hover)';
+export const BTN_QUIET = 'block w-full min-h-12 rounded-lg border border-slate-600 px-5 py-3 text-center text-base font-medium text-slate-100 disabled:opacity-50 paper:rounded-[40px] paper:border-(--line-strong) paper:font-semibold paper:text-foreground paper:hover:bg-(--tint)';
+export const FIELD = 'w-full min-h-11 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/60 paper:border-(--line-strong) paper:bg-card paper:text-foreground paper:placeholder:text-muted';

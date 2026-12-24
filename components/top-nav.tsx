@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { ShellMark } from '@/components/shell-mark';
+import { ThemeSwitch, useTheme } from '@/components/theme-switch';
 import { linksForLanding } from '@/lib/landing-nav';
 import { BROWSER_BAR, lookFor } from '@/lib/look';
 
@@ -40,11 +41,19 @@ export function TopNav() {
   const isActive = (href: string) => !href.includes('#') && (under(href) || (href === '/pai' && AGENT_PATH.some(under)));
   const links = linksForLanding(pathname, NAV_LINKS);
   const look = lookFor(pathname);
+  const theme = useTheme();
 
   return (
     <>
     {/* React moves this into <head>, so the phone's browser bar matches the page. */}
-    <meta name="theme-color" content={BROWSER_BAR[look]} />
+    {look === 'dark' ? (
+      <meta name="theme-color" content={BROWSER_BAR.dark} />
+    ) : (
+      <>
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={theme === 'dark' ? BROWSER_BAR.night : BROWSER_BAR.paper} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={theme === 'light' ? BROWSER_BAR.paper : BROWSER_BAR.night} />
+      </>
+    )}
     {/* data-look is what app/paper.css reads: it decides the look of the whole page, not only of this bar. */}
     <header data-look={look} className="sticky top-0 z-40 border-b border-[#1e293b] bg-[#0a0f1a]/90 backdrop-blur supports-[backdrop-filter]:bg-[#0a0f1a]/70 paper:border-border paper:bg-background/95">
       <nav className="max-w-6xl mx-auto flex items-center justify-between px-4 h-14 paper:h-16 paper:md:h-[76px]">
@@ -54,12 +63,14 @@ export function TopNav() {
           TrustShell
         </a>
 
+        <div className="flex items-center gap-1">
         <div className={focused ? 'hidden' : 'hidden md:flex items-center gap-1'}>
           {links.map((l) => (
             <NavLink key={l.href} href={l.href} label={l.label} active={isActive(l.href)} />
           ))}
         </div>
 
+        {look === 'paper' && <ThemeSwitch className="text-foreground" />}
         <button
           type="button"
           aria-label="Toggle navigation"
@@ -71,6 +82,7 @@ export function TopNav() {
             {open ? <path d="M18 6L6 18M6 6l12 12" strokeLinecap="round" /> : <path d="M3 6h18M3 12h18M3 18h18" strokeLinecap="round" />}
           </svg>
         </button>
+        </div>
       </nav>
 
       {open && (

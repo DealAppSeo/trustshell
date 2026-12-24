@@ -43,23 +43,23 @@ interface StateStyle {
 const STATE_STYLE: Record<TrustState, StateStyle> = {
   MEASURED: {
     label: 'Measured',
-    className: 'border-[#2dd4bf]/45 text-[#5eead4] bg-[#2dd4bf]/8',
+    className: 'border-[#2dd4bf]/45 text-[#5eead4] bg-[#2dd4bf]/8 paper:border-(--state-measured) paper:bg-transparent paper:text-(--state-measured)',
     dashed: false,
   },
   APPROXIMATE: {
     label: 'Measured (approximation)',
-    className: 'border-[#2dd4bf]/30 text-[#99f6e4]/85 bg-transparent',
+    className: 'border-[#2dd4bf]/30 text-[#99f6e4]/85 bg-transparent paper:border-(--state-approximate) paper:bg-transparent paper:text-(--state-approximate)',
     dashed: true,
   },
   NOT_CHECKED: {
     // Deliberately achromatic. An absence of measurement is not a warning.
     label: 'Not checked',
-    className: 'border-[#8b97a8]/45 text-[#a8b3c2] bg-transparent',
+    className: 'border-[#8b97a8]/45 text-[#a8b3c2] bg-transparent paper:border-(--state-not-checked) paper:bg-transparent paper:text-(--state-not-checked)',
     dashed: true,
   },
   FAILED: {
     label: 'Failed',
-    className: 'border-[#fb7185]/50 text-[#fda4af] bg-[#fb7185]/8',
+    className: 'border-[#fb7185]/50 text-[#fda4af] bg-[#fb7185]/8 paper:border-(--state-failed) paper:bg-transparent paper:text-(--state-failed)',
     dashed: false,
   },
 };
@@ -125,7 +125,7 @@ export function TrustBadge(props: TrustBadgeProps) {
   return (
     <span className={`inline-flex flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
       <span
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium tracking-wide ${
+        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium tracking-wide paper:text-xs ${
           style.dashed ? 'border-dashed' : ''
         } ${style.className}`}
       >
@@ -135,9 +135,9 @@ export function TrustBadge(props: TrustBadgeProps) {
 
       {/* The caveat is not decoration — APPROXIMATE is meaningless without it. */}
       {state === 'APPROXIMATE' && (
-        <span className="text-[11px] leading-snug text-[#8b97a8]">{props.caveat}</span>
+        <span className="text-[11px] leading-snug text-[#8b97a8] paper:text-xs paper:text-muted">{props.caveat}</span>
       )}
-      {detail && <span className="text-[11px] leading-snug text-[#8b97a8]">{detail}</span>}
+      {detail && <span className="text-[11px] leading-snug text-[#8b97a8] paper:text-xs paper:text-muted">{detail}</span>}
     </span>
   );
 }

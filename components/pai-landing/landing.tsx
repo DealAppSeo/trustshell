@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { ThemeSwitch } from '@/components/theme-switch';
 import './pai-landing.css';
 
 /**
@@ -189,6 +190,7 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
             <a href="#vision">Our vision</a>
           </nav>
           <a className="btn top" href="#sample">Try a sample <Arrow /></a>
+          <ThemeSwitch />
           <button ref={menu} type="button" className="menu" aria-label="Menu" aria-expanded={open} aria-controls="pc-nav" onClick={() => setOpen((v) => !v)}>
             <svg className="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 5h20M2 12h20M2 19h20" /></svg>
           </button>

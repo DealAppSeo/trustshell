@@ -20,7 +20,8 @@ const isRedirect = (src: string) => /\b(permanentRedirect|redirect)\(/.test(src)
 const paper = read('app/paper.css');
 const tokens = (block: string): Record<string, string> =>
   Object.fromEntries([...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{3,6})\b/g)].map((m) => [m[1], m[2]!]));
-const T = tokens(paper.slice(0, paper.indexOf('@layer base')));
+const T = tokens(paper.slice(0, paper.indexOf('/* DARK:')));
+const NIGHT = tokens(paper.slice(paper.indexOf('/* DARK:'), paper.indexOf('@layer base')));
 const CODE = tokens(paper.slice(paper.indexOf('.ts-code {')));
 
 function contrast(a: string, b: string): number {
@@ -44,7 +45,7 @@ describe('which look a page wears', () => {
   });
 
   it('the listed old pages stay dark, dynamic ones included', () => {
-    for (const p of ['/build', '/docs', '/docs/api-reference', '/passport', '/passport/trinity-sophia', '/for/erc', '/']) {
+    for (const p of ['/check', '/docs', '/docs/api-reference', '/passport', '/passport/trinity-sophia', '/for/erc', '/']) {
       expect([p, lookFor(p)]).toEqual([p, 'dark']);
     }
     expect(lookFor('/passport/a/b')).toBe('paper');
@@ -76,19 +77,24 @@ describe('which look a page wears', () => {
 
 describe('the style sheet is the front page, not a second opinion', () => {
   it('shares its paper, ink, green, line and button colors', () => {
-    const front = tokens(read('components/pai-landing/pai-landing.css'));
-    expect([T.background, T.foreground, T.accent, T.border]).toEqual([front.paper, front.ink, front.green, front.line]);
-    expect(T.button).toBe(front.ink);
+    const [day, night] = read('components/pai-landing/pai-landing.css').split('/* DARK,').map(tokens);
+    expect([T.background, T.foreground, T.accent, T.border]).toEqual([day!.paper, day!.ink, day!.green, day!.line]);
+    expect([NIGHT.background, NIGHT.foreground, NIGHT.accent, NIGHT.border]).toEqual([night!.paper, night!.ink, night!.green, night!.line]);
+    expect(T.button).toBe(day!.ink);
     expect(read('components/pai-landing/pai-landing.css')).toContain(`.pai-c .btn:hover { background: ${T['button-hover']}; }`);
   });
 
   it('every text color is readable (4.5:1) on every surface it is meant for', () => {
     const low: string[] = [];
+    expect(Object.keys(NIGHT).sort()).toEqual(Object.keys(T).sort()); // every color has a dark value, and no dark one is left over
     const check = (name: string, a: string | undefined, b: string | undefined) => { const r = contrast(a!, b!); if (!(r >= 4.5)) low.push(`${name} ${r.toFixed(2)}`); };
-    for (const surface of ['background', 'card', 'tint', 'sand']) {
-      for (const text of ['foreground', 'muted', 'accent', 'lede', 'eyebrow', 'state-measured', 'state-approximate', 'state-not-checked', 'state-failed']) check(`${text} on ${surface}`, T[text], T[surface]);
+    for (const [mode, set] of [['light', T], ['dark', NIGHT]] as const) {
+      for (const surface of ['background', 'card', 'tint', 'sand']) {
+        for (const text of ['foreground', 'muted', 'accent', 'lede', 'eyebrow', 'warn', 'state-measured', 'state-approximate', 'state-not-checked', 'state-failed']) check(`${mode} ${text} on ${surface}`, set[text], set[surface]);
+      }
+      for (const bg of ['button', 'button-hover']) check(`${mode} ${bg}`, set['button-ink'], set[bg]);
+      check(`${mode} selected text`, set.foreground, set.select);
     }
-    for (const bg of [T.button, T['button-hover']]) check('button', '#ffffff', bg);
     for (const text of ['foreground', 'muted', 'accent', 'state-measured', 'state-approximate', 'state-not-checked', 'state-failed']) check(`${text} in ts-code`, CODE[text], '#103e36');
     expect(low).toEqual([]);
   });
