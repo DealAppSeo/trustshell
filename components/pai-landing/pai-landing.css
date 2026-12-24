@@ -36,6 +36,7 @@ html:has(.pai-c) { scroll-padding-top: 22px; }
 .pai-c .btn:hover { background: #226955; }
 .pai-c .top { padding: 11px 21px; }
 .pai-c .menu { display: none; }
+.pai-c .pc-end { display: flex; align-items: center; gap: 12px; }
 .pai-c .hero { isolation: isolate; position: relative; overflow: hidden; background: linear-gradient(103deg, #fcfaf3 25%, #f5f6e9 61%, #e2eee5); }
 .pai-c .land { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
 .pai-c .hero .wrap { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 5%; padding: 84px 0 120px; }
@@ -127,7 +128,7 @@ html:has(.pai-c) { scroll-padding-top: 22px; }
   .pai-c .pc-nav.open { display: grid; }
   .pai-c .pc-nav a { font-size: 17px; padding: 5px; min-height: 44px; display: flex; align-items: center; }
   .pai-c .menu { display: block; background: none; border: 0; padding: 10px; min-width: 44px; min-height: 44px; }
-  .pai-c .top { margin-left: auto; }
+  .pai-c .pc-end { margin-left: auto; }
   .pai-c .row { gap: 9px; }
   .pai-c .pc-header .row { height: 70px; }
   .pai-c .split { grid-template-columns: 1fr; gap: 30px; padding: 52px 0; }
@@ -149,7 +150,6 @@ html:has(.pai-c) { scroll-padding-top: 22px; }
   .pai-c .shell { width: 31px; height: 31px; }
   .pai-c .pc-header .row { height: 64px; }
   .pai-c .top { display: none; }
-  .pai-c .ts-theme { margin-left: auto; }
   .pai-c .land { height: 560px; top: auto; width: 155%; left: -50%; }
   .pai-c .hero { background: linear-gradient(#fcfaf3 30%, #e6efdf); }
   .pai-c .actions { font-size: 14px; gap: 15px; }

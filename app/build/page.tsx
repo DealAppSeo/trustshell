@@ -230,7 +230,7 @@ const RECIPES = [
 const SPEND_SCRIPT = SPEND.filter(([tone]) => tone === 'out').map(([, line]) => line).join('\n');
 
 const sectionClass = 'scroll-mt-24 border-t border-border pt-14 mt-16 grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start';
-const h2Class = 'text-[clamp(28px,3vw,38px)]';
+const h2Class = 'text-[clamp(28px,3vw,38px)] text-foreground';
 const proseClass = 'space-y-4 text-base sm:text-lg leading-relaxed text-muted max-w-prose';
 const statusLink = (
   <a href="#status" className="ts-link">
@@ -244,7 +244,7 @@ export default function BuildPage() {
       <div className="ts-wrap">
         <section className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
           <div className="space-y-6 lg:col-start-1 lg:row-start-1">
-            <h1 className="text-[clamp(38px,4.3vw,58px)]">
+            <h1 className="text-[clamp(38px,4.3vw,58px)] text-foreground">
               Your AI says the job is done. TrustShell checks the evidence.
             </h1>
             <p className="ts-lede max-w-prose">

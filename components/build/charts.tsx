@@ -233,8 +233,8 @@ export function TradesBar() {
   const o = ledger.owner_distinct;
   const parts = [
     { n: o.counts.distinct_strong, label: 'Different owners, proven', fill: 'bg-(--state-measured)' },
-    { n: o.counts.distinct_administrative, label: 'Different owners in our records, unsigned', fill: 'bg-(--line-strong)' },
-    { n: o.counts.same_strong + o.counts.same_administrative, label: 'Same owner', fill: 'bg-(--rule)' },
+    { n: o.counts.distinct_administrative, label: 'Different owners in our records, unsigned', fill: 'bg-accent' },
+    { n: o.counts.same_strong + o.counts.same_administrative, label: 'Same owner', fill: 'bg-(--line-strong)' },
     { n: o.counts.unknown_none, label: 'Unknown', fill: 'border-2 border-dashed border-(--state-not-checked)' },
   ];
   return (
