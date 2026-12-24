@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ['test:ikigai-walk']
+        suite: ['test:ikigai-walk', 'test:onboarding-walk']
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -22,7 +22,7 @@ jobs:
           npx playwright install --with-deps chromium
       - run: npm run ${{ matrix.suite }}
         env: { SHOTS: shots }
-      - if: ${{ always() }}
+      - if: ${{ always() && matrix.suite == 'test:ikigai-walk' }}
         run: |
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
           git add -f shots && git commit -qm "chore: pictures from the walk" && git push origin HEAD:claude/ikigai-video-door-shots
