@@ -67,7 +67,7 @@ await Promise.all(Object.entries(VP).filter(([n]) => n === SIZE).map(async ([vn,
     const seen = p.locator('[data-testid=theme-switch]:visible');
     for (const r of ['/', '/mission', '/build', '/docs', '/ikigai']) { await p.goto(B.after + r); await p.waitForTimeout(500); T[`switches on ${r}`] = await seen.count(); }
     await p.goto(B.after + '/mission'); await p.waitForTimeout(500); T.start = await at();
-    await seen.click(); T.pressed = await at(); await p.reload(); await p.waitForTimeout(400); T.reloaded = await at();
+    await seen.click(); await p.waitForTimeout(250); T.pressed = await at(); await p.screenshot({ path: `${OUT}/after-${process.env.ONLY}-pressed.png` }); await p.reload(); await p.waitForTimeout(400); T.reloaded = await at();
     await p.goto(B.after + '/'); await p.waitForTimeout(400); T.front = await at(); T.frontBg = await p.evaluate(() => getComputedStyle(document.querySelector('.pai-c')).backgroundColor);
     await p.emulateMedia({ colorScheme: DARK ? 'light' : 'dark' }); await p.waitForTimeout(200); T.deviceFlippedAfterChoice = await at();
     await seen.focus(); await p.keyboard.press('Space'); T.keyboard = await at(); T.box = await seen.boundingBox();
