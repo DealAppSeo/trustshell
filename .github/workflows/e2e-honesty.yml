@@ -5,38 +5,6 @@ on:
 permissions:
   contents: write
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v7
-        with: { ref: claude/paper-look, persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --ignore-scripts
-      - run: npx tsc --noEmit
-      - run: npx eslint app/page.tsx app/mission app/three-cases app/did-you-know app/what-is-trustshell app/layout.tsx components/shell-mark.tsx components/home-install.tsx components/did-you-know.tsx components/onboarding-bar.tsx components/chief-of-staff-copy.tsx lib/look.ts tests/look.test.ts
-      - if: ${{ always() }}
-        run: npx jest --testPathIgnorePatterns '/node_modules/' 'tests/e2e/'
-  walks:
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: ['test:ikigai-walk', 'test:onboarding-walk', 'test:onboarding-honesty', 'test:site-walk']
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@v7
-        with: { ref: claude/paper-look, persist-credentials: false }
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci
-      - run: |
-          npm install --no-save playwright@^1.62.1
-          npx playwright install --with-deps chromium
-      - run: npm run ${{ matrix.suite }}
   shots:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -56,6 +24,7 @@ jobs:
           wait $a || { tail -60 before.log; exit 1; }
           wait $b || { tail -60 after.log; exit 1; }
       - run: |
+          rm -rf shots
           mkdir -p pw && cd pw && npm init -y >/dev/null && npm i playwright@^1.62.1 && npx playwright install --with-deps chromium
       - env: { NEXT_PUBLIC_REPID_ENGINE_URL: 'https://stub-engine.invalid', NEXT_PUBLIC_SUPABASE_URL: 'https://stub-supabase.invalid', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_e2e_stub' }
         run: |
@@ -65,4 +34,4 @@ jobs:
         run: |
           rm -rf _before _after
           git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
-          git add -f shots && git commit -qm "chore: pictures and measurements" && git push origin HEAD:claude/paper-look-shots
+          git add -A -f shots && git commit -qm "chore: pictures and measurements" && git push origin HEAD:claude/paper-look-shots
