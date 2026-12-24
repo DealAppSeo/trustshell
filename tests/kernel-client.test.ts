@@ -351,6 +351,30 @@ describe('kernelDecide: only a clean ALLOW, bound to this request, is a yes', ()
     }
   });
 
+  // With KERNEL_LEDGER_BACKEND=supabase the engine RESERVES an allowed spend and answers with the ledger row
+  // as `receipt`, no `receipt_preview` (repid-engine gate.ts reserveDecision). The budget is already spent then.
+  const reserved = async (input: KernelCallInput, mutate?: (r: any) => void) => {
+    const { receipt_preview, ...rest } = await allowAnswer(input, (r) => { r.header.prev_hash = `0x${'a'.repeat(64)}`; r.header.prev_receipt_id = '00000000-0000-4000-8000-000000000000'; mutate?.(r); });
+    return { ...rest, persisted: true, runnable: false, receipt: receipt_preview };
+  };
+
+  it('a RESERVED spend (persisted, answered as `receipt`) → allowed, with that receipt', async () => {
+    const input = callInput();
+    const answer = await reserved(input);
+    const out = await kernelDecide(input, { fetch: (async () => json(200, answer)) as unknown as typeof fetch });
+    expect(out).toMatchObject({ allowed: true, verdict: 'ALLOW', receipt: answer.receipt });
+  });
+
+  it('...and is held to the same binding: another amount, or a `receipt` that was not persisted → REFUSE', async () => {
+    const input = callInput();
+    const other = await reserved(input, (r) => { r.request.amount_raw = '10001'; });
+    const unsaved = { ...(await reserved(input)), persisted: false };
+    for (const answer of [other, unsaved]) {
+      const out = await kernelDecide(input, { fetch: (async () => json(200, answer)) as unknown as typeof fetch });
+      expect(out).toMatchObject({ allowed: false, source: 'client', reasons: [{ code: 'allow_not_bound_to_request' }] });
+    }
+  });
+
   it('sends the hash, the stated fields and nothing else — the arguments never leave', async () => {
     const input = callInput({ args: { resource: 'https://example.invalid/paid', secret_note: 'do not transmit' } });
     const f = fakeFetch(async () => json(200, await allowAnswer(input)));
