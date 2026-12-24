@@ -1,0 +1,715 @@
+{
+ "pages": {
+  "phone /what-is-trustshell": {
+   "low": [],
+   "small": [],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "1"
+  },
+  "phone /developers": {
+   "low": [],
+   "small": [
+    "12px Open source CLI · Apache-2.0 · free, no ",
+    "11px CONTRADICTED",
+    "11px CONTRADICTED",
+    "11px SUPPORTED",
+    "11px NOT CHECKED"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "1222"
+  },
+  "phone /three-cases": {
+   "low": [],
+   "small": [],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "1233322222"
+  },
+  "phone /mission": {
+   "low": [],
+   "small": [
+    "12px Mission",
+    "12px Help shape the Reputation Formula"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "122222222"
+  },
+  "phone /did-you-know": {
+   "low": [],
+   "small": [],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "1"
+  },
+  "phone /build": {
+   "low": [],
+   "small": [
+    "12px Contradicted",
+    "12px 9e523645b361f705af4d5f5b0c1223a2378bba12",
+    "12.88px @hyperdag/trustshell@latest",
+    "12.88px @hyperdag/trustshell",
+    "12px Supported",
+    "12px Supported",
+    "12px Not checked",
+    "12px Contradicted",
+    "12px Supported",
+    "12px Measured",
+    "12px Not checked",
+    "12px Measured",
+    "12px Measured",
+    "12px Not checked",
+    "12px Not checked",
+    "12.88px RUN",
+    "12.88px card.md",
+    "12.88px record.json"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "12222222"
+  },
+  "phone /build scrolled": {
+   "low": [],
+   "small": [
+    "12px Contradicted",
+    "12px 9e523645b361f705af4d5f5b0c1223a2378bba12",
+    "12.88px @hyperdag/trustshell@latest",
+    "12.88px @hyperdag/trustshell",
+    "12px Supported",
+    "12px Supported",
+    "12px Not checked",
+    "12px Contradicted",
+    "12px Supported",
+    "12px Measured",
+    "12px Not checked",
+    "12px Measured",
+    "12px Measured",
+    "12px Not checked",
+    "12px Not checked",
+    "12.88px RUN",
+    "12.88px card.md",
+    "12.88px record.json"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "12222222"
+  },
+  "phone /get-pai": {
+   "low": [],
+   "small": [],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "122"
+  },
+  "phone /professional": {
+   "low": [],
+   "small": [],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "1"
+  },
+  "phone /vision": {
+   "low": [],
+   "small": [
+    "12px The vision",
+    "12px Shipped",
+    "12px Shipped",
+    "12px Star centre",
+    "12px Direction",
+    "12px Direction",
+    "12px Direction",
+    "12px Direction",
+    "12px Direction",
+    "12px Go deeper"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "122233333332"
+  },
+  "phone /": {
+   "low": [],
+   "small": [
+    "11px Built around you",
+    "12px Interactive sample",
+    "12px Preset examples · Your choices here are ",
+    "11px Side hustle to main gig",
+    "11px For business",
+    "12px Your notes",
+    "12px AI draft",
+    "12px For developers",
+    "11px Our vision"
+   ],
+   "taps": [
+    [
+     32,
+     "What does ikigai mean?"
+    ],
+    [
+     32,
+     "Show me what changed"
+    ],
+    [
+     26.34375,
+     "Start with the short interview"
+    ]
+   ],
+   "overflow": 0,
+   "wide": [
+    "svg.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]"
+   ],
+   "h1": "Georgia, serif",
+   "bg": "rgb(10, 10, 10)",
+   "theme": [
+    "#0a0a0a"
+   ],
+   "headings": "132233332"
+  },
+  "phone / opened": {
+   "low": [],
+   "small": [
+    "11px Built around you",
+    "12px Interactive sample",
+    "12px Preset examples · Your choices here are ",
+    "11px Side hustle to main gig",
+    "11px For business",
+    "12px Your notes",
+    "12px AI draft",
+    "12px For developers",
+    "11px Our vision"
+   ],
+   "taps": [
+    [
+     32,
+     "What does ikigai mean?"
+    ],
+    [
+     32,
+     "Show me what changed"
+    ],
+    [
+     26.34375,
+     "Start with the short interview"
+    ]
+   ],
+   "overflow": 0,
+   "wide": [
+    "svg.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]",
+    "path.[object SVGAnimatedString]"
+   ],
+   "h1": "Georgia, serif",
+   "bg": "rgb(10, 10, 10)",
+   "theme": [
+    "#0a0a0a"
+   ],
+   "headings": "132233332"
+  },
+  "phone /no-such-page": {
+   "low": [],
+   "small": [],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "12"
+  },
+  "768 /mission": {
+   "low": [],
+   "small": [
+    "12px Mission",
+    "12px Help shape the Reputation Formula"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "122222222"
+  },
+  "768 /": {
+   "low": [],
+   "small": [
+    "12px Built around you",
+    "12px Interactive sample",
+    "12px Side hustle to main gig",
+    "12px For business",
+    "12px Your notes",
+    "12px AI draft",
+    "12px For developers",
+    "12px Our vision"
+   ],
+   "taps": [
+    [
+     32,
+     "What does ikigai mean?"
+    ],
+    [
+     32,
+     "Show me what changed"
+    ]
+   ],
+   "overflow": 0,
+   "wide": [
+    "use.[object SVGAnimatedString]",
+    "use.[object SVGAnimatedString]"
+   ],
+   "h1": "Georgia, serif",
+   "bg": "rgb(10, 10, 10)",
+   "theme": [
+    "#0a0a0a"
+   ],
+   "headings": "132233332"
+  },
+  "768 /build": {
+   "low": [],
+   "small": [
+    "12px Contradicted",
+    "12px 9e523645b361f705af4d5f5b0c1223a2378bba12",
+    "12.88px @hyperdag/trustshell@latest",
+    "12.88px @hyperdag/trustshell",
+    "12px Supported",
+    "12px Supported",
+    "12px Not checked",
+    "12px Contradicted",
+    "12px Supported",
+    "12px Measured",
+    "12px Not checked",
+    "12px Measured",
+    "12px Measured",
+    "12px Not checked",
+    "12px Not checked",
+    "12.88px RUN",
+    "12.88px card.md",
+    "12.88px record.json"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "12222222"
+  },
+  "phone mcp tab": {
+   "low": [],
+   "small": [
+    "12px Open source CLI · Apache-2.0 · free, no ",
+    "11px CONTRADICTED",
+    "11px CONTRADICTED",
+    "11px SUPPORTED",
+    "11px NOT CHECKED"
+   ],
+   "taps": [],
+   "overflow": 0,
+   "wide": [],
+   "h1": "Georgia, serif",
+   "bg": "rgb(12, 31, 27)",
+   "theme": [
+    "#0c1f1b",
+    "#0c1f1b"
+   ],
+   "headings": "1222"
+  }
+ },
+ "same": {
+  "phone /ikigai": "same",
+  "phone /docs": "same",
+  "phone /check": "same",
+  "phone /pai": "same",
+  "phone /start": "same",
+  "phone /no-such-page": {
+   "before": "c15907531608",
+   "after": "a9647e739f22"
+  }
+ },
+ "errs": {},
+ "graph": {
+  "/what-is-trustshell": [
+   "/what-is-trustshell",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/what-is-trustshell",
+   "/get-pai",
+   "/developers",
+   "/build",
+   "/privacy.html"
+  ],
+  "/developers": [
+   "/developers",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/three-cases",
+   "/developers",
+   "/lab/start",
+   "/developers",
+   "/docs",
+   "/build",
+   "/privacy.html"
+  ],
+  "/three-cases": [
+   "/three-cases",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/three-cases",
+   "/three-cases",
+   "/three-cases",
+   "/build",
+   "/privacy.html"
+  ],
+  "/mission": [
+   "/mission",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/glossary",
+   "/glossary",
+   "/leaderboard",
+   "/how-verification",
+   "/docs/getting-started",
+   "/agents",
+   "/earned-trust",
+   "/build",
+   "/privacy.html"
+  ],
+  "/did-you-know": [
+   "/did-you-know",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/",
+   "/build",
+   "/privacy.html"
+  ],
+  "/build": [
+   "/build",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/inspect",
+   "/samples/inspect-39619591025/card.html",
+   "/samples/inspect-39619591025/record.json",
+   "/build",
+   "/build",
+   "/build",
+   "/build",
+   "/build",
+   "/build",
+   "/build",
+   "/samples/inspect-39619591025/card.html",
+   "/build",
+   "/build",
+   "/build",
+   "/inspect",
+   "/build",
+   "/privacy.html"
+  ],
+  "/get-pai": [
+   "/get-pai",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/what-is-trustshell",
+   "/my-pai",
+   "/professional",
+   "/pai",
+   "/build",
+   "/privacy.html"
+  ],
+  "/professional": [
+   "/professional",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/what-is-trustshell",
+   "/build",
+   "/privacy.html"
+  ],
+  "/vision": [
+   "/vision",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/start",
+   "/how-verification",
+   "/market",
+   "/trust-medical",
+   "/check",
+   "/how-verification",
+   "/layers",
+   "/trust-harness",
+   "/mission",
+   "/repid",
+   "/",
+   "/build",
+   "/privacy.html"
+  ],
+  "/": [
+   "/",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/",
+   "/",
+   "/",
+   "/",
+   "/",
+   "/",
+   "/",
+   "/",
+   "/three-cases",
+   "/developers",
+   "/build",
+   "/",
+   "/what-is-trustshell",
+   "/privacy.html",
+   "/build",
+   "/privacy.html"
+  ],
+  "/ikigai": [
+   "/ikigai",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/what-is-trustshell",
+   "/developers",
+   "/did-you-know",
+   "/build",
+   "/privacy.html"
+  ],
+  "/docs": [
+   "/docs",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/docs/getting-started",
+   "/docs/api-reference",
+   "/model-card",
+   "/hal-receipt",
+   "/repid",
+   "/build",
+   "/privacy.html"
+  ],
+  "/check": [
+   "/check",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/privacy.html",
+   "/agents",
+   "/build",
+   "/privacy.html"
+  ],
+  "/pai": [
+   "/pai",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/bind",
+   "/faucet",
+   "/stake",
+   "/spend",
+   "/leaderboard",
+   "/build",
+   "/privacy.html"
+  ],
+  "/start": [
+   "/start",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/build",
+   "/privacy.html"
+  ],
+  "/no-such-page": [
+   "/no-such-page",
+   "/",
+   "/developers",
+   "/developers",
+   "/docs",
+   "/build",
+   "/privacy.html"
+  ]
+ },
+ "theme": {
+  "switches on /": 1,
+  "switches on /mission": 1,
+  "switches on /build": 1,
+  "switches on /docs": 0,
+  "switches on /ikigai": 0,
+  "start": [
+   "dark",
+   null,
+   "rgb(12, 31, 27)",
+   "true",
+   "#0c1f1b,#0c1f1b"
+  ],
+  "pressed": [
+   "light",
+   "light",
+   "rgb(12, 31, 27)",
+   "false",
+   "#fcfaf3,#fcfaf3"
+  ],
+  "reloaded": [
+   "light",
+   "light",
+   "rgb(252, 250, 243)",
+   "false",
+   "#fcfaf3,#fcfaf3"
+  ],
+  "front": [
+   "light",
+   "light",
+   "rgb(10, 10, 10)",
+   "false",
+   "#0a0a0a"
+  ],
+  "frontBg": "rgb(252, 250, 243)",
+  "deviceFlippedAfterChoice": [
+   "light",
+   "light",
+   "rgb(10, 10, 10)",
+   "false",
+   "#0a0a0a"
+  ],
+  "keyboard": [
+   "dark",
+   "dark",
+   "rgb(10, 10, 10)",
+   "true",
+   "#0a0a0a"
+  ],
+  "box": {
+   "x": 257.375,
+   "y": 10,
+   "width": 44,
+   "height": 44
+  },
+  "cleared": [
+   "dark",
+   null,
+   "rgb(10, 10, 10)",
+   "true",
+   "#0a0a0a"
+  ],
+  "deviceFlippedNoChoice": [
+   "light",
+   null,
+   "rgb(10, 10, 10)",
+   "false",
+   "#0a0a0a"
+  ],
+  "firstPaintDark": [
+   "dark",
+   "rgb(12, 31, 27)"
+  ]
+ }
+}
