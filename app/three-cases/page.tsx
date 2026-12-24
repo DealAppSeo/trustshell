@@ -59,7 +59,7 @@ export default function ThreeCasesPage() {
   return (
     <main className="min-h-screen">
       <div className="ts-read pb-10 pt-14 sm:pt-20">
-        <p className="ts-eyebrow" data-byline>{BYLINE}</p>
+        <p className="ts-eyebrow ts-eyebrow-plain" data-byline>{BYLINE}</p>
         <h1 className="mt-5 text-foreground sm:text-[60px]">{SENTENCE}</h1>
         <p className="ts-lede mt-6">
           TrustShell is a free, open source command-line tool. It checks what an AI agent says about a GitHub Actions run

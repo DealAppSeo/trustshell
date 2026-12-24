@@ -5,7 +5,7 @@
    To build or restyle a page, reach for these before writing a color:
      words      text-foreground (headings, strong) · text-muted (body) · text-accent (green emphasis)
      surfaces   bg-background (paper) · bg-card (card) · border-border (hairline)
-     pieces     ts-wrap, ts-read (page width) · ts-eyebrow · ts-lede · ts-prose · ts-btn, ts-btn-quiet
+     pieces     ts-wrap, ts-read (page width) · ts-eyebrow (add ts-eyebrow-plain to keep capitals) · ts-lede · ts-prose · ts-btn, ts-btn-quiet
                 ts-card · ts-tint, ts-sand (soft panels) · ts-link · ts-code (commands and output)
    A component that also appears on an old dark page keeps its dark classes and adds paper: ones,
    for example "text-slate-300 paper:text-muted".
@@ -39,6 +39,8 @@
   scrollbar-color: #a3bfa9 #f5f0e1;
 
   & body {
+    background: var(--background);
+    color: var(--foreground);
     font-family: 'Segoe UI', Arial, sans-serif;
     font-size: 17px;
     line-height: 1.55;
@@ -71,6 +73,9 @@
 
   .ts-eyebrow { display: flex; align-items: center; gap: 12px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.155em; color: var(--eyebrow); }
   .ts-eyebrow::before { content: ''; width: 32px; height: 2px; background: var(--rule); flex: none; }
+
+  /* For a brand line or a sentence, which should keep its own capitals. */
+  .ts-eyebrow-plain { font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; }
 
   .ts-lede { font-size: clamp(18px, 1.52vw, 22px); line-height: 1.5; color: var(--lede); }
 

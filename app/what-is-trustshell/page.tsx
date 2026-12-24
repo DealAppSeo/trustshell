@@ -44,7 +44,7 @@ export default function WelcomePage() {
     <div className="min-h-screen">
       <OnboardingBar step={i + 1} of={TOUR.length} />
       <main className="mx-auto w-[min(640px,89%)] pb-10 pt-8 sm:pt-12" data-testid={`tour-${screen.id}`}>
-        {i === 0 && <p className="ts-eyebrow">{TAGLINE}</p>}
+        {i === 0 && <p className="ts-eyebrow ts-eyebrow-plain">{TAGLINE}</p>}
         <h1 className="mt-5 text-foreground sm:text-[56px]">{screen.hero}</h1>
         {screen.question && <h2 className="mt-8 text-[26px] text-foreground">{screen.question}</h2>}
         <p className="ts-lede mt-4">{screen.answer}</p>

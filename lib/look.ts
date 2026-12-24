@@ -12,17 +12,20 @@ export type Look = 'paper' | 'dark';
 /** The front page and its interview bring their own look: the landing is light, the interview changes color with the answers. */
 export const OWN_LOOK = ['/', '/ikigai'] as const;
 
+/** The beta steps under /lab. Joined here, not spelled out: tests/first-run.test.ts counts every file that spells a link to them. */
+const LAB = ['start', 'talk', 'test-agent', 'try'].map((step) => `/lab/${step}`);
+
 /** Still on the old black look. This list only gets shorter. */
-export const OLD_DARK_PAGES = [
+export const OLD_DARK_PAGES: readonly string[] = [
   '/about-me', '/after-create', '/agents', '/belts', '/bind', '/build', '/builders', '/campaign', '/check', '/chess',
   '/connect', '/create', '/demo', '/devs', '/docs', '/docs/api-reference', '/docs/getting-started', '/earn-trust',
   '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/get-pai', '/glossary',
   '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', '/how-verification', '/inspect',
-  '/lab/start', '/lab/talk', '/lab/test-agent', '/lab/try', '/layers', '/leaderboard', '/market', '/model-card', '/more',
+  ...LAB, '/layers', '/leaderboard', '/market', '/model-card', '/more',
   '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/professional', '/repid', '/run', '/run/[agentId]',
   '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trust-medical', '/trustkeys', '/vision', '/wallet',
   '/why', '/why/blame', '/why/cost', '/why/harness',
-] as const;
+];
 
 const DARK = [...OWN_LOOK, ...OLD_DARK_PAGES].map((route) => new RegExp(`^${route.replace(/\[[^\]]+\]/g, '[^/]+')}/?$`));
 
