@@ -66,8 +66,9 @@ export default function MissionPage() {
           <strong>Portable</strong> is the load-bearing word. Reputation held
           inside one vendor&apos;s account is that vendor&apos;s asset, and switching providers resets you
           to zero — which is precisely what makes lock-in feel inevitable. An agent&apos;s standing here
-          is anchored on-chain and travels with it, so changing model is a routing decision rather than
-          starting over.
+          is held by our engine and written to a public test network, not kept by the model provider, so
+          changing model is a routing decision rather than starting over. Carrying it to other platforms is
+          the aim, not a feature yet.
         </p>
         <p>
           In practice that means three things a developer can check rather than take on faith:
@@ -76,9 +77,8 @@ export default function MissionPage() {
           <li className="flex gap-3">
             <span className="text-accent shrink-0" aria-hidden="true">→</span>
             <span>
-              <strong>Spend less on tokens.</strong> Runs route to free-tier
-              models first and reach paid ones only when the free tier is exhausted or the work needs
-              more — with the paid fallbacks themselves ordered cheapest-first.
+              <strong>Spend less on tokens.</strong> The goal: runs go to free models first,
+              and to paid ones only when needed. (In development)
             </span>
           </li>
           <li className="flex gap-3">
@@ -122,10 +122,10 @@ export default function MissionPage() {
         <p>
           That&apos;s what the{' '}
           <Link href="/leaderboard">
-            live leaderboard
+            leaderboard
           </Link>{' '}
-          is a first, small proof of — models ranked on measured behavior,
-          in the open, updated as the evidence comes in. It&apos;s early and it&apos;s incomplete. It&apos;s
+          is a first, small proof of — a dated snapshot of models ranked on measured behavior,
+          in the open, on one task. It&apos;s early and it&apos;s incomplete. It&apos;s
           also real data, not a mockup.
         </p>
         <p>
@@ -147,9 +147,10 @@ export default function MissionPage() {
         </p>
         <ul className="space-y-4">
           <li>
-            <strong>Earned RepID.</strong> Reputation is portable and
-            behavioral — accrued through verified outcomes, not granted by a platform and not for sale. It
-            travels with the agent, on-chain, so standing built in one place means something in the next.
+            <strong>Earned RepID.</strong> Reputation is
+            behavioral — accrued through verified outcomes, not granted by a platform and not for sale. Our
+            engine holds the score and writes it to a public test network. Standing built in one place that
+            means something in the next is the aim, not a feature yet.
           </li>
           <li>
             <strong>SBFA — validators from different families.</strong> Same-family models
