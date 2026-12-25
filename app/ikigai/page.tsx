@@ -15,6 +15,7 @@ import {
   ASK_A_FRIEND, MAIN_GIG_SIGNS, aiPrompt, circles, echo, firstPost, gigSum, hasBlanks, idea, kindOf, laterPath, nextStep, paidPath, planText, snagOf, isChoice, stepFor, stepsLeft, strength, tinyHabit, workingStatement,
   type Answers, type StepId,
 } from '@/lib/ikigai-path';
+import { PLAN_HASH, keepPlan, readPlan, tabStore } from '@/lib/ikigai-plan';
 import { EMAIL_RE, REF_KEY, TAGLINE, browserStore, countEvent, isCrisis, readRef, refRetry, refSink } from '@/lib/onboarding';
 import { EMPTY_TALK, MAX_ANSWER, emptyProfile, loadProfile, saveProfile } from '@/lib/pai-profile';
 import { REPID_ENGINE_URL } from '@/lib/repid-engine';
@@ -54,7 +55,7 @@ function put(id: StepId, a: Answers, v: string): Answers {
  * (lib/ikigai-path.ts). The colors and the tune change only after the question about them (lib/ikigai-mood.ts). Two
  * things can be sent, each by its own button: an email address, and, for someone who left blanks,
  * a question to an AI (components/ikigai/ask-ai.tsx). "Make my own AI helper" saves the answers
- * here so /my-pai does not ask them again.
+ * here so /my-pai does not ask them again, and keeps the plan in this tab so Back shows it (lib/ikigai-plan.ts).
  */
 export default function IkigaiPage() {
   const [a, setA] = useState<Answers>(START);
@@ -81,7 +82,13 @@ export default function IkigaiPage() {
     if (ref?.startsWith('evie')) void Promise.resolve().then(() => setFromEvie(true)); // after the first paint, as the server draws it without
     const { pathname, search, hash } = window.location;
     const direct = ref?.startsWith('evie') || pathname.startsWith('/ikigai') || new URLSearchParams(search).has('start') || hash === '#interview';
-    if (direct) void Promise.resolve().then(() => setStarted(true));
+    const plan = hash === PLAN_HASH ? readPlan(tabStore()) : null; // Back from /my-pai, or a reload of that same page
+    if (direct || plan) void Promise.resolve().then(() => {
+      setStarted(true);
+      if (!plan) return;
+      moved.current = true;
+      setA(plan.a); setTrail(plan.trail); setStatement(plan.statement); setDraft(typed(plan.trail[plan.trail.length - 1], plan.a)); setDone(true);
+    });
     try { if (ref) localStorage.setItem(REF_KEY, ref); } catch { /* blocked storage: the visit still works */ }
     refRetry(browserStore(), REPID_ENGINE_URL);
     countEvent(browserStore(), 'tour_view', refSink(browserStore(), REPID_ENGINE_URL));
@@ -139,6 +146,8 @@ export default function IkigaiPage() {
   function keepForPai() {
     const p = loadProfile(browserStore()) ?? emptyProfile();
     saveProfile(browserStore(), { ...p, talk: { ...a.talk }, ikigai: statement.trim(), experiment: tinyHabit(a) });
+    // Mark this page view, so Back lands on the plan. Next.js keeps its own router state on this call.
+    if (keepPlan(tabStore(), { a, trail, statement })) window.history.replaceState(null, '', PLAN_HASH);
   }
 
   if (paused) return <CrisisPause onBack={() => setPaused(false)} />;

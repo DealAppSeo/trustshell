@@ -13,6 +13,7 @@ import {
   AI_CHOICES, EMAIL_RE, MAX_JOB, NAME_IDEAS, NEVER_CHOICES, countEvent, firstResultPrompt, isCrisis, newRefId, refRetry, refSink, shareLink, shareText, GIFT_URL, giftLink, MY_REF_KEY,
   type FirstAsk,
 } from '@/lib/onboarding';
+import { dropPlan, tabStore } from '@/lib/ikigai-plan';
 import { buildPaiExport, parsePaiExport, PAI_EXPORT_WARNING } from '@/lib/pai-export';
 import { outcomeChoices, scriptedStep } from '@/lib/pai-interview';
 import {
@@ -464,7 +465,7 @@ export default function MyPaiPage() {
                 {FIELDS.filter((f) => shown(profile, f)).map((f) => (
                   <li key={f} className="flex items-start justify-between gap-3 text-sm">
                     <span><span className="text-slate-400">{LABEL[f]}:</span> <span className="text-slate-100">{shown(profile, f)}</span></span>
-                    {f !== 'paiName' && <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => { countEvent(store(), 'delete_click'); keep(deleteField(profile, f)); }}>Forget</button>}
+                    {f !== 'paiName' && <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => { countEvent(store(), 'delete_click'); keep(deleteField(profile, f)); if (f === 'talk' || f === 'ikigai' || f === 'experiment') dropPlan(tabStore()); }}>Forget</button>}
                   </li>
                 ))}
               </ul>

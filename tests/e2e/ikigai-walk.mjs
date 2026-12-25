@@ -1,6 +1,6 @@
 /**
  * The short interview (/ikigai), driven in a real browser at phone and desktop width: the interview, the
- * colors, the music and the questions that bring earlier answers back, the ending, the email form (refused, then saved), the hand-over to /my-pai, skipping everything, and
+ * colors, the music and the questions that bring earlier answers back, the ending, the email form (refused, then saved), the hand-over to /my-pai and Back to the plan, skipping everything, and
  * the safety pause.
  *
  * The engine and Supabase are STUBS answered by page.route, so nothing is written and no email is
@@ -153,6 +153,20 @@ try {
     const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
     check(`${name}: the AI helper page says the answers came along`, await page.getByTestId('answers-here').isVisible());
     check(`${name}: the answers are carried to the AI helper page`, kept.includes('their resume') && kept.includes('After I eat lunch'));
+    for (const [how, press] of [['the browser Back', () => page.goBack()], ['the Back on the page', () => page.getByTestId('bar-back').click()]]) {
+      await press();
+      const again = await page.getByTestId('ikigai-result').innerText({ timeout: 5000 }).catch(() => 'no plan on the page');
+      check(`${name}: ${how} shows the finished plan again, in their words`, /Help people going back to work with this: their resume\./.test(again) && /After I eat lunch/.test(again), again.slice(0, 200));
+      await shot(page, `${name}-5-back`);
+      if (!(await page.getByTestId('to-pai').count())) break;
+      await page.getByTestId('to-pai').click();
+      await page.waitForURL('**/my-pai');
+    }
+    await page.goBack();
+    await page.getByRole('button', { name: /back/i }).first().click();
+    check(`${name}: from the plan that came back, the last answer is still there to change`, (await page.getByTestId('q-anchor').locator('[aria-pressed=true]').innerText({ timeout: 5000 }).catch(() => 'no last question')) === 'Eat lunch');
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    check(`${name}: opening the site afresh starts afresh`, (await page.getByTestId('find-ikigai').isVisible()) && (await page.getByTestId('ikigai-result').count()) === 0);
     check(`${name}: no page error`, s.errs.length === 0, s.errs.join(' | '));
     await s.ctx.close();
   }
