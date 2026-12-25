@@ -41,19 +41,19 @@ export default function WelcomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen">
       <OnboardingBar step={i + 1} of={TOUR.length} />
-      <main className="mx-auto max-w-xl px-4 pb-10 pt-6" data-testid={`tour-${screen.id}`}>
-        {i === 0 && <p className="text-sm text-amber-400">{TAGLINE}</p>}
-        <h1 className="mt-2 text-3xl font-bold leading-tight text-white">{screen.hero}</h1>
-        {screen.question && <h2 className="mt-6 text-lg font-semibold text-slate-200">{screen.question}</h2>}
-        <p className="mt-2 text-lg leading-relaxed text-slate-300">{screen.answer}</p>
+      <main className="mx-auto w-[min(640px,89%)] pb-10 pt-8 sm:pt-12" data-testid={`tour-${screen.id}`}>
+        {i === 0 && <p className="ts-eyebrow ts-eyebrow-plain">{TAGLINE}</p>}
+        <h1 className="mt-5 text-foreground sm:text-[56px]">{screen.hero}</h1>
+        {screen.question && <h2 className="mt-8 text-[26px] text-foreground">{screen.question}</h2>}
+        <p className="ts-lede mt-4">{screen.answer}</p>
         {i === 0 && <ChiefOfStaffMore />}
         <ul className="mt-6 space-y-3">
           {screen.proof.map((p) => (
-            <li key={p.text} className="rounded-lg border border-slate-800 p-3 text-sm text-slate-300">
+            <li key={p.text} className="ts-card p-5 text-base text-muted">
               {p.text}{' '}
-              {p.href && <a className="underline" href={p.href}>{p.source ?? 'Read it'}</a>}
+              {p.href && <a className="ts-link" href={p.href}>{p.source ?? 'Read it'}</a>}
             </li>
           ))}
         </ul>
@@ -61,28 +61,28 @@ export default function WelcomePage() {
           <Link href="/get-pai" className={BTN_MAIN} data-testid="get-pai" onClick={() => countEvent(browserStore(), 'tour_get_pai')}>Get my PAI</Link>
           {!last && <button type="button" className={BTN_QUIET} data-testid="tell-me-more" onClick={more}>Tell me more</button>}
         </div>
-        <p className="mt-6 text-center text-sm text-slate-400">
-          Do you write code? <Link href="/developers" data-testid="for-developers" className="underline">Go to the developer page</Link>.
+        <p className="mt-6 text-center text-base text-muted">
+          Do you write code? <Link href="/developers" data-testid="for-developers" className="ts-link">Go to the developer page</Link>.
         </p>
         <div className="mt-2 text-center">
           {!asking && !thanked && (
-            <button type="button" data-testid="not-for-me" className="min-h-11 text-sm text-slate-500 underline" onClick={() => setAsking(true)}>Not for me?</button>
+            <button type="button" data-testid="not-for-me" className="min-h-11 text-base text-muted underline underline-offset-4" onClick={() => setAsking(true)}>Not for me?</button>
           )}
           {asking && (
-            <div data-testid="leaving-card" className="rounded-lg border border-slate-700 p-4 text-left">
-              <p className="font-medium text-white">What stopped you?</p>
-              <p className="text-xs text-slate-500">One tap. We count the answer and nothing else.</p>
+            <div data-testid="leaving-card" className="ts-card text-left">
+              <p className="font-semibold text-foreground">What stopped you?</p>
+              <p className="text-sm text-muted">One tap. We count the answer and nothing else.</p>
               <ul className="mt-2">
                 {LEAVING_REASONS.map((r) => (
                   <li key={r.id}>
-                    <button type="button" className="min-h-11 w-full text-left text-slate-200" onClick={() => { countEvent(browserStore(), `exit_${r.id}`); setAsking(false); setThanked(true); }}>{r.label}</button>
+                    <button type="button" className="min-h-11 w-full text-left text-foreground hover:text-accent" onClick={() => { countEvent(browserStore(), `exit_${r.id}`); setAsking(false); setThanked(true); }}>{r.label}</button>
                   </li>
                 ))}
               </ul>
-              <button type="button" className="mt-1 min-h-11 text-sm text-slate-500 underline" onClick={() => setAsking(false)}>Close</button>
+              <button type="button" className="mt-1 min-h-11 text-base text-muted underline underline-offset-4" onClick={() => setAsking(false)}>Close</button>
             </div>
           )}
-          {thanked && <p role="status" data-testid="leaving-thanks" className="text-sm text-slate-400">Thank you. That helps us fix it.</p>}
+          {thanked && <p role="status" data-testid="leaving-thanks" className="text-base text-muted">Thank you. That helps us fix it.</p>}
         </div>
       </main>
     </div>

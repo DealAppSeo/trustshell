@@ -24,11 +24,11 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
             setState('failed');
           }
         }}
-        className="inline-flex min-h-11 items-center rounded-md border border-slate-700 px-3 text-sm font-semibold text-white transition-colors hover:border-amber-500 hover:text-amber-300"
+        className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm font-semibold text-foreground transition-colors hover:border-foreground"
       >
         Copy
       </button>
-      <span role="status" className="text-sm text-slate-400">
+      <span role="status" className="text-sm text-muted">
         {state === 'copied' ? 'Copied' : state === 'failed' ? 'Could not copy: select the text instead' : ''}
       </span>
     </span>

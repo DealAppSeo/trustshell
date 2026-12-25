@@ -12,8 +12,8 @@ const MORE = [
 export function ChiefOfStaffMore() {
   return (
     <details data-testid="chief-of-staff" className="mt-2">
-      <summary className="min-h-11 cursor-pointer py-3 text-amber-300 underline">More</summary>
-      <ul className="list-disc space-y-2 pl-5 text-slate-300">{MORE.map((m) => <li key={m}>{m}</li>)}</ul>
+      <summary className="min-h-11 cursor-pointer py-3 font-semibold text-foreground underline underline-offset-4">More</summary>
+      <ul className="list-disc space-y-2 pl-5 text-muted">{MORE.map((m) => <li key={m}>{m}</li>)}</ul>
     </details>
   );
 }

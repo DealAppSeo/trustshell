@@ -2,7 +2,7 @@
  * DIRECTION CONTRACT (impeccable, surface inside the established trustshell.dev world)
  * THESIS: a builders' page that reads like a session log. Every claim is something you can run
  *   or open, and what is not built prints its absence; it refuses the feature-card grid.
- * OWN-WORLD: the site's own: slate-950 ground, Plex Serif headings, amber primary action, and the
+ * OWN-WORLD: the site's own (app/paper.css): paper ground, Georgia headings, green primary action, and the
  *   receipt card's verdict badges (teal measured, dashed grey not checked) on real transcripts.
  * STORY: an ERC-8004, x402 or OpenClaw builder sees the real output first, finds their question,
  *   learns what is measured and what is not built, and tries Inspect or picks something to break.
@@ -43,12 +43,12 @@ export const metadata = {
 type Tone = 'cmd' | 'out' | 'dim' | 'measured' | 'failed' | 'absent';
 
 const TONE: Record<Tone, string> = {
-  cmd: 'text-white',
-  out: 'text-slate-300',
-  dim: 'text-slate-400',
-  measured: 'text-[#5eead4]',
-  failed: 'text-[#fda4af]',
-  absent: 'text-[#a8b3c2]',
+  cmd: 'text-foreground',
+  out: '',
+  dim: 'text-muted',
+  measured: 'text-(--state-measured)',
+  failed: 'text-(--state-failed)',
+  absent: 'text-(--state-not-checked)',
 };
 
 /** One status, readable: the site's verdict badge (word + icon + colour) and its explanation at body size. */
@@ -56,7 +56,7 @@ function Status({ state, children }: { state: 'MEASURED' | 'NOT_CHECKED'; childr
   return (
     <li className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
       <TrustBadge state={state} className="shrink-0" />
-      <span className="text-base leading-relaxed text-slate-300">{children}</span>
+      <span className="text-base leading-relaxed text-muted">{children}</span>
     </li>
   );
 }
@@ -71,9 +71,7 @@ function Session({ label, lines, caption, wrap = true, copy }: { label: string; 
       tabIndex={0}
       role="region"
       aria-label={label}
-      className={`overflow-x-auto px-4 py-4 font-mono text-[13px] leading-6 [font-variant-ligatures:none] ${
-        copy ? 'rounded-b-lg bg-[#0b1220]' : 'rounded-lg border border-slate-800 bg-[#0b1220] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.8)]'
-      }`}
+      className={`overflow-x-auto [font-variant-ligatures:none] ${copy ? 'px-4 py-4' : 'ts-code'}`}
     >
       {lines.map(([tone, text], i) => {
         const keep = !wrap && tone === 'out';
@@ -89,9 +87,9 @@ function Session({ label, lines, caption, wrap = true, copy }: { label: string; 
   return (
     <figure className="min-w-0">
       {copy ? (
-        <div className="min-w-0 rounded-lg border border-slate-800 bg-[#0b1220] shadow-[0_12px_32px_-16px_rgba(0,0,0,0.8)]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-2 py-1">
-            <span className="px-3 text-sm font-semibold text-slate-300">{copy.title}</span>
+        <div className="ts-code min-w-0 p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1">
+            <span className="px-3 text-sm font-semibold text-foreground">{copy.title}</span>
             <CopyButton text={copy.text} label={copy.label} />
           </div>
           {body}
@@ -99,26 +97,26 @@ function Session({ label, lines, caption, wrap = true, copy }: { label: string; 
       ) : (
         body
       )}
-      {caption && <figcaption className="mt-3 text-sm leading-relaxed text-slate-400">{caption}</figcaption>}
+      {caption && <figcaption className="mt-3 text-sm leading-relaxed text-muted">{caption}</figcaption>}
     </figure>
   );
 }
 
 function Ext({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className="text-amber-400 underline underline-offset-4 hover:text-amber-300">
+    <a href={href} className="ts-link">
       {children}
     </a>
   );
 }
 
 function Code({ children }: { children: ReactNode }) {
-  return <code className="font-mono text-[0.95em] text-slate-200">{children}</code>;
+  return <code className="font-mono text-[0.92em] text-foreground">{children}</code>;
 }
 
 /** The section's builder-side opener: what you can do with this in your stack today. */
 function Lead({ children }: { children: ReactNode }) {
-  return <p className="max-w-prose text-lg leading-relaxed text-white">{children}</p>;
+  return <p className="ts-lede max-w-prose">{children}</p>;
 }
 
 
@@ -231,38 +229,38 @@ const RECIPES = [
 
 const SPEND_SCRIPT = SPEND.filter(([tone]) => tone === 'out').map(([, line]) => line).join('\n');
 
-const sectionClass = 'scroll-mt-20 border-t border-slate-800 pt-14 mt-16 grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start';
-const h2Class = 'text-2xl sm:text-3xl font-semibold leading-tight text-white';
-const proseClass = 'space-y-4 text-base sm:text-lg leading-relaxed text-slate-300 max-w-prose';
+const sectionClass = 'scroll-mt-24 border-t border-border pt-14 mt-16 grid gap-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:items-start';
+const h2Class = 'text-[clamp(28px,3vw,38px)] text-foreground';
+const proseClass = 'space-y-4 text-base sm:text-lg leading-relaxed text-muted max-w-prose';
 const statusLink = (
-  <a href="#status" className="text-slate-300 underline underline-offset-4 hover:text-white">
+  <a href="#status" className="ts-link">
     everything not built yet
   </a>
 );
 
 export default function BuildPage() {
   return (
-    <main className="min-h-screen bg-slate-950 px-4 sm:px-6 py-16 text-slate-300">
-      <div className="mx-auto max-w-6xl">
+    <main className="min-h-screen py-12 text-muted sm:py-16">
+      <div className="ts-wrap">
         <section className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start">
           <div className="space-y-6 lg:col-start-1 lg:row-start-1">
-            <h1 className="text-4xl sm:text-5xl font-semibold leading-[1.1] text-white">
+            <h1 className="text-[clamp(38px,4.3vw,58px)] text-foreground">
               Your AI says the job is done. TrustShell checks the evidence.
             </h1>
-            <p className="max-w-prose text-lg leading-relaxed text-white">
+            <p className="ts-lede max-w-prose">
               Your agent says a GitHub Actions run succeeded and cites it. Inspect reads that run and checks the
               sentence.
             </p>
             <div className="flex flex-wrap gap-3">
               <a
                 href="/inspect"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-600 px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-500"
+                className="ts-btn"
               >
                 Try Inspect
               </a>
               <a
                 href="https://github.com/DealAppSeo/trustshell"
-                className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-700 px-5 py-3 text-sm font-bold text-white transition-colors hover:border-slate-500"
+                className="ts-btn-quiet"
               >
                 Read the source
               </a>
@@ -277,7 +275,7 @@ export default function BuildPage() {
               with a command you can run or a source you can open; two facts come from our own database and say so.
               Each section also says what is not built yet.
             </p>
-            <p className="max-w-prose text-sm leading-relaxed text-slate-400">
+            <p className="max-w-prose text-sm leading-relaxed text-muted">
               Developer preview on npm: <Code>{PKG}</Code> ({PKG_VERSION}). No account and no key
               unless a section says so. Help us test it.
             </p>
@@ -285,18 +283,18 @@ export default function BuildPage() {
         </section>
 
         <nav aria-label="On this page" className="mt-12 flex flex-wrap gap-x-6 gap-y-2 text-sm">
-          <a href="#run-it" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">Run it</a>
-          <a href="#erc-8004" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">ERC-8004</a>
-          <a href="#x402" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">x402</a>
-          <a href="#openclaw" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">OpenClaw</a>
-          <a href="#recipes" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">Recipes</a>
-          <a href="#break-it" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">Break it</a>
-          <a href="#status" className="inline-flex min-h-11 items-center text-slate-300 underline-offset-4 hover:text-white hover:underline">What is built</a>
+          <a href="#run-it" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">Run it</a>
+          <a href="#erc-8004" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">ERC-8004</a>
+          <a href="#x402" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">x402</a>
+          <a href="#openclaw" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">OpenClaw</a>
+          <a href="#recipes" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">Recipes</a>
+          <a href="#break-it" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">Break it</a>
+          <a href="#status" className="inline-flex min-h-11 items-center font-semibold text-foreground underline-offset-4 hover:text-accent hover:underline">What is built</a>
         </nav>
 
-        <section id="run-it" className="scroll-mt-20 mt-14 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start" aria-labelledby="run-it-h">
+        <section id="run-it" className="scroll-mt-24 mt-14 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start" aria-labelledby="run-it-h">
           <div className="min-w-0 space-y-4">
-            <h2 id="run-it-h" className="text-2xl sm:text-3xl font-semibold leading-tight text-white">
+            <h2 id="run-it-h" className={h2Class}>
               Run the same check yourself
             </h2>
             <p className="max-w-prose text-base leading-relaxed">
@@ -444,7 +442,7 @@ export default function BuildPage() {
           />
         </section>
 
-        <section id="recipes" className="scroll-mt-20 border-t border-slate-800 pt-14 mt-16 space-y-6" aria-labelledby="recipes-h">
+        <section id="recipes" className="scroll-mt-24 border-t border-border pt-14 mt-16 space-y-6" aria-labelledby="recipes-h">
           <h2 id="recipes-h" className={h2Class}>
             Use it from the tools you already have
           </h2>
@@ -453,14 +451,14 @@ export default function BuildPage() {
             ran them on 22 October 2026, on Windows 11, with 1.8.0-rc.0, and re-checked the MCP launch on 1.9.2 on 12
             November 2026 (21 tools).
           </p>
-          <dl className="max-w-4xl divide-y divide-slate-800 border-y border-slate-800">
+          <dl className="max-w-4xl divide-y divide-border border-y border-border">
             {RECIPES.map((r) => (
               <div key={r.tool} className="grid gap-1.5 py-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)] sm:gap-6">
-                <dt className="font-semibold text-white">
+                <dt className="font-semibold text-foreground">
                   <Ext href={`https://github.com/DealAppSeo/trustshell/blob/main/docs/recipes/${r.path}`}>{r.tool}</Ext>
                 </dt>
-                <dd className="leading-relaxed text-slate-300">
-                  <span className="font-semibold text-white">{r.status}</span> {r.detail}
+                <dd className="leading-relaxed text-muted">
+                  <span className="font-semibold text-foreground">{r.status}</span> {r.detail}
                 </dd>
               </div>
             ))}
@@ -486,11 +484,11 @@ export default function BuildPage() {
             </Lead>
             <dl className="space-y-5">
               <div className="space-y-1">
-                <dt className="text-lg font-semibold text-white">A permission we failed to enforce</dt>
+                <dt className="text-lg font-semibold text-foreground">A permission we failed to enforce</dt>
                 <dd className="leading-relaxed">The owner did not allow something, and it happened anyway.</dd>
               </div>
               <div className="space-y-1">
-                <dt className="text-lg font-semibold text-white">A record another machine cannot verify</dt>
+                <dt className="text-lg font-semibold text-foreground">A record another machine cannot verify</dt>
                 <dd className="leading-relaxed">We wrote a record, and checking it somewhere else fails, or passes when it should not.</dd>
               </div>
             </dl>
@@ -516,9 +514,9 @@ export default function BuildPage() {
           />
         </section>
 
-        <section id="status" className="scroll-mt-20 border-t border-slate-800 pt-14 mt-16 space-y-6" aria-labelledby="status-h">
+        <section id="status" className="scroll-mt-24 border-t border-border pt-14 mt-16 space-y-6" aria-labelledby="status-h">
           <h2 id="status-h" className={h2Class}>What runs today, and what does not yet</h2>
-          <dl className="max-w-4xl divide-y divide-slate-800 border-y border-slate-800">
+          <dl className="max-w-4xl divide-y divide-border border-y border-border">
             {[
               ['Inspect', "Check an agent's plain sentences about a GitHub Actions run against the run itself.", 'In the npm developer preview'],
               ['Guard', "An owner policy enforced only on what goes through trustshell run, the MCP server and the SDK's gated functions. Anyone who can run the CLI can change it.", 'Experimental: in the npm developer preview since 1.9.0'],
@@ -529,15 +527,15 @@ export default function BuildPage() {
               ['OpenClaw plugin', 'Uses the hooks for a policy check before each tool call and a receipt after it.', 'Not built yet'],
             ].map(([name, what, status]) => (
               <div key={name} className="grid gap-1 py-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)_minmax(0,14rem)] sm:gap-6">
-                <dt className="font-semibold text-white">{name}</dt>
-                <dd className="text-slate-300">{what}</dd>
-                <dd className="text-slate-400">{status}</dd>
+                <dt className="font-semibold text-foreground">{name}</dt>
+                <dd className="text-muted">{what}</dd>
+                <dd className="text-muted">{status}</dd>
               </div>
             ))}
           </dl>
           <a
             href="/inspect"
-            className="inline-flex min-h-11 items-center justify-center rounded-lg bg-amber-600 px-5 py-3 text-sm font-bold text-black transition-colors hover:bg-amber-500"
+            className="ts-btn"
           >
             Try Inspect
           </a>

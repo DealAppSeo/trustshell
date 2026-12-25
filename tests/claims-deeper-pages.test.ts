@@ -61,6 +61,15 @@ describe('F6 RepID is the engine score, written as ERC-8004 feedback on Base Sep
     expect(src).not.toMatch(/portable because it is anchored/);
     expect(src).toContain('the engine writes it as ERC-8004 feedback on Base Sepolia testnet');
   });
+  it('/mission says what runs today: engine-held score, free models first as a goal, a dated leaderboard (Sean, 2026-12-24)', () => {
+    const src = flat('app/mission/page.tsx');
+    expect(src).not.toMatch(/anchored on-chain/);
+    expect(src).not.toMatch(/travels with/);
+    expect(src).not.toMatch(/live leaderboard|updated as the evidence comes in/);
+    expect(src).toContain('is held by our engine and written to a public test network');
+    expect(src).toContain('The goal: runs go to free models first, and to paid ones only when needed. (In development)');
+    expect(src).toContain('a dated snapshot of models ranked on measured behavior, in the open, on one task');
+  });
   it('/repid drops "formula is public, weights versioned", "cannot be self-declared", "every line auditable"', () => {
     const src = flat('app/repid/page.tsx');
     expect(src).not.toMatch(/The formula is public\. The weights are versioned\./);

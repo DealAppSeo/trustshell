@@ -10,11 +10,11 @@ export const metadata: Metadata = {
 
 export default function DidYouKnowPage() {
   return (
-    <main className="min-h-screen bg-slate-950 text-slate-100">
-      <div className="mx-auto max-w-xl px-4 pb-12 pt-8">
-        <Link href="/" className="text-sm text-slate-300 underline">← Home</Link>
-        <h1 className="mt-4 text-3xl font-bold text-white">Did you know</h1>
-        <p className="mt-2 mb-6 text-slate-300">Each one names its source, so you can check it in one click.</p>
+    <main className="min-h-screen">
+      <div className="ts-read pb-12 pt-8">
+        <Link href="/" className="ts-link inline-flex min-h-11 items-center text-base">← Home</Link>
+        <h1 className="mt-6 text-foreground">Did you know</h1>
+        <p className="ts-lede mb-10 mt-5">Each one names its source, so you can check it in one click.</p>
         <Facts facts={FACTS} />
       </div>
     </main>

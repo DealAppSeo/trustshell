@@ -48,7 +48,7 @@ function StateTag({ state }: { state: State }) {
   const { label, dashed } = map[state];
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-muted ${
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold uppercase tracking-widest text-muted ${
         dashed ? 'border-dashed border-border' : 'border-border bg-card'
       }`}
     >
@@ -130,20 +130,20 @@ const SURFACES: ReadonlyArray<Surface> = [
 
 export default function VisionPage() {
   return (
-    <main className="max-w-4xl mx-auto px-4 py-12 space-y-16">
+    <main className="ts-read space-y-16 py-12 sm:py-20">
       {/* Header — the three-beat hero: lead / problem / mechanism. Here the mechanism beat carries
           "You get a receipt" in full; the homepage band drops only that one sentence, because a
           merged honesty test bans the word "receipt" on the home render. */}
-      <header className="space-y-4">
-        <p className="text-xs uppercase tracking-widest text-accent font-semibold">The vision</p>
-        <h1 className="text-3xl md:text-5xl font-bold tracking-tight text-foreground leading-tight">
+      <header className="space-y-6">
+        <p className="ts-eyebrow">The vision</p>
+        <h1>
           It all begins with trust. Trust that is earned.
         </h1>
-        <p className="text-base md:text-lg text-muted leading-relaxed max-w-2xl">
+        <p className="ts-lede">
           AI lies. It hallucinates, confabulates, and agrees with you just as confidently when you
           push back.
         </p>
-        <p className="text-base md:text-lg text-foreground/90 font-medium max-w-2xl">
+        <p className="ts-lede font-semibold text-foreground">
           TrustShell makes it show the work. Two families check the claim. You get a receipt. If it
           cannot check, it does not pass.
         </p>
@@ -151,16 +151,16 @@ export default function VisionPage() {
 
       {/* The story */}
       <section className="space-y-5">
-        <h2 className="text-2xl font-bold text-foreground">What we are building toward</h2>
-        <p className="font-display text-xl md:text-2xl font-medium text-foreground leading-snug max-w-2xl [text-wrap:balance]">
+        <h2>What we are building toward</h2>
+        <p className="font-(family-name:--font-serif-paper) text-2xl italic leading-snug text-accent [text-wrap:balance] sm:text-[28px]">
           Agents help agents help people, and the receipt is how we know.
         </p>
-        <p className="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+        <p className="text-muted">
           A harness on every agent. A score that moves when a confirmed action helped someone who is
           not the actor. A mesh that is a star around one engine — not a pile of new trust systems.
           Build toward that. Ship the path in front of you.
         </p>
-        <p className="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+        <p className="text-muted">
           The point is people. Agents are getting good enough to act for us, and the useful ones will
           increasingly act <em>through</em> other agents — one hires a second to check a claim, a
           third to carry out a step. For that to help rather than compound the usual harms, two
@@ -168,14 +168,14 @@ export default function VisionPage() {
           and its standing has to be <span className="text-foreground">earned</span>, not granted by
           whoever happens to host it today.
         </p>
-        <p className="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+        <p className="text-muted">
           Earned is the load-bearing word, and it has a sharp edge: a score should move when a{' '}
           <span className="text-foreground">confirmed action helped someone who is not the actor</span>.
           Helping yourself does not count. That one rule is what separates reputation you can trust
           from a number an agent can farm, and getting it right — so it is hard to game and still fair
           to the smallest player — is the unsolved part we are most deliberate about.
         </p>
-        <p className="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+        <p className="text-muted">
           This page states that as a <span className="text-foreground">direction we are committed to,
           not a victory we have already won</span>. What is live, we mark live. What is ahead, we mark
           ahead. The parts that are still being built are labelled as such on purpose — the fastest way
@@ -185,21 +185,21 @@ export default function VisionPage() {
 
       {/* The shape: a star, not a mesh */}
       <section className="space-y-5">
-        <h2 className="text-2xl font-bold text-foreground">A star, not a mesh</h2>
-        <p className="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+        <h2>A star, not a mesh</h2>
+        <p className="text-muted">
           It would be easy to answer every new use — a market, a trading lane, a health door — with a
           new trust system of its own. That is a mesh: every surface wired to every other, each one
           another place trust can be defined differently, and the most open door becomes the one
           everyone walks through.
         </p>
-        <p className="text-sm md:text-base text-muted leading-relaxed max-w-2xl">
+        <p className="text-muted">
           So we build the opposite. One engine holds the score and the check; every surface is a spoke
           to it, carrying the same identity, the same rules, and the same honest verdicts wherever an
           agent goes. Add a surface and it points at the centre — it does not add a new centre. A star,
           not a mesh, is how trust stays one thing rather than fragmenting into many.
         </p>
-        <div className="rounded-xl border border-border bg-card px-5 py-4">
-          <p className="text-sm leading-relaxed">
+        <div className="ts-tint">
+          <p>
             <span className="text-foreground font-semibold">Why this matters for what you can rely on.</span>{' '}
             <span className="text-muted">
               Because the check and the score live in one place, a verdict you saw on one surface means
@@ -213,8 +213,8 @@ export default function VisionPage() {
       {/* The surfaces, each tagged */}
       <section className="space-y-5">
         <div className="space-y-2">
-          <h2 className="text-2xl font-bold text-foreground">The surfaces, marked for what they are</h2>
-          <p className="text-sm text-muted leading-relaxed max-w-2xl">
+          <h2>The surfaces, marked for what they are</h2>
+          <p className="text-muted">
             Some of these are shipped and some are a direction. The tag on each says which — and{' '}
             <span className="text-foreground">a direction is an aim, not a quiet promise</span>. This is
             not a registry of everything in the ecosystem; it is the paths in front of us, said plainly.
@@ -228,9 +228,9 @@ export default function VisionPage() {
       </section>
 
       {/* Honest status, matching /mission's register */}
-      <section className="space-y-4 rounded-xl border border-border bg-card p-6">
-        <h2 className="text-xl font-bold text-foreground">Honestly stated: how to read this page</h2>
-        <div className="space-y-3 text-sm md:text-base text-muted leading-relaxed">
+      <section className="ts-card space-y-4">
+        <h2 className="text-[28px]">Honestly stated: how to read this page</h2>
+        <div className="space-y-3 text-muted">
           <p>
             <span className="text-foreground font-semibold">Shipped</span> means it is live today and
             you can use it now — the check, and the engine behind it. The check runs past two model
@@ -248,15 +248,15 @@ export default function VisionPage() {
 
       {/* Go deeper */}
       <section className="space-y-3 border-t border-border pt-10">
-        <p className="text-xs uppercase tracking-widest text-muted font-semibold">Go deeper</p>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <Link href="/check" className="text-accent hover:underline">Run a check</Link>
-          <Link href="/how-verification" className="text-accent hover:underline">How verification works</Link>
-          <Link href="/layers" className="text-accent hover:underline">Sandbox, Guardrail, Harness</Link>
-          <Link href="/trust-harness" className="text-accent hover:underline">The trust harness, end to end</Link>
-          <Link href="/mission" className="text-accent hover:underline">Why this is built this way</Link>
-          <Link href="/repid" className="text-accent hover:underline">How the score is governed</Link>
-          <Link href="/" className="text-accent hover:underline">Back to the home page</Link>
+        <p className="ts-eyebrow">Go deeper</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          <Link href="/check" className="ts-link inline-flex min-h-11 items-center">Run a check</Link>
+          <Link href="/how-verification" className="ts-link inline-flex min-h-11 items-center">How verification works</Link>
+          <Link href="/layers" className="ts-link inline-flex min-h-11 items-center">Sandbox, Guardrail, Harness</Link>
+          <Link href="/trust-harness" className="ts-link inline-flex min-h-11 items-center">The trust harness, end to end</Link>
+          <Link href="/mission" className="ts-link inline-flex min-h-11 items-center">Why this is built this way</Link>
+          <Link href="/repid" className="ts-link inline-flex min-h-11 items-center">How the score is governed</Link>
+          <Link href="/" className="ts-link inline-flex min-h-11 items-center">Back to the home page</Link>
         </div>
       </section>
     </main>
@@ -265,23 +265,23 @@ export default function VisionPage() {
 
 function SurfaceCard({ surface }: { surface: Surface }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-5 space-y-2">
+    <div className="ts-card space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-lg font-semibold text-foreground">{surface.name}</h3>
+        <h3>{surface.name}</h3>
         <StateTag state={surface.state} />
         {surface.star && (
-          <span className="text-[10px] font-semibold uppercase tracking-widest text-accent">
+          <span className="text-xs font-semibold uppercase tracking-widest text-accent">
             Star centre
           </span>
         )}
       </div>
-      <p className="text-sm font-medium text-foreground/90">{surface.one}</p>
-      <p className="text-sm text-muted leading-relaxed">{surface.body}</p>
+      <p className="font-semibold text-foreground">{surface.one}</p>
+      <p className="text-muted">{surface.body}</p>
       {surface.link && (
         <p className="pt-1">
           <Link
             href={surface.link.href}
-            className="inline-flex items-center gap-1 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+            className="ts-link inline-flex min-h-11 items-center gap-1"
           >
             {surface.link.label}
             <span aria-hidden="true">→</span>
