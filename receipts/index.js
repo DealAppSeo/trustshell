@@ -53,21 +53,28 @@ async function evidenceFor(repo, sha, token) {
   // Every page, up to 1000 runs: a failing run on page 2 must still block VERIFIED.
   const out = [];
   let full = true;
+  // Raw runs are accumulated across EVERY page before de-duplicating: two runs of one name can
+  // land on different pages, and a per-page reduction would keep both and miss the point.
+  const raw = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const runs = await gh(`/repos/${repo}/commits/${sha}/check-runs?per_page=100&page=${page}`, token);
     const batch = runs.check_runs || [];
-    out.push(
-      ...batch.map((r) => ({
-        name: r.name,
-        status: r.status,
-        conclusion: r.conclusion,
-        html_url: r.html_url,
-        // Kept so the steps of an Actions job can be fetched; see enrich().
-        details_url: r.details_url,
-      })),
-    );
+    raw.push(...batch);
     if (batch.length < 100) { full = false; break; }
   }
+  // Drop runs that a newer run of the same name replaced — a draft-era failure must not block
+  // VERIFIED after the check has been re-run green. core.latestByName only ever drops a run it
+  // can prove was superseded; see its comment for the measurement and for why it is this timid.
+  out.push(
+    ...core.latestByName(raw).map((r) => ({
+      name: r.name,
+      status: r.status,
+      conclusion: r.conclusion,
+      html_url: r.html_url,
+      // Kept so the steps of an Actions job can be fetched; see enrich().
+      details_url: r.details_url,
+    })),
+  );
   // More runs than were read: the unread ones could be red, so the commit is not settled.
   if (full) out.push({ name: `check runs beyond the first ${MAX_PAGES * 100} (not read)`, status: 'queued', conclusion: null });
   try {
