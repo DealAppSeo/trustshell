@@ -129,7 +129,7 @@ function digitsMatcher(value) {
     // "$3.75 million" is not 3.75.
     const END = '(?!\\d)(?!(?:\\.\\d+)?(?:[km]|[\\s-]*(?:mn|bn|thousand|million|billion))(?![\\p{L}\\p{N}]))'; // "500 m" may be metres
     // Whatever its format, the value as the owner typed it is always looked for.
-    const typed = new RegExp(`${START}${/\d.*\d/s.exec(raw)[0].replace(/[^\p{L}\p{N}]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)}(?![.,]?\\d)${END}`, 'u');
+    const typed = new RegExp(`${START}${/\d[^]*\d/.exec(raw)[0].replace(/[^\p{L}\p{N}]/gu, (c) => `\\u{${c.codePointAt(0).toString(16)}}`)}(?![.,]?\\d)${END}`, 'u');
     const dec = /^\D*(\d[\d,\s]*)\.(\d+)\D*$/.exec(v);
     if (dec) {
         const re = new RegExp(`${START}${spaced(compact(dec[1]))}\\s*\\.\\s*${spaced(dec[2].replace(/0+$/, '') || dec[2])}0*${END}`, 'u');
