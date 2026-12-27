@@ -510,7 +510,13 @@ export default function MyPaiPage() {
               ) : <p role="status" data-testid="email-done" className="mt-3 text-emerald-200">Your email is checked.</p>}
             </details>
 
-            <p className="text-sm text-slate-500">Want it to act for you one day? <Link href="/pai" className="underline">Give an agent its own rules and a public record</Link>.</p>
+            {agent?.apiKey ? (
+              <p className="text-sm text-slate-400">
+                <Link href="/pai?mine" className="underline" data-testid="talk-to-pai">Talk to {profile.paiName}</Link>. It uses your rules and lessons. What you type there, with those, is sent to our engine and an outside AI model, and each answer is checked and counted on its public record.
+              </p>
+            ) : (
+              <p className="text-sm text-slate-500">Want it to act for you one day? <Link href="/pai" className="underline">Give an agent its own rules and a public record</Link>.</p>
+            )}
           </section>
         )}
 

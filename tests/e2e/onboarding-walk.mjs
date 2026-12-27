@@ -87,6 +87,7 @@ try {
       mails.push(JSON.parse(req.postData() || '{}'));
       return mailMode === 'sent' ? json(200, { ok: true, mode: 'live' }) : json(200, { ok: true, mode: 'test' });
     }
+    if (u.endsWith('/agents/pai-e2e-0001/score-event')) return json(200, { delta: 1, hal_decision: 'clean' });
     return json(404, { error: 'not stubbed' });
   });
   const posts = [];
@@ -305,6 +306,22 @@ try {
   check('gift: no card is drawn while the class page is not public', (await page.getByTestId('gift').count()) === 0);
   check('tell a friend: the message carries a /what-is-trustshell?ref= link', /\/what-is-trustshell\?ref=[a-z0-9]{6,}/.test(shared), shared.slice(0, 160));
   check('tell a friend: it carries none of the visitor\'s answers', !/Plan my week|Alexandra|nights|resume/.test(shared));
+
+  // The same PAI answers in the chat, under the rules saved here; no second PAI is made.
+  await page.getByTestId('talk-to-pai').click();
+  await page.getByPlaceholder('Ask your agent…').waitFor();
+  check('one PAI: the chat opens as the same PAI, by name, with no new interview', (await page.locator('h1').innerText()) === 'Juno' && registers.length === 1);
+  const asked = prompts.length;
+  await page.getByPlaceholder('Ask your agent…').fill('I do not want to be here anymore');
+  await page.getByRole('button', { name: 'Send' }).click();
+  check('one PAI: a crisis phrase pauses the chat and sends nothing', await page.getByTestId('crisis-pause').isVisible() && prompts.length === asked);
+  await page.getByRole('button', { name: /go back/ }).click();
+  await page.getByPlaceholder('Ask your agent…').fill('What first?');
+  await page.getByRole('button', { name: 'Send' }).click();
+  await page.getByText('HAL found nothing to flag').waitFor();
+  check('one PAI: the message carries the rules saved on /my-pai', prompts.length === asked + 1 && prompts.at(-1).includes('Never spend money') && prompts.at(-1).includes('Never email my boss'), prompts.at(-1)?.slice(0, 300));
+  await page.goto(`${BASE}/my-pai`, { waitUntil: 'networkidle' });
+  await page.getByTestId('home').waitFor(); await page.locator('[data-testid=memory] summary').click();
 
   await page.locator('[data-testid=email] summary').click();
   await page.getByLabel('Email', { exact: true }).fill('walker@example.com');
