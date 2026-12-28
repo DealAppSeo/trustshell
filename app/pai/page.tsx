@@ -454,7 +454,7 @@ export default function PaiPage() {
       </header>
 
       {/* The same "where you are" bar as /bind (2026-10-16): the PAI is step 1 of the agent path. */}
-      <JourneySteps current="create" />
+      <JourneySteps current="create" compact />
 
       {/*
         The banner stays above the fold because it changes what every subsequent action MEANS —
