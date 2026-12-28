@@ -41,11 +41,12 @@ export function JourneySteps({ current }: { current?: JourneyStage }) {
   return (
     <nav aria-label="Where you are in the journey" className="min-w-0">
       <p className="mb-2 text-xs font-mono uppercase tracking-widest text-muted">Where you are</p>
-      {/* Three columns on a phone (two rows: the number and the step's name, the detail line from sm
-          up), six from sm. It was a sideways scroller below sm, and a scroller cuts the last cards off
+      {/* One row of six at every width. On a phone each step is its number and name only: the old
+          three-column, two-row version pushed the page's own first question down the screen
+          (2026-12-28: on /pai the answer box started at 801px of 844). It was a sideways scroller below sm, and a scroller cuts the last cards off
           at the screen edge (UX audit 2026-10-16, the same fix /agents had). A grid divides the width
           it is given, so the count never overflows the page sideways. */}
-      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <ol className="grid grid-cols-6 gap-1 sm:gap-2">
         {STAGES.map((s, i) => {
           const isHere = s.id === current;
           const body = (
@@ -54,17 +55,17 @@ export function JourneySteps({ current }: { current?: JourneyStage }) {
                 className={`block text-xs font-mono ${isHere ? 'text-accent' : 'text-muted'}`}
               >
                 {i + 1}
-                {isHere ? ' · you are here' : ''}
+                {isHere && <span className="sr-only sm:not-sr-only"> · you are here</span>}
               </span>
               <span
-                className={`mt-1 block text-sm font-medium ${isHere ? 'text-foreground' : 'text-muted'}`}
+                className={`mt-0.5 block text-xs font-medium sm:mt-1 sm:text-sm ${isHere ? 'text-foreground' : 'text-muted'}`}
               >
                 {s.label}
               </span>
               <span className="mt-0.5 hidden text-xs leading-snug text-muted sm:block">{s.detail}</span>
             </>
           );
-          const shell = `block h-full rounded-lg border border-border border-l-2 bg-card/50 p-3 ${
+          const shell = `block h-full rounded-lg border border-border border-l-2 bg-card/50 px-1.5 py-1.5 sm:p-3 ${
             isHere ? 'border-l-accent' : 'border-l-border'
           }`;
           return (

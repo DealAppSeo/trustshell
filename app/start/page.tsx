@@ -28,9 +28,9 @@ export default function StartPage() {
   const plan = where && origin ? planFor(where, origin) : null;
 
   return (
-    <main className="min-h-screen bg-slate-950 px-4 sm:px-6 py-16 text-white">
+    <main className="min-h-screen bg-slate-950 px-4 sm:px-6 py-8 sm:py-16 text-white">
       <div className="mx-auto max-w-xl min-w-0 space-y-8">
-        <p className="text-3xl font-extrabold tracking-tight text-white">{SENTENCE}</p>
+        <p className="text-lg font-semibold text-slate-200">{SENTENCE}</p>
 
         <section className="space-y-3">
           <h1 className="text-3xl font-extrabold tracking-tight text-white">{QUESTION}</h1>
@@ -41,7 +41,7 @@ export default function StartPage() {
                 type="button"
                 aria-pressed={where === w.id}
                 onClick={() => setWhere(w.id)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold ${where === w.id ? 'bg-amber-500 text-slate-950' : 'bg-white text-slate-950'}`}
+                className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ${where === w.id ? 'bg-amber-500 text-slate-950' : 'bg-white text-slate-950'}`}
               >
                 {w.label}
               </button>
@@ -86,7 +86,7 @@ export default function StartPage() {
             <h2 id="plan-h" className="text-xl font-bold text-white">What to do</h2>
             <ol className="space-y-4">
               {plan.map((step, i) => {
-                const cls = `inline-block rounded-lg px-4 py-2 text-sm font-bold ${i === 0 ? 'bg-amber-600 text-black hover:bg-amber-500' : 'border border-slate-600 text-white hover:bg-slate-800'}`;
+                const cls = `inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-bold ${i === 0 ? 'bg-amber-600 text-black hover:bg-amber-500' : 'border border-slate-600 text-white hover:bg-slate-800'}`;
                 return (
                   <li key={i} className="space-y-2 rounded-xl border border-slate-800 bg-slate-900 p-4 min-w-0">
                     <p className="text-sm text-slate-200 break-words">
