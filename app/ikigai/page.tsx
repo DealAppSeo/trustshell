@@ -346,7 +346,7 @@ export default function IkigaiPage() {
           <h2 className="text-lg font-semibold text-white">Don&apos;t do it alone</h2>
           {mail === 'saved' ? (
             <p role="status" data-testid="ikigai-saved" className="mt-2 text-emerald-100">
-              Saved. Thank you. Come and share your first post in{' '}
+              Saved. Thank you, and welcome. Look for an email from us and press the button in it, so we know it is really you. Then come and share your first post in{' '}
               <a href={GROUP_URL} target="_blank" rel="noopener noreferrer" className="underline">Dreamers Into Doers on LinkedIn</a>.
             </p>
           ) : (

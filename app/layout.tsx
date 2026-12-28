@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono, IBM_Plex_Serif } from 'next/font/google';
 import './globals.css';
 import { TopNav } from '@/components/top-nav';
+import { VisitCount } from '@/components/visit-count';
 import { SITE_URL } from '@/lib/site';
 import { THEME_BOOT } from '@/lib/theme';
 
@@ -94,6 +95,8 @@ export default function RootLayout({
             <a href="https://github.com/DealAppSeo/trustshell/blob/main/LICENSE" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline paper:hover:text-foreground">Apache 2.0</a>
           </nav>
         </footer>
+        {/* Only the live site counts visits; previews and local runs never do. */}
+        {process.env.VERCEL_ENV === 'production' && <VisitCount />}
       </body>
     </html>
   );
