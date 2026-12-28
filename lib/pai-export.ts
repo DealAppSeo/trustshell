@@ -17,6 +17,7 @@
 import { exportProfile, parseProfile, type PaiProfile } from './pai-profile';
 import { receiptOf, type SignedReceipt } from './pai-receipt';
 import { getCryptoKey } from './vault';
+import { readTurns, type ChatTurn } from './pai-chat';
 
 export const PAI_EXPORT_FORMAT = 'trustshell.pai';
 export const PAI_EXPORT_VERSION = 1;
@@ -29,7 +30,7 @@ export interface PaiExport {
   version: number;
   exportedAt: string;
   _warning: string;
-  body: { profile: PaiProfile; agent: ExportAgent | null; receipts: SignedReceipt[] };
+  body: { profile: PaiProfile; agent: ExportAgent | null; receipts: SignedReceipt[]; /** Only when the person asked for the chat to be remembered. */ chat?: ChatTurn[] };
   /** Lower-case hex SHA-256 of canonical(body). */
   sha256: string;
 }
@@ -46,14 +47,14 @@ export async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export async function buildPaiExport(profile: PaiProfile, agent: ExportAgent | null, receipts: SignedReceipt[], now: Date = new Date()): Promise<string> {
-  const body = { profile, agent: agent ? { id: agent.id, ...(agent.apiKey ? { apiKey: agent.apiKey } : {}), createdAt: agent.createdAt } : null, receipts };
+export async function buildPaiExport(profile: PaiProfile, agent: ExportAgent | null, receipts: SignedReceipt[], chat: ChatTurn[] | null = null, now: Date = new Date()): Promise<string> {
+  const body = { profile, agent: agent ? { id: agent.id, ...(agent.apiKey ? { apiKey: agent.apiKey } : {}), createdAt: agent.createdAt } : null, receipts, ...(chat ? { chat } : {}) };
   const file: PaiExport = { format: PAI_EXPORT_FORMAT, version: PAI_EXPORT_VERSION, exportedAt: now.toISOString(), _warning: PAI_EXPORT_WARNING, body, sha256: await sha256Hex(canonical(body)) };
   return JSON.stringify(file, null, 2);
 }
 
 export type Imported =
-  | { ok: true; profile: PaiProfile; agent: ExportAgent | null; receipts: SignedReceipt[]; checked: boolean }
+  | { ok: true; profile: PaiProfile; agent: ExportAgent | null; receipts: SignedReceipt[]; chat: ChatTurn[] | null; checked: boolean }
   | { ok: false; error: string };
 
 const AGENT_ID = /^[A-Za-z0-9-]{1,64}$/;
@@ -69,7 +70,7 @@ export async function parsePaiExport(text: string): Promise<Imported> {
   const f = raw as Partial<PaiExport> | null;
   if (!f || typeof f !== 'object' || f.format !== PAI_EXPORT_FORMAT) {
     const old = parseProfile(text);
-    return old.ok ? { ok: true, profile: old.profile, agent: null, receipts: [], checked: false } : { ok: false, error: old.error };
+    return old.ok ? { ok: true, profile: old.profile, agent: null, receipts: [], chat: null, checked: false } : { ok: false, error: old.error };
   }
   if (f.version !== PAI_EXPORT_VERSION) return { ok: false, error: 'That backup was made by a newer version of this page. Reload the page and try again.' };
   if (!f.body || typeof f.body !== 'object' || typeof f.sha256 !== 'string') return { ok: false, error: 'That backup is missing a part. Nothing was loaded.' };
@@ -84,7 +85,7 @@ export async function parsePaiExport(text: string): Promise<Imported> {
   // The fingerprint only shows the file was not damaged; anyone can recompute it. So each receipt must
   // still be in the one known shape and name this ID, or it is dropped (never drawn, never stored).
   const receipts = (Array.isArray(f.body.receipts) ? f.body.receipts : []).flatMap((r) => receiptOf(r, agentId) ?? []).slice(0, 50);
-  return { ok: true, profile: { ...p.profile, agentId }, agent: a ?? null, receipts, checked: true };
+  return { ok: true, profile: { ...p.profile, agentId }, agent: a ?? null, receipts, chat: f.body.chat === undefined ? null : readTurns(f.body.chat), checked: true };
 }
 
 export const PAI_LOCKED_FORMAT = 'trustshell.pai-locked';

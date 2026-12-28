@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { composeHistory, composeRunPrompt } from '@/lib/agent-rules';
 import { localDb, Agent } from '@/lib/db';
+import { forgetChat, loadChat, saveChat, type ChatTurn } from '@/lib/pai-chat';
+import { RememberChat } from '@/components/pai/remember-chat';
 import { tokenHeader, fetchGateStatus } from '@/lib/agent-gate';
 import {
   CONSTITUTION_QUESTIONS,
@@ -49,6 +51,8 @@ interface Msg {
   scoreError?: string | null;
   /** A kernel page worth opening for what was just discussed. */
   kernelRead?: KernelRead | null;
+  /** Part of the conversation itself, so it can be remembered. Welcome lines and the interview are not. */
+  turn?: true;
 }
 
 let msgSeq = 0;
@@ -58,6 +62,9 @@ const mkMsg = (role: Msg['role'], text: string, extra: Partial<Msg> = {}): Msg =
   text,
   ...extra,
 });
+
+const turnsOf = (list: Msg[]): ChatTurn[] =>
+  list.filter((m) => m.turn).map((m) => ({ role: m.role, text: m.text, ...(m.halDecision ? { hal: m.halDecision } : {}), ...(m.scoreError ? { unscored: m.scoreError } : {}) }));
 
 export default function PaiPage() {
   const [phase, setPhase] = useState<Phase>('loading');
@@ -140,6 +147,33 @@ export default function PaiPage() {
       cancelled = true;
     };
   }, []);
+
+  // --- remembered chat: kept in this browser only (lib/pai-chat.ts), and only when ticked ---
+  const [remember, setRemember] = useState(false);
+  const [rememberFailed, setRememberFailed] = useState(false);
+  const agentId = agent?.id ?? '';
+  const addTurn = (m: Msg) => setMsgs((all) => [...all, { ...m, turn: true }]);
+  // Bring it back once the PAI is known, below its welcome line.
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      const kept = agentId ? loadChat(localStorage, agentId) : null;
+      if (cancelled || !kept) return;
+      setMsgs((all) => [...all, ...kept.map((t) => mkMsg(t.role, t.text, { turn: true, halDecision: t.hal ?? null, scoreError: t.unscored ?? null }))]);
+      setRemember(true);
+    });
+    return () => { cancelled = true; };
+  }, [agentId]);
+  useEffect(() => {
+    if (!remember || !agentId) return;
+    const ok = saveChat(localStorage, agentId, turnsOf(msgs));
+    void Promise.resolve().then(() => setRememberFailed(!ok));
+  }, [msgs, remember, agentId]);
+  const changeRemember = (on: boolean) => {
+    const ok = on ? saveChat(localStorage, agentId, turnsOf(msgs)) : forgetChat(localStorage);
+    setRememberFailed(!ok);
+    if (ok) setRemember(on);
+  };
 
   const toggleFounder = async () => {
     const next = !founderOn;
@@ -250,7 +284,7 @@ export default function PaiPage() {
   // --- chat ----------------------------------------------------------------
 
   const sendChat = async (text: string) => {
-    setMsgs((m) => [...m, mkMsg('you', text)]);
+    addTurn(mkMsg('you', text));
     setBusy(true);
     setError('');
 
@@ -326,15 +360,14 @@ export default function PaiPage() {
         }
       }
 
-      setMsgs((m) => [
-        ...m,
+      addTurn(
         mkMsg('pai', data.answer, {
           repidDelta,
           halDecision,
           scoreError,
           kernelRead: relevantKernelRead(text),
         }),
-      ]);
+      );
 
       if (agent) {
         setHasRun(true);
@@ -538,6 +571,8 @@ export default function PaiPage() {
           </button>
         </div>
       </form>
+
+      {agent && phase === 'ready' && <RememberChat on={remember} failed={rememberFailed} onChange={changeRemember} />}
 
       <p className="text-xs text-[#94a3b8]">
         Runs on the free shared pool{runsLeft !== null ? ` · ${runsLeft} left today` : ''}.

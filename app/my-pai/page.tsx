@@ -16,6 +16,7 @@ import {
 } from '@/lib/onboarding';
 import { dropPlan, tabStore } from '@/lib/ikigai-plan';
 import { buildPaiExport, isLocked, lockExport, parsePaiExport, unlockExport, MIN_PASSPHRASE, PAI_EXPORT_WARNING } from '@/lib/pai-export';
+import { forgetChat, loadChat, saveChat } from '@/lib/pai-chat';
 import { outcomeChoices, scriptedStep } from '@/lib/pai-interview';
 import {
   FIELDS, addLog, calledName, deleteField, emptyProfile, loadProfile, saveProfile,
@@ -201,7 +202,7 @@ export default function MyPaiPage() {
   async function download() {
     if (passBad) return; // never a plain file when the person meant to lock it
     countEvent(store(), 'export_click');
-    const plain = await buildPaiExport(profile, agent, receipts);
+    const plain = await buildPaiExport(profile, agent, receipts, loadChat(store(), profile.agentId));
     setWorking(true);
     let text = plain;
     try { if (pass.a) text = await lockExport(plain, pass.a); }
@@ -232,10 +233,11 @@ export default function MyPaiPage() {
       try { const all = await localDb.getAgents(); if (!all.some((x) => x.id === got.agent!.id)) await localDb.saveAgent({ id: got.agent.id, name: got.profile.paiName || 'My PAI', createdAt: got.agent.createdAt, totalPrompts: 0, lastUsedAt: Date.now(), apiKey: got.agent.apiKey }); } catch { /* the ID still loads; the key could not be stored here */ }
     }
     try { store()?.setItem(RECEIPTS_KEY, JSON.stringify(got.receipts)); } catch { /* blocked store */ }
+    const chatLost = !!got.chat && !saveChat(store(), got.profile.agentId, got.chat);
     setReceipts(got.receipts);
     setAgent(got.agent ?? (await findAgent(got.profile.agentId)));
     keep(got.profile); setAis(got.profile.ais); setNever(got.profile.never);
-    setNote(got.checked ? 'Loaded your backup. Its contents matched its fingerprint.' : 'Loaded your backup. It is an older file with no fingerprint, so it could not be checked for changes.');
+    setNote(chatLost ? 'Loaded your backup, except the chat: this browser would not save it.' : got.checked ? 'Loaded your backup. Its contents matched its fingerprint.' : 'Loaded your backup. It is an older file with no fingerprint, so it could not be checked for changes.');
     setPhase('home');
   }
 
@@ -254,6 +256,7 @@ export default function MyPaiPage() {
 
   const title = phase === 'home' ? `${profile.paiName}` : 'Your Personal AI';
   const hello = calledName(profile);
+  const chat = phase === 'home' ? loadChat(store(), profile.agentId) : null;
   const choices = outcomeChoices(profile.talk, profile);
   const handoff = (ais.length ? ais : profile.ais).find((a) => AI_LINK[a]);
 
@@ -493,6 +496,12 @@ export default function MyPaiPage() {
                     {f !== 'paiName' && <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => { countEvent(store(), 'delete_click'); keep(deleteField(profile, f)); if (f === 'talk' || f === 'ikigai' || f === 'experiment') dropPlan(tabStore()); }}>Forget</button>}
                   </li>
                 ))}
+                {chat && (
+                  <li data-testid="chat-kept" className="flex items-start justify-between gap-3 text-sm">
+                    <span><span className="text-slate-400">The chat you asked me to remember:</span> <span className="text-slate-100">{chat.length} message{chat.length === 1 ? '' : 's'}</span></span>
+                    <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => setNote(forgetChat(store()) ? 'Forgot the chat.' : 'This browser would not delete the chat. Clear this site\'s data in your browser settings.')}>Forget</button>
+                  </li>
+                )}
               </ul>
               <div className="mt-3 space-y-2 text-sm">
                 <label htmlFor="lock-a" className="block text-slate-300">Lock the backup with a passphrase (recommended, {MIN_PASSPHRASE} characters or more)</label>

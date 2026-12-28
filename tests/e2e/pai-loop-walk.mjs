@@ -322,6 +322,7 @@ try {
   check('5 travels: the receipt inside it holds no private text', leaks(JSON.stringify(parsed.body.receipts)).length === 0);
 
   // ============ 5b. ANY AI, AND A LOCKED FILE =====================================================
+  const registersNow = engine.registers.length;
   const callsBefore = engine.llm.length + engine.registers.length;
   const brief = page.getByTestId('brief');
   check('any AI: the note holds the name and the lesson, and neither the ID nor the key', /You are Juno/.test(await brief.innerText()) && /Flag unconfirmed dates/.test(await brief.innerText()) && !(await brief.innerText()).includes(idA) && !(await brief.innerText()).includes(parsed.body.agent.apiKey));
@@ -358,6 +359,36 @@ try {
   await l.page.getByTestId('home').waitFor();
   check('locked: the right one brings back the same PAI', (await l.page.getByTestId('record-id').innerText()) === idA && /Juno/.test(await l.page.getByTestId('greeting').innerText()));
   check('any AI and locked: none of this sent a prompt or made an ID', engine.llm.length + engine.registers.length === callsBefore);
+
+  // ============ 5c. THE CHAT PICKS UP WHERE IT STOPPED ============================================
+  const r = await open(375, 760); // a clean browser: its PAI is made on /pai, by the three questions
+  const kept = () => r.page.evaluate(() => localStorage.getItem('trustshell.pai-chat.v1'));
+  const say = async (words, box) => { await r.page.getByPlaceholder(box).fill(words); await r.page.getByRole('button', { name: 'Send', exact: true }).click(); };
+  const answered = (n) => r.page.waitForFunction((k) => document.body.innerText.split('Write one page.').length === k + 1, n);
+  await r.page.goto(`${BASE}/pai`, { waitUntil: 'networkidle' });
+  for (const words of ['Plan my week', 'Never spend money', 'Ask me first']) await say(words, 'Your answer…');
+  await r.page.getByPlaceholder('Ask your agent…').waitFor();
+  await say('Where do I start?', 'Ask your agent…');
+  await answered(1);
+  const box = r.page.getByRole('checkbox', { name: /Remember this chat/ });
+  check('chat: remembering is off to begin with, and the browser holds no chat', !(await box.isChecked()) && (await kept()) === null);
+  await box.check();
+  if (process.env.SHOTS) await r.page.getByTestId('remember-chat').screenshot({ path: `${process.env.SHOTS}/remember-chat.png` });
+  const prompted = engine.llm.length;
+  await r.page.reload({ waitUntil: 'networkidle' });
+  await r.page.getByText('Where do I start?', { exact: true }).waitFor();
+  check('chat: after a reload it is back, an unscored answer still says so, and nothing was sent', engine.llm.length === prompted && /NOT scored/i.test(await r.page.locator('body').innerText()));
+  await say('And after that?', 'Ask your agent…');
+  await answered(2);
+  check('chat: the next question carries where they left off', engine.llm[engine.llm.length - 1].includes('Owner: Where do I start?'));
+  check('chat: it fits the phone', await noSideScroll(r.page));
+  await box.uncheck();
+  check('chat: turning it off deletes the saved copy', (await kept()) === null);
+  await r.page.reload({ waitUntil: 'networkidle' });
+  await r.page.getByPlaceholder('Ask your agent…').waitFor();
+  check('chat: and it does not come back', (await r.page.getByText('Where do I start?', { exact: true }).count()) === 0);
+  await r.ctx.close();
+  engine.registers.length = registersNow; // this browser's own PAI is not one the restore below made
 
   const c = await open(1280, 900); // a clean browser, at desktop width
   await c.page.goto(`${BASE}/my-pai`, { waitUntil: 'networkidle' });
@@ -410,6 +441,7 @@ try {
 
   // Delete everything really does.
   await c.page.locator('[data-testid=memory] summary').click();
+  c.page.once('dialog', (x) => x.accept()); // it has asked first since #786
   await c.page.getByTestId('delete-all').click();
   await c.page.getByTestId('intro').waitFor();
   check('delete everything: the profile, the receipts and the key for the ID are gone from this browser',
