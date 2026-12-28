@@ -321,6 +321,44 @@ try {
   check('5 travels: the backup carries the ID, the receipt and a fingerprint of itself', backup.includes(idA) && backup.includes('rcpt-e2e-1') && backup.includes(`0x${hex('e')}`) && /[0-9a-f]{64}/.test(backup) && parsed.format === 'trustshell.pai');
   check('5 travels: the receipt inside it holds no private text', leaks(JSON.stringify(parsed.body.receipts)).length === 0);
 
+  // ============ 5b. ANY AI, AND A LOCKED FILE =====================================================
+  const callsBefore = engine.llm.length + engine.registers.length;
+  const brief = page.getByTestId('brief');
+  check('any AI: the note holds the name and the lesson, and neither the ID nor the key', /You are Juno/.test(await brief.innerText()) && /Flag unconfirmed dates/.test(await brief.innerText()) && !(await brief.innerText()).includes(idA) && !(await brief.innerText()).includes(parsed.body.agent.apiKey));
+  await page.locator('#ta-back').fill('Here you go.\nLESSON: Ask who the letter is for. <img src=x onerror="window.__hit=1">\nLESSON: Something to skip');
+  await page.getByRole('button', { name: 'Find the lessons' }).click();
+  await page.getByTestId('found-lessons').waitFor();
+  check('any AI: a lesson brought back is only offered, as text, until it is kept', !(await page.getByTestId('lessons').innerText()).includes('Ask who the letter') && !(await page.evaluate(() => window.__hit)));
+  await page.getByRole('button', { name: /^Skip: Something/ }).click();
+  await page.getByRole('button', { name: /^Keep: Ask who/ }).click();
+  check('any AI: the kept lesson is saved and in the note; the skipped one is in neither', (await page.getByTestId('lessons').innerText()).includes('Ask who the letter') && (await brief.innerText()).includes('Ask who the letter') && !(await page.getByTestId('home').innerText()).includes('Something to skip'));
+  await page.locator('[data-testid=lessons] li', { hasText: 'Ask who the letter' }).getByRole('button', { name: 'Remove' }).click();
+  check('any AI: it fits the phone', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  if (process.env.SHOTS) await page.getByTestId('take-anywhere').screenshot({ path: `${process.env.SHOTS}/take-anywhere.png` });
+
+  const PASS = 'four plain words here';
+  await page.locator('#lock-a').fill('short');
+  check('locked: a short passphrase cannot be used, and no plain file slips out instead', await page.getByTestId('download').isDisabled());
+  await page.locator('#lock-a').fill(PASS); await page.locator('#lock-b').fill(PASS);
+  if (process.env.SHOTS) await page.getByTestId('memory').screenshot({ path: `${process.env.SHOTS}/lock-backup.png` });
+  const [ldl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('download').click()]);
+  const lockedFile = join(await mkdtemp(join(tmpdir(), 'pai-loop-')), 'locked.json');
+  await ldl.saveAs(lockedFile);
+  const lockedText = await readFile(lockedFile, 'utf8');
+  check('locked: the file shows none of the name, the ID, the key or the lesson', !['Juno', idA, parsed.body.agent.apiKey, 'Flag unconfirmed'].some((s) => lockedText.includes(s)));
+  const l = await open(375, 760);
+  await l.page.goto(`${BASE}/my-pai`, { waitUntil: 'networkidle' });
+  await l.page.locator('input[type=file]').setInputFiles(lockedFile);
+  await l.page.locator('#unlock-pass').fill('not the right words');
+  await l.page.getByRole('button', { name: 'Open my backup' }).click();
+  await l.page.getByTestId('note').waitFor();
+  check('locked: a wrong passphrase loads nothing and says so', /Nothing was loaded/.test(await l.page.getByTestId('note').innerText()) && (await stored(l.page)) === null);
+  await l.page.locator('#unlock-pass').fill(PASS);
+  await l.page.getByRole('button', { name: 'Open my backup' }).click();
+  await l.page.getByTestId('home').waitFor();
+  check('locked: the right one brings back the same PAI', (await l.page.getByTestId('record-id').innerText()) === idA && /Juno/.test(await l.page.getByTestId('greeting').innerText()));
+  check('any AI and locked: none of this sent a prompt or made an ID', engine.llm.length + engine.registers.length === callsBefore);
+
   const c = await open(1280, 900); // a clean browser, at desktop width
   await c.page.goto(`${BASE}/my-pai`, { waitUntil: 'networkidle' });
   const bad = join(await mkdtemp(join(tmpdir(), 'pai-loop-')), 'changed.json');
