@@ -8,6 +8,7 @@ import { tokenHeader, fetchGateStatus } from '@/lib/agent-gate';
 import {
   CONSTITUTION_QUESTIONS,
   composeConstitution,
+  profileRules,
   relevantKernelRead,
   type ConstitutionAnswers,
   type KernelRead,
@@ -17,6 +18,9 @@ import { FounderPanel } from '@/components/founder-panel';
 import { TrustBadge } from '@/components/trust-state';
 import { engineFetch } from '@/lib/repid-engine';
 import { JourneySteps } from '@/components/journey-steps';
+import { CrisisPause } from '@/components/pai/crisis-pause';
+import { isCrisis } from '@/lib/onboarding';
+import { loadProfile } from '@/lib/pai-profile';
 
 /**
  * The PAI: one conversation in front of the trust kernel.
@@ -69,6 +73,7 @@ export default function PaiPage() {
   const [answers, setAnswers] = useState<ConstitutionAnswers>({});
   const [qIndex, setQIndex] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [error, setError] = useState('');
   /*
     Claiming is offered only AFTER the agent has answered something. Asking for
@@ -108,11 +113,18 @@ export default function PaiPage() {
         })
         .catch(() => {});
 
-      const savedId =
-        typeof window === 'undefined' ? null : localStorage.getItem(PAI_AGENT_KEY);
-      const existing = savedId
+      // One PAI, not two: the one made on /my-pai is used here too. `?mine` asks for it by name;
+      // without it, an agent already built on this page still wins.
+      const mine = loadProfile(localStorage);
+      const wantMine = new URLSearchParams(window.location.search).has('mine');
+      const savedId = (wantMine && mine?.agentId) || localStorage.getItem(PAI_AGENT_KEY) || mine?.agentId;
+      const found = savedId
         ? (await localDb.getAgents()).find((a) => a.id === savedId) ?? null
         : null;
+      const isMine = !!found && found.id === mine?.agentId;
+      const existing = isMine
+        ? { ...found, name: mine.paiName || found.name, constitution: profileRules(mine) }
+        : found;
 
       if (cancelled) return;
 
@@ -122,7 +134,9 @@ export default function PaiPage() {
         setMsgs([
           mkMsg(
             'pai',
-            `Welcome back. I'm ${existing.name}, working under the constitution you wrote. Ask me something, or ask me what I can back.`,
+            isMine
+              ? `I'm ${existing.name}. I work from the rules you set and the lessons you approved. What you type here, with those rules, is sent to TrustShell's engine and an outside AI model.`
+              : `Welcome back. I'm ${existing.name}, working under the constitution you wrote. Ask me something, or ask me what I can back.`,
           ),
         ]);
       } else {
@@ -353,12 +367,16 @@ export default function PaiPage() {
     e.preventDefault();
     const text = input.trim();
     if (!text || busy) return;
+    // Before anything is sent, as on /my-pai.
+    if (isCrisis(text)) { setPaused(true); return; }
     setInput('');
     if (phase === 'interview') void submitInterview(text);
     else if (phase === 'ready') void sendChat(text);
   };
 
   // --- render --------------------------------------------------------------
+
+  if (paused) return <CrisisPause onBack={() => setPaused(false)} />;
 
   if (phase === 'loading') {
     // Fills the screen below the nav (h-14) so the footer starts below the fold in this state and in the loaded one;
