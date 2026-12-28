@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { isDeclined, type SignFn } from '@/lib/human-bind';
+import { isDeclined, type SignFn } from '../../lib/human-bind';
 
 /**
  * The browser wallet, and nothing else.
