@@ -352,7 +352,7 @@ export class DisclosureGate {
   private history(): DisclosureRecord[] {
     const { ledger, head } = this.o.store.read();
     const records = this.stopped ? null : readDisclosureLedger(ledger);
-    const last = records?.at(-1);
+    const last = records?.[records.length - 1];
     if (!records || head !== (last ? this.mac('head', last.hash) : null)) {
       throw new Error('disclosure gate: the ledger is broken; nothing is released until the owner repairs it');
     }
@@ -433,7 +433,7 @@ export class DisclosureGate {
       chars: ok ? payload.length : 0,
       payload_commitment: ok ? commit(payload, this.opening(seq)) : null,
       policy_commitment: p ? this.mac('policy', canonicalize(p)) : null,
-      prev: records.at(-1)?.hash ?? null,
+      prev: records[records.length - 1]?.hash ?? null,
     };
     const record: DisclosureRecord = { ...body, hash: jcsSha256(body) };
     this.stopped = true; // until the write is known to have worked
