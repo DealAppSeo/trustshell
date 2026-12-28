@@ -86,7 +86,7 @@ These are rendered distinctly and are never treated as equivalent. A grant with
 `NOT_CHECKED` consent is still a real, enforced grant; what is unproven is that
 the named grantor authorised it.
 
-### Prompts leave your device, and a 200-character preview is retained
+### Prompts leave your device
 
 The `/history` entry above is about *history rows*. It is not a claim that nothing left
 your machine, and the two are easy to conflate.
@@ -95,11 +95,12 @@ Running a prompt sends it to the router (`POST /api/v1/llm/complete`) and on to 
 model provider answers it. HAL scoring is a second server-side call. Both are how an
 answer and a score get produced at all — there is no local inference path.
 
-The backend retains `anfis_routing_logs.prompt_preview`, the **first 200 characters** of
-every prompt, on both the success and failure paths, for routing quality. Alongside it:
-provider, model, token counts, latency, cost. **Full prompts and full answers are not
-stored** — several modules say so explicitly, and `routing_decision_records` was designed
-with "no prompt text and no prompt preview" as a stated constraint.
+On the chat pages the engine uses the prompt and the answer, then drops them. It keeps the
+category, provider, model, token counts, latency, cost, a one-way hash and the score. This
+section used to say a 200-character preview was kept and full answers were not. Both were
+wrong: until late December 2026 the engine kept up to 500 characters of each prompt, and the
+scoring step kept the full answer. Those older rows are still there. Model providers can keep
+their own copy.
 
 So the accurate claim is *"your history is yours"*, not *"nothing left your machine."* If
 a prompt must never leave your machine, do not send it through a hosted router — this one

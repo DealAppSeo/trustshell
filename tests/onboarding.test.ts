@@ -237,7 +237,7 @@ describe('onboarding: the privacy page', () => {
   it('says what /my-pai and /professional send, where, and what is kept', () => {
     const p = src('public/privacy.html');
     const mine = p.slice(p.indexOf('id="my-pai"'), p.indexOf('id="professional"'));
-    for (const must of ['/api/v1/llm/complete', 'first 500 characters', 'does not keep the answer', 'stay in this browser', 'Resend']) expect(mine).toContain(must);
+    for (const must of ['/api/v1/llm/complete', 'does not keep the answer', 'older entries are not deleted', 'stay in this browser', 'Resend']) expect(mine).toContain(must);
     expect(p.slice(p.indexOf('id="professional"'))).toMatch(/Supabase[\s\S]*switched off for now/);
   });
 });
