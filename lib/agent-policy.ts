@@ -259,17 +259,17 @@ export type PolicyOutcome =
   /** No usable answer. The policy may or may not have been recorded, and saying either would be a guess. */
   | { state: 'unknown'; message: string };
 
-const REFUSED: Record<string, string> = {
-  malformed_policy: 'The gate could not read this policy.',
-  policy_already_expired: 'The end date has already passed.',
-  agent_not_bound_to_key: 'That key belongs to a different agent.',
-  owner_none: 'Nobody is on record as answering for this agent, so nobody can set its policy yet. Claim the agent first.',
-  signer_not_owner: 'This wallet is not the one on record for this agent. Switch your wallet to the owner’s and sign again.',
-  bad_signature: 'The signature did not match this policy. Sign again.',
-  nonce_not_higher: 'A newer policy is already in force. Sign again to replace it.',
-  owner_not_checked: 'The gate could not read who owns this agent. Try again in a minute.',
-  signature_not_checked: 'The gate could not check the signature. Try again in a minute.',
-};
+const REFUSED: ReadonlyMap<string, string> = new Map([
+  ['malformed_policy', 'The gate could not read this policy.'],
+  ['policy_already_expired', 'The end date has already passed.'],
+  ['agent_not_bound_to_key', 'That key belongs to a different agent.'],
+  ['owner_none', 'Nobody is on record as answering for this agent, so nobody can set its policy yet. Claim the agent first.'],
+  ['signer_not_owner', 'This wallet is not the one on record for this agent. Switch your wallet to the owner’s and sign again.'],
+  ['bad_signature', 'The signature did not match this policy. Sign again.'],
+  ['nonce_not_higher', 'A newer policy is already in force. Sign again to replace it.'],
+  ['owner_not_checked', 'The gate could not read who owns this agent. Try again in a minute.'],
+  ['signature_not_checked', 'The gate could not check the signature. Try again in a minute.'],
+]);
 const UNKNOWN = 'No clear answer came back, so this policy may or may not be in force. Signing again is safe: a newer policy replaces an older one.';
 
 /**
@@ -292,8 +292,8 @@ export async function sendPolicy(engine: string, apiKey: string, policy: OwnerPo
     return { state: 'unknown', message: UNKNOWN };
   }
   if (status === 201 && body?.ok === true && body.subject === policy.subject && body.policy_hash === policyHash(policy)) return { state: 'recorded' };
-  const code = typeof body?.error === 'string' ? body.error : '';
-  if (status >= 400 && Object.hasOwn(REFUSED, code)) return { state: 'refused', message: REFUSED[code]! };
+  const known = typeof body?.error === 'string' ? REFUSED.get(body.error) : undefined;
+  if (status >= 400 && known) return { state: 'refused', message: known };
   if (status === 401 || status === 403) return { state: 'refused', message: 'The gate did not accept that key.' };
   if (status === 429) return { state: 'refused', message: 'Too many requests. Try again in a minute.' };
   if (status === 400) return { state: 'refused', message: 'The gate could not read this request.' };
