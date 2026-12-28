@@ -7,6 +7,7 @@ import { CrisisPause } from '@/components/pai/crisis-pause';
 import { DraftCheck } from '@/components/pai/draft-check';
 import { Interview, type Kept } from '@/components/pai/interview';
 import { RecordCard } from '@/components/pai/record-card';
+import { TakeAnywhere } from '@/components/pai/take-anywhere';
 import { requestCode, tokenHeader, verifyCode } from '@/lib/agent-gate';
 import { localDb } from '@/lib/db';
 import {
@@ -14,7 +15,8 @@ import {
   type FirstAsk,
 } from '@/lib/onboarding';
 import { dropPlan, tabStore } from '@/lib/ikigai-plan';
-import { buildPaiExport, parsePaiExport, PAI_EXPORT_WARNING } from '@/lib/pai-export';
+import { buildPaiExport, isLocked, lockExport, parsePaiExport, unlockExport, MIN_PASSPHRASE, PAI_EXPORT_WARNING } from '@/lib/pai-export';
+import { forgetChat, loadChat, saveChat } from '@/lib/pai-chat';
 import { outcomeChoices, scriptedStep } from '@/lib/pai-interview';
 import {
   FIELDS, addLog, calledName, deleteField, emptyProfile, loadProfile, saveProfile,
@@ -90,6 +92,10 @@ export default function MyPaiPage() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [mail, setMail] = useState<'idle' | 'sent' | 'done' | 'failed'>('idle');
+  const [pass, setPass] = useState({ a: '', b: '' });
+  const [locked, setLocked] = useState('');
+  const [unlock, setUnlock] = useState('');
+  const [working, setWorking] = useState(false); // stretching a passphrase can take a few seconds on a phone
   const fileRef = useRef<HTMLInputElement>(null);
 
   const findAgent = async (id: string) => {
@@ -192,10 +198,20 @@ export default function MyPaiPage() {
     } catch { setNote(`Copy this link: ${link}`); }
   }
 
+  const passBad = !!(pass.a || pass.b) && (pass.a.length < MIN_PASSPHRASE || pass.a !== pass.b);
   async function download() {
+    if (passBad) return; // never a plain file when the person meant to lock it
     countEvent(store(), 'export_click');
+    const plain = await buildPaiExport(profile, agent, receipts, loadChat(store(), profile.agentId));
+    setWorking(true);
+    let text = plain;
+    try { if (pass.a) text = await lockExport(plain, pass.a); }
+    catch { setNote('This browser could not lock the backup, so nothing was downloaded.'); return; }
+    finally { setWorking(false); }
+    setNote(pass.a ? 'Downloaded a locked backup. Keep the passphrase: we do not have it and cannot reset it.' : '');
+    setPass({ a: '', b: '' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([await buildPaiExport(profile, agent, receipts)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     a.download = `my-pai-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -203,16 +219,25 @@ export default function MyPaiPage() {
 
   async function load(file: File | undefined) {
     if (!file) return;
-    const got = await parsePaiExport(await file.text());
+    const text = await file.text();
+    setNote(''); setUnlock('');
+    if (isLocked(text)) { setLocked(text); return; }
+    setLocked('');
+    await loadText(text);
+  }
+
+  async function loadText(text: string) {
+    const got = await parsePaiExport(text);
     if (!got.ok) { setNote(got.error); return; }
     if (got.agent) {
       try { const all = await localDb.getAgents(); if (!all.some((x) => x.id === got.agent!.id)) await localDb.saveAgent({ id: got.agent.id, name: got.profile.paiName || 'My PAI', createdAt: got.agent.createdAt, totalPrompts: 0, lastUsedAt: Date.now(), apiKey: got.agent.apiKey }); } catch { /* the ID still loads; the key could not be stored here */ }
     }
     try { store()?.setItem(RECEIPTS_KEY, JSON.stringify(got.receipts)); } catch { /* blocked store */ }
+    const chatLost = !!got.chat && !saveChat(store(), got.profile.agentId, got.chat);
     setReceipts(got.receipts);
     setAgent(got.agent ?? (await findAgent(got.profile.agentId)));
     keep(got.profile); setAis(got.profile.ais); setNever(got.profile.never);
-    setNote(got.checked ? 'Loaded your backup. Its contents matched its fingerprint.' : 'Loaded your backup. It is an older file with no fingerprint, so it could not be checked for changes.');
+    setNote(chatLost ? 'Loaded your backup, except the chat: this browser would not save it.' : got.checked ? 'Loaded your backup. Its contents matched its fingerprint.' : 'Loaded your backup. It is an older file with no fingerprint, so it could not be checked for changes.');
     setPhase('home');
   }
 
@@ -220,7 +245,7 @@ export default function MyPaiPage() {
     if (!window.confirm('Delete everything TrustShell saved in this browser? That includes saved model keys, your other agents and their run history, and your sign-in. This cannot be undone.')) return;
     const session = (): Storage | null => { try { return window.sessionStorage; } catch { return null; } };
     if (!(await wipeBrowser([store(), session()]))) { setNote('Something could not be deleted. Clear this site\'s data in your browser settings.'); return; }
-    setProfile(emptyProfile()); setAgent(null); setReceipts([]); setAnswer(''); setScripted(null); setJob(''); setOwn(''); setProgress(''); setAis([]); setNever([]); setPhase('intro');
+    setPass({ a: '', b: '' }); setLocked(''); setProfile(emptyProfile()); setAgent(null); setReceipts([]); setAnswer(''); setScripted(null); setJob(''); setOwn(''); setProgress(''); setAis([]); setNever([]); setPhase('intro');
   }
 
   const onReceipt = (r: SignedReceipt) => {
@@ -231,6 +256,7 @@ export default function MyPaiPage() {
 
   const title = phase === 'home' ? `${profile.paiName}` : 'Your Personal AI';
   const hello = calledName(profile);
+  const chat = phase === 'home' ? loadChat(store(), profile.agentId) : null;
   const choices = outcomeChoices(profile.talk, profile);
   const handoff = (ais.length ? ais : profile.ais).find((a) => AI_LINK[a]);
 
@@ -407,6 +433,8 @@ export default function MyPaiPage() {
               </div>
             )}
 
+            <TakeAnywhere profile={profile} keep={keep} store={store()} />
+
             {(profile.outcome || profile.experiment) && (
               <form data-testid="checkin" className="space-y-3 rounded-lg border border-slate-700 p-4" onSubmit={(e) => {
                 e.preventDefault();
@@ -468,14 +496,27 @@ export default function MyPaiPage() {
                     {f !== 'paiName' && <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => { countEvent(store(), 'delete_click'); keep(deleteField(profile, f)); if (f === 'talk' || f === 'ikigai' || f === 'experiment') dropPlan(tabStore()); }}>Forget</button>}
                   </li>
                 ))}
+                {chat && (
+                  <li data-testid="chat-kept" className="flex items-start justify-between gap-3 text-sm">
+                    <span><span className="text-slate-400">The chat you asked me to remember:</span> <span className="text-slate-100">{chat.length} message{chat.length === 1 ? '' : 's'}</span></span>
+                    <button type="button" className="min-h-11 shrink-0 text-slate-400 underline" onClick={() => setNote(forgetChat(store()) ? 'Forgot the chat.' : 'This browser would not delete the chat. Clear this site\'s data in your browser settings.')}>Forget</button>
+                  </li>
+                )}
               </ul>
+              <div className="mt-3 space-y-2 text-sm">
+                <label htmlFor="lock-a" className="block text-slate-300">Lock the backup with a passphrase (recommended, {MIN_PASSPHRASE} characters or more)</label>
+                <input id="lock-a" type="password" autoComplete="new-password" value={pass.a} onChange={(e) => setPass({ ...pass, a: e.target.value })} className={FIELD} />
+                {pass.a && <><label htmlFor="lock-b" className="block text-slate-300">Type it again</label>
+                  <input id="lock-b" type="password" autoComplete="new-password" value={pass.b} onChange={(e) => setPass({ ...pass, b: e.target.value })} className={FIELD} /></>}
+                {passBad && <p data-testid="pass-bad" className="text-amber-200">{pass.a.length < MIN_PASSPHRASE ? `Use at least ${MIN_PASSPHRASE} characters.` : 'The two do not match yet.'}</p>}
+              </div>
               <div className="mt-3 flex flex-wrap gap-4 text-sm">
-                <button type="button" className="min-h-11 underline" data-testid="download" onClick={() => void download()}>Download a backup</button>
+                <button type="button" className="min-h-11 underline disabled:opacity-50" data-testid="download" disabled={passBad || working} onClick={() => void download()}>Download a backup</button>
                 <button type="button" className="min-h-11 underline" onClick={() => fileRef.current?.click()}>Load a backup</button>
                 <button type="button" data-testid="delete-all" className="min-h-11 text-red-300 underline" onClick={() => void forgetAll()}>Delete everything</button>
               </div>
               <p className="mt-2 text-xs text-slate-500">Saved in this browser only. Another phone or computer will not have it, and some browsers clear it after a week away. A backup keeps it safe and moves it: load it in another browser and your PAI, its public ID and its record come with it.</p>
-              <p className="mt-1 text-xs text-slate-500">{PAI_EXPORT_WARNING}</p>
+              <p className="mt-1 text-xs text-slate-500">{pass.a ? 'With a passphrase, the file is encrypted here before you download it. If you lose the passphrase, nobody can open the file, and that includes us.' : `Without a passphrase: ${PAI_EXPORT_WARNING}`}</p>
               <p className="mt-1 text-xs text-slate-500">Delete everything clears what TrustShell saved in this browser, including saved model keys, other agents and your sign-in. The public ID stays on the engine with its score; it holds no name or answer of yours, and nothing here can remove it yet.</p>
             </details>
 
@@ -520,6 +561,21 @@ export default function MyPaiPage() {
           </section>
         )}
 
+        {locked && (
+          <form data-testid="unlock" className="mt-4 space-y-3 rounded-lg border border-slate-700 p-4" onSubmit={async (e) => {
+            e.preventDefault();
+            setWorking(true);
+            const text = await unlockExport(locked, unlock);
+            setWorking(false);
+            if (text === null) { setNote('That did not open it. The passphrase is wrong, or the file was changed. Nothing was loaded.'); return; }
+            setLocked(''); setUnlock(''); await loadText(text);
+          }}>
+            <label htmlFor="unlock-pass" className="block font-medium text-white">This backup is locked. What is its passphrase?</label>
+            <input id="unlock-pass" type="password" autoComplete="off" value={unlock} onChange={(e) => setUnlock(e.target.value)} className={FIELD} />
+            <button type="submit" className={BTN_MAIN} disabled={!unlock || working}>{working ? 'Opening it…' : 'Open my backup'}</button>
+            <button type="button" className="min-h-11 text-sm text-slate-400 underline" onClick={() => { setLocked(''); setUnlock(''); setNote(''); }}>Cancel</button>
+          </form>
+        )}
         {error && <p role="alert" data-testid="error" className="mt-4 text-sm text-red-300">{error}</p>}
         {note && <p role="status" data-testid="note" className="mt-4 text-sm text-slate-300">{note}</p>}
         <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void load(f); }} />
