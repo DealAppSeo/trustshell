@@ -22,7 +22,7 @@ export const OLD_DARK_PAGES: readonly string[] = [
   '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/glossary',
   '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', '/how-verification', '/inspect',
   ...LAB, '/layers', '/leaderboard', '/market', '/model-card', '/more',
-  '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/repid', '/run', '/run/[agentId]',
+  '/pai', '/passport', '/passport/[agentId]', '/preview', '/repid', '/run', '/run/[agentId]',
   '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trust-medical', '/trustkeys', '/wallet',
   '/why', '/why/blame', '/why/cost', '/why/harness',
 ];

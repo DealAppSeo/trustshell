@@ -156,6 +156,18 @@ Most "LLM trust" tools are *judges*: they score an output and leave the decision
 - **Today:** Inspect checks an agent's claims about a CI run against GitHub's own record. Its record is canonical JSON with a SHA-256 digest; it is not signed yet.
 - **Direction:** a harness that is yours. Your rules, memory and evidence stay with you as you swap the model underneath. Carry, which takes your profile, rules and notes to another machine, is in this release, experimental. Reputation that moves with an agent is the aim, and it is not a property of this release.
 
+**How it is put together, and how far each part has got.** The plain-language version is [trustshell.dev/how-it-works](https://trustshell.dev/how-it-works).
+
+| Idea | What runs today | What does not, yet |
+|---|---|---|
+| Free and open models do the first pass | The hosted router tries providers on free plans first (`tier_preference: 'tier0_first'`), mostly serving open models such as gpt-oss and Qwen, then low-cost ones, then paid ones. | A free plan can run out, so there is a daily limit. |
+| Check early, so tokens are not spent on a wrong start | `verifyOutput()` and `check "<sentence>"` ask models from different families. Disagreement is `NOT_CHECKED`. | We have not measured the tokens this saves, so we claim no figure. |
+| Someone argues the other side | We attack our own checks and publish the results in [docs/red-team.md](docs/red-team.md). | A contrarian agent on every answer. |
+| RepID with zero-knowledge proofs | A Plonky3 range proof that a score clears a threshold, which you verify on your own machine (`verifyProof()`). | Hiding the score. It is a public input today. |
+| Your full story stays with you | Local memory lives in `~/.trustshell`, or wherever `TRUSTSHELL_MEMORY` points: another disk, a synced folder, a server you run. A hosted sentence check sends only that sentence, after known secret formats are removed. A web PAI keeps its profile in the browser; asking it for a plan or a chat sends the goal, rules, lessons, name and recent turns to our engine and one outside model. | Splitting a request across providers so that none sees the whole. |
+| [x402](https://x402.org) payments, [ERC-8004](https://eips.ethereum.org/EIPS/eip-8004) identity | Both ship in the package. Payments refuse without a policy or over the cap. ERC-8004 is read only here. Base Sepolia test network. | Mainnet. Real purchases or trades. |
+| Bring your own services | Any model can use the CLI or MCP server. `TRUSTSHELL_API_URL` points the SDK at another engine. | |
+
 Why we build it, and the research for and against each part: [hyperdag-protocol/docs/WHY.md](https://github.com/DealAppSeo/hyperdag-protocol/blob/main/docs/WHY.md).
 
 **One `npm install` gives you:**

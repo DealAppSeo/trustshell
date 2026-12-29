@@ -23,9 +23,9 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
 
   if (!agentId) {
     return (
-      <section data-testid="record" className="rounded-lg border border-slate-700 p-4">
-        <h2 className="text-lg font-semibold text-white">Public record</h2>
-        <p data-testid="record-state" className="mt-1 text-slate-300">No public ID yet. Your PAI is saved in this browser, and everything else on this page works without one.</p>
+      <section data-testid="record" className="rounded-lg border border-border p-4">
+        <h2 className="text-[22px] text-foreground">Public record</h2>
+        <p data-testid="record-state" className="mt-1 text-muted">No public ID yet. Your PAI is saved in this browser, and everything else on this page works without one.</p>
         <button type="button" className="mt-2 min-h-11 underline" disabled={retrying} onClick={onRetry}>{retrying ? 'Asking the engine…' : 'Try to get one now'}</button>
       </section>
     );
@@ -36,10 +36,10 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
   const unread = rec?.state === 'read' && !rec.historyRead;
   const verified = receipts.filter((r) => r.receipt.outcome === 'verified');
   return (
-    <section data-testid="record" className="rounded-lg border border-slate-700 p-4">
-      <h2 className="text-lg font-semibold text-white">Public record</h2>
-      {!rec ? <p className="mt-1 text-slate-400">Reading it from the engine…</p>
-        : rec.state === 'not-checked' ? <p data-testid="record-state" className="mt-1 text-slate-300">Not read just now: {rec.reason} Nothing is assumed about the score.</p>
+    <section data-testid="record" className="rounded-lg border border-border p-4">
+      <h2 className="text-[22px] text-foreground">Public record</h2>
+      {!rec ? <p className="mt-1 text-muted">Reading it from the engine…</p>
+        : rec.state === 'not-checked' ? <p data-testid="record-state" className="mt-1 text-muted">Not read just now: {rec.reason} Nothing is assumed about the score.</p>
         : (
           <>
             {/* A new PAI: no big number and no tier word. "200 probationary" read as a grade to a
@@ -54,24 +54,24 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
                 const [pre, ...post] = s.detail.split(String(rec.score));
                 return (
                   <>
-                    <p data-testid="record-state" className="mt-1 text-slate-300">{s.headline}</p>
-                    <p className="mt-1 text-sm text-slate-400">{pre}{post.length > 0 && <span data-testid="record-score">{rec.score}</span>}{post.join(String(rec.score))}{/* said only for a clean new record: with an unread history or a change of unknown kind it would be a guess */}{s.headline === 'No verified work yet.' && ' It moves only when someone else checks its work.'} We call that score a RepID.</p>
+                    <p data-testid="record-state" className="mt-1 text-muted">{s.headline}</p>
+                    <p className="mt-1 text-sm text-muted">{pre}{post.length > 0 && <span data-testid="record-score">{rec.score}</span>}{post.join(String(rec.score))}{/* said only for a clean new record: with an unread history or a change of unknown kind it would be a guess */}{s.headline === 'No verified work yet.' && ' It moves only when someone else checks its work.'} We call that score a RepID.</p>
                   </>
                 );
               })()
               : (
                 <>
-                  <p className="mt-1 text-2xl font-bold text-white" data-testid="record-score">{rec.score}<span className="ml-2 text-sm font-normal text-slate-400">RepID score</span></p>
-                  <p data-testid="record-state" className="mt-1 text-slate-300">{work.length} piece{work.length === 1 ? '' : 's'} of checked work on the public record.</p>
+                  <p className="mt-1 text-2xl font-bold text-foreground" data-testid="record-score">{rec.score}<span className="ml-2 text-sm font-normal text-muted">RepID score</span></p>
+                  <p data-testid="record-state" className="mt-1 text-muted">{work.length} piece{work.length === 1 ? '' : 's'} of checked work on the public record.</p>
                 </>
               )}
-            {work.length > 0 && other > 0 && <p data-testid="record-other" className="mt-1 text-sm text-slate-400">The engine also recorded {other} other score change{other === 1 ? '' : 's'}. This page does not know who checked {other === 1 ? 'it' : 'them'}, so {other === 1 ? 'it is' : 'they are'} not listed as checked work.</p>}
+            {work.length > 0 && other > 0 && <p data-testid="record-other" className="mt-1 text-sm text-muted">The engine also recorded {other} other score change{other === 1 ? '' : 's'}. This page does not know who checked {other === 1 ? 'it' : 'them'}, so {other === 1 ? 'it is' : 'they are'} not listed as checked work.</p>}
             {work.length > 0 && (
-              <ul data-testid="record-events" className="mt-2 space-y-2 text-sm text-slate-200">
+              <ul data-testid="record-events" className="mt-2 space-y-2 text-sm text-foreground">
                 {work.map((e, i) => (
-                  <li key={i} className="rounded bg-slate-900 p-2">
-                    <span className="font-medium text-white">{EVENT_WORDS[e.type]?.category ?? e.type}</span> · {day(e.at)} · score {e.before} → {e.after}
-                    <br /><span className="text-slate-400">Checked by: {EVENT_WORDS[e.type]?.verifier ?? 'not named by the engine'}</span>
+                  <li key={i} className="rounded bg-(--tint) p-2">
+                    <span className="font-medium text-foreground">{EVENT_WORDS[e.type]?.category ?? e.type}</span> · {day(e.at)} · score {e.before} → {e.after}
+                    <br /><span className="text-muted">Checked by: {EVENT_WORDS[e.type]?.verifier ?? 'not named by the engine'}</span>
                   </li>
                 ))}
               </ul>
@@ -81,26 +81,26 @@ export function RecordCard({ agentId, receipts, onRetry, retrying }: { agentId: 
 
       {receipts.length > 0 && (
         <div className="mt-3">
-          <h3 className="font-medium text-white">Receipts from the outside checker</h3>
-          <ul data-testid="receipts" className="mt-1 space-y-2 text-sm text-slate-200">
+          <h3 className="font-medium text-foreground">Receipts from the outside checker</h3>
+          <ul data-testid="receipts" className="mt-1 space-y-2 text-sm text-foreground">
             {receipts.map((s) => (
-              <li key={s.receipt.id} className="rounded bg-slate-900 p-2" data-outcome={s.receipt.outcome}>
-                <span className="font-medium text-white">Draft correction</span> · {s.receipt.outcome === 'verified' ? 'fixed' : 'not fixed'} · {day(s.receipt.checked_at)}
-                <br /><span className="text-slate-400">Checked by: {s.receipt.verifier.id} ({s.receipt.verifier.kind}){s.signed ? ', signed' : ', not signed'}</span>
-                <br /><span className="text-slate-400">Evidence: {s.receipt.evidence.dates_caught} unconfirmed date{s.receipt.evidence.dates_caught === 1 ? '' : 's'} in the first draft, {s.receipt.evidence.dates_fixed} fixed in the new one. The receipt holds fingerprints of the texts, not the texts.</span>
+              <li key={s.receipt.id} className="rounded bg-(--tint) p-2" data-outcome={s.receipt.outcome}>
+                <span className="font-medium text-foreground">Draft correction</span> · {s.receipt.outcome === 'verified' ? 'fixed' : 'not fixed'} · {day(s.receipt.checked_at)}
+                <br /><span className="text-muted">Checked by: {s.receipt.verifier.id} ({s.receipt.verifier.kind}){s.signed ? ', signed' : ', not signed'}</span>
+                <br /><span className="text-muted">Evidence: {s.receipt.evidence.dates_caught} unconfirmed date{s.receipt.evidence.dates_caught === 1 ? '' : 's'} in the first draft, {s.receipt.evidence.dates_fixed} fixed in the new one. The receipt holds fingerprints of the texts, not the texts.</span>
               </li>
             ))}
           </ul>
         </div>
       )}
 
-      <p className="mt-3 text-sm text-slate-400" data-testid="record-scope">
+      <p className="mt-3 text-sm text-muted" data-testid="record-scope">
         What this record can tell someone: {unread && !verified.length ? 'nothing just now, because its history was not read.' : verified.length || work.length ? 'this PAI has corrected drafts that stated dates its person had not confirmed. It says nothing about any other kind of work.' : 'nothing yet. Saving a lesson, finishing the interview or checking a draft in your own browser is private progress and adds nothing here.'}
       </p>
-      <p className="mt-2 text-sm text-slate-400">
+      <p className="mt-2 text-sm text-muted">
         <Link className="underline" href={`/passport/${agentId}`} data-testid="record-public">The page other people and agents can check</Link>. It shows this ID, its score and its history. Your answers, drafts and lessons are not on it.
       </p>
-      <p className="mt-1 break-all text-xs text-slate-500">ID: <span data-testid="record-id">{agentId}</span></p>
+      <p className="mt-1 break-all text-xs text-muted">ID: <span data-testid="record-id">{agentId}</span></p>
     </section>
   );
 }

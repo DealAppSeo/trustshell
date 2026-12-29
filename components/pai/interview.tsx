@@ -48,13 +48,13 @@ export function Interview({ start, onDone }: { start?: Talk; onDone: (kept: Kept
     const n = Math.min(at + 1, QUESTIONS.length + 1);
     return (
       <form data-testid="talk" className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); go(draft); }}>
-        <p className="text-sm text-slate-400" data-testid="talk-count">Question {n} of {QUESTIONS.length + 1}. Nothing you type here leaves this device.</p>
-        <label htmlFor="talk-answer" className="block text-xl font-semibold text-white" data-testid="talk-question">{q.text}</label>
-        <p className="text-sm text-slate-400">{q.why}</p>
+        <p className="text-sm text-muted" data-testid="talk-count">Question {n} of {QUESTIONS.length + 1}. Nothing you type here leaves this device.</p>
+        <label htmlFor="talk-answer" className="block text-xl font-semibold text-foreground" data-testid="talk-question">{q.text}</label>
+        <p className="text-sm text-muted">{q.why}</p>
         <textarea id="talk-answer" rows={3} maxLength={MAX_ANSWER} value={draft} onChange={(e) => setDraft(e.target.value)} className={FIELD} placeholder={q.placeholder} />
         <button type="submit" className={BTN_MAIN} disabled={!draft.trim()}>Next</button>
         <button type="button" className={BTN_QUIET} onClick={() => go('')}>Skip this one</button>
-        {at > 0 && <button type="button" className="min-h-11 text-sm text-slate-400 underline" onClick={back}>Back, to change my last answer</button>}
+        {at > 0 && <button type="button" className="min-h-11 text-sm text-muted underline" onClick={back}>Back, to change my last answer</button>}
       </form>
     );
   }
@@ -63,20 +63,20 @@ export function Interview({ start, onDone }: { start?: Talk; onDone: (kept: Kept
   const nothing = !Object.values({ ...talk, followQ: '' }).some((v) => v.trim());
   return (
     <section data-testid="reflect" className="mt-4 space-y-5">
-      <p className="text-lg text-slate-200" data-testid="reflection">{heard}</p>
+      <p className="text-lg text-foreground" data-testid="reflection">{heard}</p>
       {!nothing && (
         <>
-          <label className="flex min-h-11 items-start gap-3 text-slate-200"><input type="checkbox" className="mt-1 h-5 w-5" checked={keep.answers} onChange={(e) => setKeep({ ...keep, answers: e.target.checked })} /> Keep my answers in this browser</label>
+          <label className="flex min-h-11 items-start gap-3 text-foreground"><input type="checkbox" className="mt-1 h-5 w-5" checked={keep.answers} onChange={(e) => setKeep({ ...keep, answers: e.target.checked })} /> Keep my answers in this browser</label>
           <div>
-            <label htmlFor="ikigai" className="mb-1 block font-medium text-white">A working statement. Change any of it.</label>
-            <p className="mb-2 text-sm text-slate-400">Some people call this their ikigai: where what you enjoy, what you are good at and who you want to help meet. This draft only rearranges your own words. It is not a finding about you.</p>
+            <label htmlFor="ikigai" className="mb-1 block font-medium text-foreground">A working statement. Change any of it.</label>
+            <p className="mb-2 text-sm text-muted">Some people call this their ikigai: where what you enjoy, what you are good at and who you want to help meet. This draft only rearranges your own words. It is not a finding about you.</p>
             <textarea id="ikigai" data-testid="ikigai" rows={4} maxLength={400} value={ikigai} onChange={(e) => setIkigai(e.target.value)} className={FIELD} placeholder="There was too little to draft one. Write your own, or leave it empty." />
-            <label className="mt-2 flex min-h-11 items-start gap-3 text-slate-200"><input type="checkbox" className="mt-1 h-5 w-5" checked={keep.ikigai} onChange={(e) => setKeep({ ...keep, ikigai: e.target.checked })} /> This feels true enough to keep</label>
+            <label className="mt-2 flex min-h-11 items-start gap-3 text-foreground"><input type="checkbox" className="mt-1 h-5 w-5" checked={keep.ikigai} onChange={(e) => setKeep({ ...keep, ikigai: e.target.checked })} /> This feels true enough to keep</label>
           </div>
           <div>
-            <label htmlFor="trial" className="mb-1 block font-medium text-white">One small experiment for this week</label>
+            <label htmlFor="trial" className="mb-1 block font-medium text-foreground">One small experiment for this week</label>
             <textarea id="trial" data-testid="experiment" rows={4} maxLength={MAX_ANSWER} value={trial} onChange={(e) => setTrial(e.target.value)} className={FIELD} />
-            <label className="mt-2 flex min-h-11 items-start gap-3 text-slate-200"><input type="checkbox" className="mt-1 h-5 w-5" checked={keep.experiment} onChange={(e) => setKeep({ ...keep, experiment: e.target.checked })} /> Keep this experiment</label>
+            <label className="mt-2 flex min-h-11 items-start gap-3 text-foreground"><input type="checkbox" className="mt-1 h-5 w-5" checked={keep.experiment} onChange={(e) => setKeep({ ...keep, experiment: e.target.checked })} /> Keep this experiment</label>
           </div>
         </>
       )}
@@ -84,7 +84,7 @@ export function Interview({ start, onDone }: { start?: Talk; onDone: (kept: Kept
         onClick={() => onDone({ talk: keep.answers && !nothing ? talk : { ...EMPTY_TALK }, ikigai: keep.ikigai && !nothing ? ikigai.trim() : '', experiment: keep.experiment && !nothing ? trial.trim() : '' })}>
         {nothing ? 'Carry on' : 'Save what I ticked'}
       </button>
-      <button type="button" className="min-h-11 text-sm text-slate-400 underline" onClick={back}>Back, to change an answer</button>
+      <button type="button" className="min-h-11 text-sm text-muted underline" onClick={back}>Back, to change an answer</button>
     </section>
   );
 }

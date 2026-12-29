@@ -184,13 +184,12 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
         <div className="wrap row">
           <a className="brand" href="#main"><Shell /> TrustShell</a>
           <nav id="pc-nav" className={`pc-nav${open ? ' open' : ''}`} aria-label="Main" onClick={() => setOpen(false)}>
-            <a href="#how">How it works</a>
+            <Link href="/how-it-works">How it works</Link>
             <a href="#business">For business</a>
             <a href="#developers">Developers</a>
             <a href="#vision">Our vision</a>
           </nav>
           <div className="pc-end">
-            <a className="btn top" href="#sample">Try a sample <Arrow /></a>
             <ThemeSwitch />
           </div>
           <button ref={menu} type="button" className="menu" aria-label="Menu" aria-expanded={open} aria-controls="pc-nav" onClick={() => setOpen((v) => !v)}>
@@ -210,7 +209,7 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
               <p className="lede">Choose a goal. Get a first step you can try today. TrustShell helps you check your AI’s work and decide what to trust.</p>
               <div className="actions">
                 <a className="btn" href="#sample">Choose my goal <Arrow /></a>
-                <a href="#business">Why trust matters</a>
+                <Link href="/how-it-works" data-testid="how-it-works">See how it works</Link>
               </div>
             </div>
             <Sample onStart={onStart} />
@@ -286,7 +285,6 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
               <p>Check an agent’s claims against a public GitHub Actions run.</p>
             </div>
             <div className="actions">
-              <Link className="btn" href="/three-cases">See three cases <Arrow /></Link>
               <Link href="/developers" data-testid="for-developers">Developer page</Link>
               <a href="https://github.com/DealAppSeo/trustshell" target="_blank" rel="noopener noreferrer">GitHub</a>
               <a href="https://www.npmjs.com/package/@hyperdag/trustshell" target="_blank" rel="noopener noreferrer">npm</a>
@@ -300,7 +298,7 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
             <h2>Intelligence that helps <em>people help people.</em></h2>
             <p>We want everyone to have a say in how powerful AI behaves. That starts with work you can inspect, mistakes you can challenge and independent reviews of the models behind the answers.</p>
             <p>Our long-term ambition is to make the benefits of artificial general intelligence freely available to everyone.</p>
-            <Link className="btn" href="/build">Help shape TrustShell <Arrow /></Link>
+            <Link href="/build">Help shape TrustShell</Link>
           </div>
         </section>
       </main>
@@ -310,6 +308,7 @@ export function PaiLanding({ onStart }: { onStart: () => void }) {
           <a className="brand" href="#main"><Shell /> TrustShell</a>
           <nav aria-label="Site" className="links fine">
             <Link href="/what-is-trustshell">What TrustShell is</Link>
+            <Link href="/how-it-works">How it works</Link>
             <a href="/privacy.html">Privacy</a>
             <a href="https://github.com/DealAppSeo/trustshell">Source on GitHub</a>
             <a href="https://github.com/DealAppSeo/trustshell/blob/main/LICENSE">Apache 2.0</a>

@@ -151,7 +151,7 @@ try {
     await page.getByTestId('to-pai').click();
     await page.waitForURL('**/my-pai');
     const kept = await page.evaluate(() => JSON.stringify({ ...localStorage }));
-    check(`${name}: the AI helper page says the answers came along`, await page.getByTestId('answers-here').isVisible());
+    check(`${name}: the AI helper page says the answers came along`, await page.getByTestId('answers-here').waitFor({ timeout: 10_000 }).then(() => true, () => false)); // the address changes before the page is drawn
     check(`${name}: the answers are carried to the AI helper page`, kept.includes('their resume') && kept.includes('After I eat lunch'));
     for (const [how, press] of [['the browser Back', () => page.goBack()], ['the Back on the page', () => page.getByTestId('bar-back').click()]]) {
       await press();
