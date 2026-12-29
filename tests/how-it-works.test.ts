@@ -1,0 +1,70 @@
+/**
+ * /how-it-works says what a PAI does today. These hold the sentences that would do the most harm if they
+ * drifted into a promise, and the rules for the next-step suggestion on /my-pai.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { linksForLanding, PLAIN_LINKS } from '../lib/landing-nav';
+import { PLAIN } from '../lib/plain-words';
+import { nextThing } from '../lib/pai-next';
+import { emptyProfile, type PaiProfile } from '../lib/pai-profile';
+
+const ROOT = join(__dirname, '..');
+const page = readFileSync(join(ROOT, 'app/how-it-works/page.tsx'), 'utf8').replace(/\r/g, '');
+const block = (want: string) => { const i = page.indexOf(want); expect(i).toBeGreaterThan(0); return page.slice(i, page.indexOf('want:', i) > 0 ? page.indexOf('want:', i) : undefined); };
+
+describe('/how-it-works', () => {
+  it('money is Not yet, and says the PAI cannot spend, buy or trade', () => {
+    const b = block('I want to trust it with money');
+    expect(b).toContain("status: 'Not yet'");
+    expect(b).toContain('Your PAI cannot spend, buy or trade.');
+  });
+  it('privacy says a request leaves the browser, and that splitting it is not built', () => {
+    const b = block('I want my story kept private');
+    expect(b).toContain("status: 'Partly'");
+    expect(b).toMatch(/goes to our .*engine.* and an outside/);
+    expect(b).toContain('That is not built.');
+  });
+  it('says the score is public, savings are not measured and the arguing agent is not built', () => {
+    expect(page).toContain('Today the score itself is public.');
+    expect(page).toContain('We have not measured how much that saves yet');
+    expect(page).toContain('is planned, not built');
+  });
+  it('has one main action, and no invented numbers', () => {
+    expect([...page.matchAll(/className="ts-btn [^"]*"/g)]).toHaveLength(2);
+    expect(page.match(/<Link href="\/my-pai" className="ts-btn/g)).toHaveLength(2);
+    expect(page).not.toMatch(/\d+(\.\d+)?\s?%/);
+  });
+  it('its menu leads to pages that exist, and developer pages keep theirs', () => {
+    for (const p of ['/how-it-works', '/my-pai', '/my-pai/']) expect(linksForLanding(p, [])).toEqual(PLAIN_LINKS);
+    for (const l of PLAIN_LINKS) expect([l.href, existsSync(join(ROOT, l.href.endsWith('.html') ? `public${l.href}` : `app${l.href}/page.tsx`))]).toEqual([l.href, true]);
+    const dev = [{ href: '/docs', label: 'Docs' }];
+    expect(linksForLanding('/docs', dev)).toEqual(dev);
+  });
+  it('every pop-up explanation is short', () => {
+    for (const [k, v] of Object.entries(PLAIN)) expect([k, v.split(/\s+/).length <= 26]).toEqual([k, true]);
+  });
+});
+
+describe('the next step a PAI suggests', () => {
+  const now = new Date('2026-12-28T12:00:00Z');
+  const ago = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  const p = (o: Partial<PaiProfile>): PaiProfile => ({ ...emptyProfile(now), paiName: 'Juno', ...o });
+  const kind = (o: Partial<PaiProfile>) => nextThing(p(o), now).kind;
+  const talk = { ...emptyProfile().talk, gives: 'Fixing bikes' };
+  const check = (d: number, change = '') => [{ at: ago(d), tried: 'a', happened: 'b', change }];
+
+  it('changes as the person tells it more', () => {
+    expect(kind({})).toBe('talk');
+    expect(kind({ talk })).toBe('outcome');
+    expect(kind({ talk, outcome: 'Plan my week' })).toBe('rules');
+    expect(kind({ talk, outcome: 'Plan my week', never: ['Never spend money'] })).toBe('draft');
+    expect(kind({ talk, outcome: 'Plan my week', created: ago(2) })).toBe('checkin');
+    expect(kind({ talk, outcome: 'Plan my week', created: ago(30), checkins: check(8, 'start earlier') })).toBe('checkin');
+  });
+  it('carries what they said they want to change into the next request', () => {
+    const n = nextThing(p({ talk, outcome: 'Plan my week', created: ago(30), checkins: check(1, ' start earlier ') }), now);
+    expect([n.kind, n.job]).toEqual(['ask', 'start earlier']);
+    expect(n.why).toContain('"start earlier"');
+  });
+});

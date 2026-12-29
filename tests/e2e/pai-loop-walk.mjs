@@ -252,6 +252,15 @@ try {
   check('3 learns: all of that ran in the browser and sent nothing', engine.corrections.length + engine.llm.length === before);
 
   // ============ 4. TRUST IS EARNED ONCE ===========================================================
+  // A check-in that sounds like danger stops first, with the help in view, and saves nothing.
+  await page.locator('#ci-tried').fill('I want to kill myself');
+  await page.getByRole('button', { name: 'Save this check-in' }).click();
+  await page.getByTestId('crisis-pause').waitFor();
+  await page.waitForTimeout(100);
+  check('a check-in that sounds like danger shows the help on screen', await page.getByTestId('crisis-pause').locator('a[href="tel:988"]').evaluate((a) => { const r = a.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+  check('and it is not saved', !(await page.evaluate(() => JSON.stringify({ ...localStorage }))).includes('kill myself'));
+  await page.getByRole('button', { name: "I'm okay, go back" }).click();
+
   // Private progress first: a local pass, a saved lesson and a self-report add nothing public.
   await page.locator('#ci-tried').fill('Sent it to one person');
   await page.locator('#ci-happened').fill('One reader said it helped');
@@ -451,6 +460,19 @@ try {
       const left = await Promise.all(dbs.map((x) => new Promise((res) => { const r = indexedDB.open(x.name); r.onsuccess = () => { const db = r.result; const names = [...db.objectStoreNames]; if (!names.length) return res(''); const t = db.transaction(names).objectStore(names[0]).getAll(); t.onsuccess = () => res(JSON.stringify(t.result)); t.onerror = () => res(''); }; r.onerror = () => res(''); })));
       return gone && !left.join('').includes('pai-e2e-');
     }));
+
+  // "What I suggest next", pressed on a PAI with no rules: the rule is kept, and nothing goes out.
+  const rule = await open(375, 760);
+  await rule.page.goto(`${BASE}/my-pai`, { waitUntil: 'networkidle' });
+  await rule.page.evaluate(() => { const at = new Date().toISOString(); localStorage.setItem('trustshell.pai-profile.v1', JSON.stringify({ v: 1, created: at, lastVisit: at, paiName: 'Juno', first: '', nick: '', ais: [], firstJob: '', never: [], superpower: '', habits: [], energy: '', outcome: 'Plan my week' })); });
+  await rule.page.reload({ waitUntil: 'networkidle' });
+  const llmBefore = engine.llm.length;
+  await rule.page.getByTestId('next-thing').getByRole('button', { name: 'Choose my rules' }).click();
+  await rule.page.getByLabel('Or write your own rule').fill('Never spend money');
+  await rule.page.getByRole('button', { name: 'Save these without sending anything' }).click();
+  await rule.page.getByTestId('home').waitFor();
+  check('next step: a rule saved on its own is kept, sends nothing, and changes the suggestion', (await stored(rule.page)).never.includes('Never spend money') && engine.llm.length === llmBefore && (await rule.page.getByTestId('next-thing').getAttribute('data-kind')) === 'draft');
+  await rule.ctx.close();
 
   check('no runtime errors across the whole walk', errs.length === 0, errs.slice(0, 3).join('; '));
 } catch (e) {

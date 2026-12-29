@@ -41,44 +41,44 @@ export function TakeAnywhere({ profile, keep, store }: { profile: PaiProfile; ke
   }
 
   return (
-    <section data-testid="take-anywhere" className="space-y-4 rounded-lg border border-slate-700 p-4">
-      <h2 className="text-lg font-semibold text-white">Use {profile.paiName} in any AI</h2>
-      <p className="text-sm text-slate-400">This note tells an AI who you are and how you want to be helped. It works in ChatGPT, Claude, Gemini or an open-source model on your own computer. It is made here and we never receive it. The AI you paste it into will.</p>
+    <section data-testid="take-anywhere" className="space-y-4 rounded-lg border border-border p-4">
+      <h2 className="text-[22px] text-foreground">Use {profile.paiName} in any AI</h2>
+      <p className="text-sm text-muted">This note tells an AI who you are and how you want to be helped. It works in ChatGPT, Claude, Gemini or an open-source model on your own computer. It is made here and we never receive it. The AI you paste it into will.</p>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium text-white">What goes in the note</legend>
+        <legend className="mb-1 text-sm font-medium text-foreground">What goes in the note</legend>
         {PARTS.filter((x) => filled.includes(x.id)).map((x) => (
-          <label key={x.id} className="flex min-h-11 items-center gap-3 text-sm text-slate-200">
+          <label key={x.id} className="flex min-h-11 items-center gap-3 text-sm text-foreground">
             <input type="checkbox" className="h-5 w-5" checked={parts.includes(x.id)} onChange={(e) => { setCopied(''); setParts(e.target.checked ? [...parts, x.id] : parts.filter((y) => y !== x.id)); }} /> {x.label}
           </label>
         ))}
       </fieldset>
-      <pre data-testid="brief" tabIndex={0} aria-label="Your note" className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-900 p-3 text-sm text-slate-100">{brief}</pre>
+      <pre data-testid="brief" tabIndex={0} aria-label="Your note" className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-(--tint) p-3 text-sm text-foreground">{brief}</pre>
       <button type="button" className={BTN_MAIN} data-testid="copy-brief" onClick={() => void copy()}>Copy the note</button>
       <button type="button" className={BTN_QUIET} data-testid="save-brief" onClick={save}>Save it as a file</button>
-      {copied && <p role="status" className="text-sm text-slate-300">{copied}</p>}
-      <p className="text-xs text-slate-500">For a coding agent, name the file AGENTS.md or CLAUDE.md. The key for your public ID is never in it.</p>
+      {copied && <p role="status" className="text-sm text-muted">{copied}</p>}
+      <p className="text-xs text-muted">For a coding agent, name the file AGENTS.md or CLAUDE.md. The key for your public ID is never in it.</p>
 
-      <form className="space-y-3 border-t border-slate-700 pt-4" onSubmit={(e) => { e.preventDefault(); setNote(''); setFound(readLessons(back, profile.lessons)); }}>
-        <label htmlFor="ta-back" className="block font-medium text-white">Bring back what it learned</label>
-        <p className="text-sm text-slate-400">At the end of a chat, ask: What did you learn? Paste the answer here. It stays in this browser, and nothing is saved until you keep it.</p>
+      <form className="space-y-3 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); setNote(''); setFound(readLessons(back, profile.lessons)); }}>
+        <label htmlFor="ta-back" className="block font-medium text-foreground">Bring back what it learned</label>
+        <p className="text-sm text-muted">At the end of a chat, ask: What did you learn? Paste the answer here. It stays in this browser, and nothing is saved until you keep it.</p>
         <textarea id="ta-back" rows={3} maxLength={5000} value={back} onChange={(e) => setBack(e.target.value)} className={FIELD} placeholder="LESSON: Ask me for the deadline before you write a plan." />
         <button type="submit" className={BTN_QUIET} disabled={!back.trim()}>Find the lessons</button>
       </form>
       {found && (found.length > 0 ? (
         <ul data-testid="found-lessons" className="space-y-3 text-sm">
           {found.map((text) => (
-            <li key={text} className="rounded-lg bg-slate-900 p-3">
-              <p className="break-words text-slate-100">{text}</p>
+            <li key={text} className="rounded-lg bg-(--tint) p-3">
+              <p className="break-words text-foreground">{text}</p>
               <div className="flex gap-6">
                 <button type="button" className="min-h-11 underline disabled:opacity-50" aria-label={`Keep: ${text}`} disabled={full} onClick={() => keepLesson(text)}>Keep</button>
-                <button type="button" className="min-h-11 text-slate-400 underline" aria-label={`Skip: ${text}`} onClick={() => setFound(found.filter((x) => x !== text))}>Skip</button>
+                <button type="button" className="min-h-11 text-muted underline" aria-label={`Skip: ${text}`} onClick={() => setFound(found.filter((x) => x !== text))}>Skip</button>
               </div>
             </li>
           ))}
         </ul>
-      ) : !note && <p role="status" className="text-sm text-slate-300">No new lessons there. I look for lines that start with LESSON: and leave out ones you already have.</p>)}
-      {full && <p data-testid="lessons-full" className="text-sm text-amber-200">You have {MAX_LESSONS} lessons, which is the most I can hold. Remove one below to make room.</p>}
-      {note && <p role="status" className="text-sm text-slate-300">{note}</p>}
+      ) : !note && <p role="status" className="text-sm text-muted">No new lessons there. I look for lines that start with LESSON: and leave out ones you already have.</p>)}
+      {full && <p data-testid="lessons-full" className="text-sm text-(--warn)">You have {MAX_LESSONS} lessons, which is the most I can hold. Remove one below to make room.</p>}
+      {note && <p role="status" className="text-sm text-muted">{note}</p>}
     </section>
   );
 }
