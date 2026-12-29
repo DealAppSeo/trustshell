@@ -9,7 +9,7 @@ export const metadata = whyMetadata(
 export default function BlamePage() {
   return (
     <WhyArticle slug="blame">
-      <p className="text-xl text-white">Read the line under the chat box.</p>
+      <p className="text-xl text-foreground">Read the line under the chat box.</p>
       <p>
         ChatGPT, Claude and Gemini each print one: it can get things wrong, so check what matters. The labs hand
         the check to you.

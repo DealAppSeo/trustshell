@@ -111,7 +111,7 @@ export default function TrustHarnessPage() {
               <p className="text-sm text-muted leading-relaxed">{c.one}</p>
               <div className="pt-3 border-t border-border/40 space-y-2">
                 <p className="text-xs leading-relaxed">
-                  <span className="text-[#2dd4bf] font-semibold uppercase tracking-wider text-[10px]">Safety</span>{' '}
+                  <span className="text-[var(--state-measured)] font-semibold uppercase tracking-wider text-[10px]">Safety</span>{' '}
                   <span className="text-muted">{c.safety}</span>
                 </p>
                 <p className="text-xs leading-relaxed">
