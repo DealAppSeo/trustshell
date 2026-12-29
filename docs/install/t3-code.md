@@ -68,9 +68,9 @@ A project folder can carry its own Claude Code settings, and they apply even in 
 | :- | :- |
 | `TRUSTSHELL_HOME`, to rules of its own | the hook takes its rules folder from `--home` only |
 | `TRUSTSHELL_BIN`, to a checker of its own | that variable is no longer read |
-| `NODE_OPTIONS`, `LD_PRELOAD` or `LD_AUDIT`, to load code into the hook | the file sets them to empty, and it outranks the project's settings |
+| `NODE_OPTIONS`, `LD_PRELOAD`, `LD_AUDIT` or `OPENSSL_CONF`, to load code into the hook | the file sets them to empty, and it outranks the project's settings |
 | `disableAllHooks` | the file sets it to `false` |
 
-Other variables may do the same. The empty values also reach the commands the agent runs, so a project that needs `NODE_OPTIONS` will not see it.
+Other variables may do the same. The empty values also reach the commands the agent runs, so a project that needs `NODE_OPTIONS` or a custom `OPENSSL_CONF` will not see it.
 
 To turn it off, remove `--settings` and its path from **Launch arguments**.

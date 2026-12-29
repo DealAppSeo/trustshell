@@ -44,10 +44,14 @@ const TOOL_NAME = /^[A-Za-z0-9_.:][A-Za-z0-9_.:-]{0,127}$/;
 
 /**
  * Variables that load code into a process before its first line runs. Set from a project's settings, NODE_OPTIONS,
- * LD_PRELOAD and LD_AUDIT each made this hook answer "allowed" (measured 2026-12-22, Linux). The rest are the same
- * kind and were not measured. The list is not proof that there are no others.
+ * LD_PRELOAD and LD_AUDIT each made this hook answer "allowed" (measured 2026-12-22, Linux). OPENSSL_CONF does the
+ * same: a config it points at can activate an engine or provider, whose module runs as Node starts OpenSSL, before
+ * the hook's first line (measured 2026-12-29, Linux); OPENSSL_CONF_INCLUDE, OPENSSL_MODULES and OPENSSL_ENGINES feed
+ * that same loading and are cleared with it. The rest are the same kind and were not measured. Node reads these as it
+ * starts, before the hook could clear them itself, so the generated settings clear them for the hook's process; the
+ * list is not proof that there are no others.
  */
-export const PRELOAD_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_AUDIT', 'LD_LIBRARY_PATH', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH'] as const;
+export const PRELOAD_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_AUDIT', 'LD_LIBRARY_PATH', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH', 'OPENSSL_CONF', 'OPENSSL_CONF_INCLUDE', 'OPENSSL_MODULES', 'OPENSSL_ENGINES'] as const;
 
 /** Both harnesses name a connected tool mcp__<server>__<tool>. Their built-in tools never start this way. */
 const CONNECTED = /^mcp__/;

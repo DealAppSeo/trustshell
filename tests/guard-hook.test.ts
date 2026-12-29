@@ -88,6 +88,11 @@ describe('guard hook-settings', () => {
     const s = claudeHookSettings('/n/node', '/t/index.js', HOME) as any;
     expect(s.disableAllHooks).toBe(false);
     for (const v of PRELOAD_VARS) expect(s.env[v]).toBe('');
+    // OpenSSL config loading is a preload-style way into the hook process, so it is cleared too (measured 2026-12-29).
+    for (const v of ['OPENSSL_CONF', 'OPENSSL_CONF_INCLUDE', 'OPENSSL_MODULES', 'OPENSSL_ENGINES']) {
+      expect(PRELOAD_VARS).toContain(v);
+      expect(s.env[v]).toBe('');
+    }
     const [entry] = s.hooks.PreToolUse;
     expect(entry.matcher).toBe('*');
     expect(entry.hooks).toEqual([{ type: 'command', command: '/n/node', args: ['/t/index.js', 'guard', 'hook', '--home', HOME], timeout: 60, onFailure: 'block' }]);
