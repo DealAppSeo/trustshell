@@ -6,6 +6,10 @@
  * so it asks over the CLI contract and honours the exit code. That ceiling stays in force:
  * nothing here replaces it, and this adapter can only ever REFUSE MORE, never allow more.
  *
+ * AN ALLOW IS THREE THINGS THAT AGREE: exit 0, one JSON record on stdout that says ALLOWED for this very call, and
+ * that same record in the ledger, written while the call was being decided. An exit code alone was enough until
+ * 2026-12-22: "DENIED record 2 <hash>" with exit 0 read as an allow, and so did any 64 hex digits.
+ *
  * EXIT CODES, measured against the published 1.9.3 CLI on 2026-12-22 and matching
  * `EXIT_REFUSED = 5` in src/cli/guard.ts:
  *   0  ALLOWED      "ALLOWED  record <n> <sha256>"
@@ -34,6 +38,10 @@ export declare const T3_REASON: {
     readonly denied: "denied_by_policy";
     readonly noPolicy: "not_checked_no_policy";
     readonly noReceipt: "allowed_without_receipt";
+    /** The parts of the answer disagree, or it is not one readable record. */
+    readonly contradictory: "contradictory_answer";
+    /** A record, but not one the ledger holds for this call, new, and made under the policy in force. */
+    readonly unbound: "receipt_not_for_this_call";
     readonly unknownExit: "unknown_exit_code";
     readonly outage: "checker_unavailable";
     readonly timeout: "checker_timeout";
@@ -50,6 +58,8 @@ export type T3Decision = {
     reason: T3Reason;
     exit: number | null;
     receipt: T3Receipt | null;
+    /** A decision is not an observation. Nothing here saw whether the action ran, or what it did. */
+    execution: 'NOT_OBSERVED';
     /** The "  - ..." lines guard prints under a DENIED verdict, verbatim. */
     notes: string[];
 };
@@ -57,17 +67,39 @@ export type T3Request = {
     tool: string;
     cls?: 'read' | 'other' | 'post' | 'spend';
     amount?: number | string | null;
-    /** TRUSTSHELL_HOME for this call. A folder with no policy means NOT_CHECKED, which denies. */
+    /**
+     * The rules folder. Default: .trustshell in the OS account's home. A folder with no policy means NOT_CHECKED,
+     * which denies. TRUSTSHELL_HOME is NOT read: see checkerEnv.
+     */
     home?: string | null;
+    /** Default: this package's own CLI, run by this node. TRUSTSHELL_BIN is NOT read: see checkerEnv. */
     bin?: string;
     /** Args that come BEFORE guard's own, e.g. ['dist/cli/index.js'] when bin is node. */
     binArgs?: string[];
     timeoutMs?: number;
-    /** An ALLOW guard did not record cannot be shown to anyone later. Default: refuse it. */
-    requireReceipt?: boolean;
 };
-export declare function parseReceipt(text: string): T3Receipt | null;
-export declare function parseNotes(text: string): string[];
+/** What the caller asked, as the record must state it. */
+type Asked = {
+    tool: string;
+    cls: string;
+    amount?: string;
+};
+/** How many records the ledger holds. No file: none. */
+export declare function ledgerLength(home: string): number;
+/**
+ * Why this receipt does not prove that Guard allowed THIS call, or null when it does. It reads the ledger itself, so
+ * an ALLOW made up by whoever called us fails here. `before` is ledgerLength() when the question was asked: a record
+ * that was already there is a replay. By position, not by time, because records carry whole seconds.
+ * NOT a signature: the ledger is unkeyed, and a program running as the owner can write a line that passes.
+ */
+export declare function unprovenAllow(receipt: T3Receipt | null, asked: Asked, home: string, before: number): string | null;
+/**
+ * PURE. The environment the checker runs with. A project folder can set the caller's environment (Claude Code
+ * applies `env` from a project's settings, measured 2026-12-22 in a folder nobody trusted), so where the rules
+ * are and which checker answers come from the caller, and nothing else is passed on but what an OS needs to
+ * start a program. TRUSTSHELL_HOME, TRUSTSHELL_BIN and NODE_OPTIONS each turned a DENY into an ALLOW before this.
+ */
+export declare function checkerEnv(env: NodeJS.ProcessEnv, home: string): NodeJS.ProcessEnv;
 /**
  * Ask the owner policy about one action, over the CLI, as a foreign harness must.
  * Inside this repo prefer `guardDecide` from src/lib/guardrails -- this exists for callers
@@ -97,3 +129,4 @@ export declare function decide(request: T3Request): Promise<T3Decision>;
  * an unsigned line written here.
  */
 export declare const OUTCOME_RECORDING = "trustshell run --sandbox --tool <name> -- <command>";
+export {};
