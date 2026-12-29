@@ -65,6 +65,8 @@ a model company directly. [verified for the site side, listed per row]
 components/ikigai/ask-ai.tsx:26-31; app/about-me/EarnIdeas.tsx:27-32; app/connect/page.tsx:56-65;
 app/create/page.tsx:44-50; lib/pai-receipt.ts:206-220; app/api/lab/try/route.ts:1-26; public/privacy.html]
 
+**Settled 2026-12-28 (F3, F4).** Both numbers were real: 200 characters in `prompt_preview`, 500 in `request_text`. The scoring step (C7) also kept the full answer. The engine change that goes with this edit stops all of it for C1 to C5 and C7; older rows remain. The table and notes below describe the state before it.
+
 **Notes on C.**
 
 1. **Provider list and terms.** The list in C1 is the published policy's list [reported: public/privacy.html]. The

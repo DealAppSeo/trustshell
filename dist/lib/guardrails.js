@@ -503,7 +503,8 @@ function decide(policy, req, spent, nowS, problems = []) {
     if (!policy)
         return { decision: 'DENIED', reasons: [`the policy file does not parse, so everything is denied: ${problems.join('; ') || 'invalid'}`] };
     const reasons = [];
-    if (nowS >= policy.expires_at)
+    // Not `>=`: a clock that is not a number would then never expire.
+    if (!(nowS < policy.expires_at))
         reasons.push(`the policy expired at ${new Date(policy.expires_at * 1000).toISOString()}`);
     if (!permitted(policy.actions, req))
         reasons.push(`the owner policy does not list ${actionFor(req)}`);

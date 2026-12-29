@@ -591,6 +591,12 @@ export default function PaiPage() {
       </form>
 
       {agent && phase === 'ready' && <RememberChat on={remember} failed={rememberFailed} onChange={changeRemember} />}
+      <p className="text-xs text-[#94a3b8]" data-testid="what-is-kept">
+        {agent
+          ? "Sending passes your message, the recent chat and your PAI's rules to our engine and to outside AI models that answer and check it. Our engine keeps the score, not the chat. Those companies can keep their own copy."
+          : 'Nothing you type is sent until your last answer. Then our engine keeps the name and the three answers as this agent\'s rules.'}{' '}
+        <a className="underline" href="/privacy.html#chat">What is sent and kept</a>
+      </p>
 
       <p className="text-xs text-[#94a3b8]">
         Runs on the free shared pool{runsLeft !== null ? ` · ${runsLeft} left today` : ''}.

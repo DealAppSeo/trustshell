@@ -40,7 +40,7 @@ export function AskAi({ a, onCrisis }: { a: Answers; onCrisis: () => void }) {
       <p className="mt-2 text-sm text-slate-300">This is the one part that uses an AI. It is optional.</p>
       <label htmlFor="stuck" className="mt-3 block text-slate-200">What are you stuck on?</label>
       <textarea id="stuck" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} className={`${FIELD} mt-2`} placeholder="For example: nobody asks me for anything." />
-      <p className="mt-2 text-sm text-slate-400">Pressing the button sends this box and your typed answers to our engine, which passes them to one outside AI model. Our engine keeps the first 500 characters. <a className="underline" href="/privacy.html#ikigai">What happens to it</a></p>
+      <p className="mt-2 text-sm text-slate-400">Pressing the button sends this box and your typed answers to our engine, which passes them to one outside AI model. Our engine does not keep them, but that model&apos;s company can. <a className="underline" href="/privacy.html#ikigai">What happens to it</a></p>
       <button type="button" className={`${BTN_QUIET} mt-3`} disabled={busy} onClick={() => void send()}>{busy ? 'Asking…' : 'Ask an AI for ideas'}</button>
       {error && <p role="alert" className="mt-3 text-sm text-red-200">{error}</p>}
       {got && (

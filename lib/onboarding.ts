@@ -72,7 +72,7 @@ export const TOUR: TourScreen[] = [
     hero: 'Free to start. You can see and delete everything.',
     question: 'What does it cost, and where do my words go?',
     answer:
-      'No payment details. What your PAI remembers is saved in this browser, and you can delete it with one tap. To write a plan, your words are sent to our engine and one outside AI model. Our engine keeps the first 500 characters in a log.',
+      'No payment details. What your PAI remembers is saved in this browser, and you can delete it with one tap. To write a plan, your words are sent to our engine and one outside AI model. Our engine does not keep them, but that model’s company can.',
     proof: [{ text: 'The privacy page says what is sent and what is kept.', href: '/privacy.html' }],
   },
 ];
@@ -160,7 +160,10 @@ export function isCrisis(text: string): boolean {
 
 /** The only things counted. A name here is a step reached, never something a person typed. */
 export const EVENTS = [
-  'tour_view', 'tour_more', 'tour_get_pai', 'choice_personal', 'choice_professional', 'interview_started',
+  // 'tour_back' is the tour's step-back control (added 2026-12-29 with the replaceState change
+  // in app/what-is-trustshell/page.tsx). Without the entry countEvent's own runtime guard drops it
+  // and the call is a silent no-op, so a back click would not appear beside its tour_more.
+  'tour_view', 'tour_more', 'tour_back', 'tour_get_pai', 'choice_personal', 'choice_professional', 'interview_started',
   'first_result_shown', 'first_result_corrected', 'profile_saved', 'return_resumed', 'export_click', 'delete_click',
   'ikigai_started', 'ikigai_done', 'ikigai_email',
   'pai_id_created', 'talk_done', 'draft_checked', 'lesson_saved', 'prompt_copied', 'checkin_saved',

@@ -36,8 +36,8 @@ export function PrivacyPosture() {
             <strong className="text-foreground">What we will not pretend:</strong> a prompt you run is
             sent to our router and on to the model provider that answers it — that is how an answer and
             a HAL score get produced at all. Scoring happens on our server, not in your browser. We
-            retain a 200-character prompt preview for routing quality, plus provider, token counts,
-            latency and cost. We do not store full prompts or answers.
+            keep the score, the kind of question, the provider, token counts, latency and cost. We do not
+            store the prompt or the answer; the model provider can keep its own copy.
           </p>
           <p className="text-muted leading-relaxed mt-4">
             If you need a prompt never to leave your machine, do not send it through a hosted router —

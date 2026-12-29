@@ -12,7 +12,7 @@ export const metadata = whyMetadata(
 export default function CostPage() {
   return (
     <WhyArticle slug="cost">
-      <p className="text-xl text-white">You do, first.</p>
+      <p className="text-xl text-foreground">You do, first.</p>
       <p>
         In 2023 two New York lawyers filed a brief that cited court cases ChatGPT had made up. The judge fined
         them and their firm $5,000 (Mata v. Avianca).
