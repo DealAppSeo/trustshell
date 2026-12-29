@@ -37,6 +37,7 @@ const CREAM = 'rgb(252, 250, 243)'; // app/paper.css --background #fcfaf3
 const BLACK = 'rgb(10, 10, 10)';    // app/globals.css --background #0a0a0a
 
 const findings = [];
+let leaked = '';  // set when the server could not be stopped; it must reach the verdict line, not only stderr
 const note = (ok, what, detail = '') => {
   findings.push({ ok, what, detail });
   console.log(`${ok ? 'OK  ' : 'GAP '} ${what}${detail ? ` — ${detail}` : ''}`);
@@ -65,13 +66,27 @@ const app = spawnNext(['start', '--port', String(APP_PORT)], { env, stdio: 'igno
 const killApp = () => {
   try { process.kill(-app.pid, 'SIGKILL'); return; } catch { /* no process group: fall through */ }
   try { app.kill('SIGKILL'); } catch (e) {
-    console.error(`WARNING: could not stop the server on port ${APP_PORT} (pid ${app.pid}): ${e?.message ?? e}`);
+    leaked = `could not stop the server on port ${APP_PORT} (pid ${app.pid}): ${e?.message ?? e}`;
+    console.error(`WARNING: ${leaked}`);
     console.error('  It is probably still holding the port. Clear it:  pkill -f next-server');
   }
 };
 process.on('exit', killApp);
 const base = `http://127.0.0.1:${APP_PORT}`;
-for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}${TOUR}`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
+// A server that never answers must be NOT_CHECKED, not a cascade of assertion failures against a
+// dead port -- which is how the empty catch alone read. [Grok review of 0444a0e]
+let ready = false;
+let lastErr = '';
+for (let i = 0; i < 120; i++) {
+  try { if ((await fetch(`${base}${TOUR}`)).ok) { ready = true; break; } } catch (e) { lastErr = e?.message ?? String(e); }
+  await new Promise((r) => setTimeout(r, 500));
+}
+if (!ready) {
+  console.error(`NOT_CHECKED: the server never answered ${base}${TOUR} within 60s.`);
+  if (lastErr) console.error(`  last error: ${lastErr}`);
+  killApp();
+  process.exit(2);
+}
 
 const browser = await chromium.launch({ executablePath: chromiumExecutablePath(), args: LAUNCH_ARGS });
 const page = await browser.newPage();
@@ -167,5 +182,13 @@ try {
 const gaps = findings.filter((f) => !f.ok);
 console.log(`\nbacknav-walk: ${findings.length - gaps.length}/${findings.length} OK`);
 if (gaps.length) { console.error(`FAILED: ${gaps.length} gap(s)`); process.exit(1); }
-console.log('VERIFIED: leaving the tour costs one press, the step-back is reachable, the look survives Back.');
+// The assertions did run and did pass, so this is not a FAILED. But a verdict that reads clean
+// while a server is still holding the port is the kind of half-truth this suite exists to refuse:
+// the next run would meet an occupied port and report NOT_CHECKED with no idea why.
+if (leaked) {
+  console.log(`VERIFIED (with a caveat): every assertion passed, but ${leaked}`);
+  console.log('  The next run will refuse this port until it is cleared:  pkill -f next-server');
+} else {
+  console.log('VERIFIED: leaving the tour costs one press, the step-back is reachable, the look survives Back.');
+}
 process.exit(0);
