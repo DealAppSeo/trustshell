@@ -389,6 +389,11 @@ export default function RunPage({ params }: { params: Promise<{ agentId: string 
           placeholder="Enter prompt here..."
           className="w-full bg-[#0a0f1a] border border-[#334155] rounded-xl p-4 h-32 font-mono text-white resize-none"
         />
+        <p className="text-xs text-[#94a3b8]" data-testid="what-is-kept">
+          Running sends your prompt and this agent&apos;s rules to our engine and to outside AI models that answer and check
+          it. Our engine keeps the score, not your words. Those companies can keep their own copy.{' '}
+          <a className="underline" href="/privacy.html#chat">What is sent and kept</a>
+        </p>
         {/* flex-wrap: on a phone the tier picker and the button did not fit one row, and the page
             scrolled sideways (MEASURED 2026-10-07: 459px in a 390 viewport). */}
         <div className="flex flex-wrap gap-3 justify-between items-center">

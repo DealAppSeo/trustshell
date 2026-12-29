@@ -72,7 +72,7 @@ export const TOUR: TourScreen[] = [
     hero: 'Free to start. You can see and delete everything.',
     question: 'What does it cost, and where do my words go?',
     answer:
-      'No payment details. What your PAI remembers is saved in this browser, and you can delete it with one tap. To write a plan, your words are sent to our engine and one outside AI model. Our engine keeps the first 500 characters in a log.',
+      'No payment details. What your PAI remembers is saved in this browser, and you can delete it with one tap. To write a plan, your words are sent to our engine and one outside AI model. Our engine does not keep them, but that model’s company can.',
     proof: [{ text: 'The privacy page says what is sent and what is kept.', href: '/privacy.html' }],
   },
 ];

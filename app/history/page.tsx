@@ -39,8 +39,8 @@ export default function HistoryPage() {
           </p>
           <p className="text-[#94a3b8] max-w-2xl leading-relaxed text-sm">
             To be exact about what that does <em>not</em> mean: running a prompt sends it to our router and on to
-            the model provider that answers it, and scoring happens on our server. We retain a 200-character prompt
-            preview for routing quality — never the full prompt or answer. The privacy property here is
+            the model provider that answers it, and scoring happens on our server. Our engine does not keep the
+            prompt or the answer; the model providers can keep their own copy. The privacy property here is
             &ldquo;your history is yours&rdquo;, not &ldquo;nothing left your machine&rdquo;.
           </p>
         </div>
