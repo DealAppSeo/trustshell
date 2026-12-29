@@ -15,7 +15,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EXIT_DENIED, EXIT_NOT_CHECKED, T3_REASON, checkerEnv, decide, parseNotes, parseReceipt } from '../src/lib/t3-guard-adapter';
+import { recordHash, type GuardRecord } from '../src/lib/guardrails';
+import { EXIT_DENIED, EXIT_NOT_CHECKED, T3_REASON, checkerEnv, decide, ledgerLength, unprovenAllow } from '../src/lib/t3-guard-adapter';
 
 const HASH = 'a'.repeat(64);
 /**
@@ -49,6 +50,7 @@ const FAKE_RUNNER = `#!/usr/bin/env node
 const spec = JSON.parse(require('node:fs').readFileSync(process.argv[2], 'utf8'));
 const go = () => {
   if (spec.out) process.stdout.write(spec.out);
+  if (spec.err) process.stderr.write(spec.err);
   process.exit(spec.exit);
 };
 if (spec.sleepMs > 0) setTimeout(go, spec.sleepMs); else go();
@@ -57,36 +59,38 @@ if (spec.sleepMs > 0) setTimeout(go, spec.sleepMs); else go();
 let runnerPath = '';
 
 /** Returns the args to put in `binArgs`, with `bin` set to this node. */
-function fakeGuard(opts: { exit: number; out?: string; sleepMs?: number }): string[] {
+function fakeGuard(opts: { exit: number; out?: string; err?: string; sleepMs?: number }): string[] {
   const spec = join(tmp, `spec-${Math.random().toString(36).slice(2)}.json`);
-  writeFileSync(spec, JSON.stringify({ exit: opts.exit, out: opts.out ?? '', sleepMs: opts.sleepMs ?? 0 }));
+  writeFileSync(spec, JSON.stringify({ exit: opts.exit, out: opts.out ?? '', err: opts.err ?? '', sleepMs: opts.sleepMs ?? 0 }));
   return [runnerPath, spec];
 }
 
 /** `decide` takes a binary plus leading args; a fake is always `node <runner> <spec>`. */
-function fake(opts: { exit: number; out?: string; sleepMs?: number }) {
+function fake(opts: { exit: number; out?: string; err?: string; sleepMs?: number }) {
   return { bin: process.execPath, binArgs: fakeGuard(opts) };
 }
 
-describe('T3 shim: the CLI exit-code mapping', () => {
-  it('ALLOWS only an exit 0 that guard recorded', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: `ALLOWED  record 4 ${HASH}\n` }) });
-    expect(d.verdict).toBe('ALLOW');
-    expect(d.reason).toBe(T3_REASON.allowed);
-    expect(d.receipt).toEqual({ record: 4, hash: HASH });
-  });
+/** A record in guard's real shape, with a hash that matches it. It is in no ledger. */
+const record = (o: { decision?: string; reasons?: string[]; tool?: string } = {}): string => {
+  const body = {
+    schema: 'trustshell.guard-record/1', seq: 4, ts: new Date().toISOString(), origin: 'Cli', kind: 'check',
+    requested: { action: `tool:${o.tool ?? 't3.read'}`, tool: o.tool ?? 't3.read', class: 'read' },
+    authorized: { decision: o.decision ?? 'ALLOWED', reasons: o.reasons ?? [], policy_sha256: HASH, policy_nonce: '1', policy_signed_by: null },
+    executed: 'not run', assurance_scope: { mediated: [], not_mediated: [] }, prev: null,
+  } as unknown as Omit<GuardRecord, 'hash'>;
+  return JSON.stringify({ ...body, hash: recordHash(body) }, null, 2) + '\n';
+};
 
+describe('T3 shim: the CLI exit-code mapping', () => {
   it('DENIES on exit 5 and keeps guard\'s own reasons', async () => {
-    const out = `DENIED  record 2 ${HASH}\n  - the owner policy does not list tool:t3.write\n`;
-    const d = await decide({ tool: 't3.write', cls: 'other', ...fake({ exit: EXIT_DENIED, out }) });
-    expect(d.verdict).toBe('DENY');
-    expect(d.reason).toBe(T3_REASON.denied);
-    expect(d.notes).toContain('the owner policy does not list tool:t3.write');
+    const out = record({ decision: 'DENIED', reasons: ['the owner policy does not list tool:t3.write'], tool: 't3.write' });
+    const d = await decide({ tool: 't3.write', cls: 'read', ...fake({ exit: EXIT_DENIED, out }) });
+    expect(d).toMatchObject({ verdict: 'DENY', reason: T3_REASON.denied, notes: ['the owner policy does not list tool:t3.write'], receipt: { record: 4 } });
   });
 
   // The case this file exists for.
   it('DENIES on exit 2, because no policy is not an allow', async () => {
-    const out = 'NOT_CHECKED no policy at /x/policy.json; nothing was decided. This is not an allow.\n';
+    const out = '{ "decision": "NOT_CHECKED", "reason": "no policy at /x/policy.json" }\n';
     const d = await decide({ tool: 't3.write', cls: 'other', ...fake({ exit: EXIT_NOT_CHECKED, out }) });
     expect(d.verdict).toBe('DENY');
     expect(d.reason).toBe(T3_REASON.noPolicy);
@@ -107,20 +111,33 @@ describe('T3 shim: the checker not answering is never permission', () => {
   });
 
   it('DENIES when the checker hangs', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: `ALLOWED record 1 ${HASH}\n`, sleepMs: 5000 }), timeoutMs: 250 });
+    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: record(), sleepMs: 5000 }), timeoutMs: 250 });
     expect(d).toMatchObject({ verdict: 'DENY', reason: T3_REASON.timeout });
   });
 });
 
-describe('T3 shim: an allow nobody recorded is not evidence', () => {
-  it('DENIES an exit 0 with no record line', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', ...fake({ exit: 0, out: 'ALLOWED\n' }) });
-    expect(d).toMatchObject({ verdict: 'DENY', reason: T3_REASON.noReceipt });
+describe('T3 shim: exit 0 is not enough', () => {
+  const ask = (o: { out?: string; err?: string }) => decide({ tool: 't3.read', cls: 'read', home: tmp, ...fake({ exit: 0, ...o }) });
+
+  it('DENIES an exit 0 that says nothing', async () => {
+    expect(await ask({ out: '\n' })).toMatchObject({ verdict: 'DENY', reason: T3_REASON.noReceipt });
   });
 
-  it('allows it only when that is switched off explicitly', async () => {
-    const d = await decide({ tool: 't3.read', cls: 'read', requireReceipt: false, ...fake({ exit: 0, out: 'ALLOWED\n' }) });
-    expect(d.verdict).toBe('ALLOW');
+  const mixed: Array<[string, { out?: string; err?: string }]> = [
+    ['DENIED text', { out: `DENIED  record 2 ${HASH}\n` }],
+    ['an ALLOWED line, not a record', { out: `ALLOWED  record 2 ${HASH}\n` }],
+    ['a record that says DENIED', { out: record({ decision: 'DENIED', reasons: ['no'] }) }],
+    ['two records', { out: record() + record() }],
+    ['a record with text around it', { out: `cached: ${record()}` }],
+    ['a record whose hash is wrong', { out: record().replace('t3.read', 't3.rm') }],
+    ['an ALLOW with DENIED on stderr', { out: record(), err: 'DENIED by the owner policy\n' }],
+  ];
+  it.each(mixed)('DENIES %s', async (_n, o) => {
+    expect(await ask(o)).toMatchObject({ verdict: 'DENY', reason: T3_REASON.contradictory });
+  });
+
+  it('DENIES a perfect record that no ledger holds', async () => {
+    expect(await ask({ out: record() })).toMatchObject({ verdict: 'DENY', reason: T3_REASON.unbound });
   });
 });
 
@@ -134,14 +151,6 @@ describe('T3 shim: a malformed request never reaches the checker', () => {
   it.each(bad)('DENIES %j', async (req) => {
     const d = await decide({ ...(req as Parameters<typeof decide>[0]), bin: join(tmp, 'never-called') });
     expect(d).toMatchObject({ verdict: 'DENY', reason: T3_REASON.badInput });
-  });
-});
-
-describe('T3 shim: receipt parsing', () => {
-  it('rejects a short hash and reads a real line', () => {
-    expect(parseReceipt('ALLOWED record 4 abc')).toBeNull();
-    expect(parseReceipt(`DENIED  record 11 ${HASH}`)).toEqual({ record: 11, hash: HASH });
-    expect(parseNotes('DENIED\n  - one\n  - two\nnot a note')).toEqual(['one', 'two']);
   });
 });
 
@@ -172,7 +181,7 @@ describeLive('T3 shim against the real CLI', () => {
 
     g('guard', 'allow', 'tool:t3.write');
     d = await decide({ tool: 't3.write', cls: 'other', bin: process.execPath, binArgs: [CLI], home });
-    expect(d.verdict).toBe('ALLOW');
+    expect(d).toMatchObject({ verdict: 'ALLOW', execution: 'NOT_OBSERVED' });
     const allowedAt = d.receipt?.record ?? -1;
     expect(allowedAt).toBeGreaterThan(0);
 
@@ -195,6 +204,30 @@ describeLive('T3 shim against the real CLI', () => {
  * adds 40 days to Date.now in the CLI's own process.
  */
 const CLOCK_40_DAYS_ON = 'const now = Date.now; Date.now = () => now() + 40 * 86400 * 1000;\n';
+
+describeLive('T3 shim: a receipt is good for one call', () => {
+  it('and not for another tool, class, amount or moment, nor after the policy or the ledger changes', async () => {
+    const home = mkdtempSync(join(tmp, 'bind-'));
+    const g = (...args: string[]) => spawnSync(process.execPath, [CLI, 'guard', ...args], { env: { ...process.env, TRUSTSHELL_HOME: home }, stdio: 'ignore', timeout: 60_000 });
+    g('init');
+    g('allow', 'tool:t3.read');
+    const before = ledgerLength(home);
+    const ok = await decide({ tool: 't3.read', cls: 'read', bin: process.execPath, binArgs: [CLI], home });
+    const asked = { tool: 't3.read', cls: 'read' };
+    expect(unprovenAllow(ok.receipt, asked, home, before)).toBeNull();
+    expect(unprovenAllow(null, asked, home, before)).toContain('no receipt');
+    expect(unprovenAllow({ record: 99, hash: HASH }, asked, home, before)).toContain('no such record');
+    for (const other of [{ tool: 't3.rm', cls: 'read' }, { tool: 't3.read', cls: 'other' }, { ...asked, amount: '5' }]) expect(unprovenAllow(ok.receipt, other, home, before)).toContain('another call');
+    expect(unprovenAllow(ok.receipt, asked, home, ledgerLength(home))).toContain('not made for this call');
+    // Replayed through a checker that prints the old, real record again.
+    const old = readFileSync(join(home, 'guard-receipts.jsonl'), 'utf8').trim().split('\n').pop() as string;
+    expect(await decide({ ...asked, cls: 'read', home, ...fake({ exit: 0, out: old }) })).toMatchObject({ verdict: 'DENY', reason: T3_REASON.unbound });
+    g('allow', 'tool:t3.other');
+    expect(unprovenAllow(ok.receipt, asked, home, before)).toContain('policy changed');
+    writeFileSync(join(home, 'guard-receipts.jsonl'), old.replace('"t3.read"', '"t3.rm"') + '\n');
+    expect(unprovenAllow(ok.receipt, asked, home, before)).toContain('own hash');
+  }, 180_000);
+});
 
 describeLive('T3 shim: an expired policy, by moving the clock and not the file', () => {
   it('ALLOWS today and DENIES 40 days on, from the same bytes', async () => {

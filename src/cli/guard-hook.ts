@@ -25,7 +25,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { POLICY_FILE, homeShadowWarning, loadPolicy, trustshellHome } from '../lib/guardrails';
-import { decide, type T3Decision, type T3Request } from '../lib/t3-guard-adapter';
+import { T3_REASON, decide, ledgerLength, unprovenAllow, type T3Decision, type T3Request } from '../lib/t3-guard-adapter';
 
 type IO = { out: (s: string) => void; err: (s: string) => void };
 
@@ -100,8 +100,13 @@ export async function runGuardHook(argv: string[], io: IO, stdin: () => string, 
     if (typeof tool !== 'string' || !TOOL_NAME.test(tool)) return block('the tool call has no name a policy can list');
     const why = unweighable(tool, home);
     if (why) return block(`${tool} was not allowed: ${why}`);
+    const before = ledgerLength(home);
     const d = await ask({ tool, home });
-    if (d.verdict === 'ALLOW') return HOOK_ALLOW;
+    if (d.verdict === 'ALLOW') {
+      // An ALLOW is believed only with its record, read here from the ledger, not because someone returned the word.
+      const unproven = d.reason !== T3_REASON.allowed || d.exit !== 0 ? 'the answer contradicts itself' : unprovenAllow(d.receipt, { tool, cls: 'other' }, home, before);
+      return unproven ? block(`${tool} was not allowed: ${unproven}`) : HOOK_ALLOW;
+    }
     const rec = d.receipt ? ` (record ${d.receipt.record})` : '';
     return block(`${tool} was not allowed: ${d.notes.join('; ') || d.reason}${rec}`);
   } catch (e) {

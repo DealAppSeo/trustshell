@@ -105,9 +105,13 @@ async function runGuardHook(argv, io, stdin, ask = t3_guard_adapter_1.decide) {
         const why = unweighable(tool, home);
         if (why)
             return block(`${tool} was not allowed: ${why}`);
+        const before = (0, t3_guard_adapter_1.ledgerLength)(home);
         const d = await ask({ tool, home });
-        if (d.verdict === 'ALLOW')
-            return exports.HOOK_ALLOW;
+        if (d.verdict === 'ALLOW') {
+            // An ALLOW is believed only with its record, read here from the ledger, not because someone returned the word.
+            const unproven = d.reason !== t3_guard_adapter_1.T3_REASON.allowed || d.exit !== 0 ? 'the answer contradicts itself' : (0, t3_guard_adapter_1.unprovenAllow)(d.receipt, { tool, cls: 'other' }, home, before);
+            return unproven ? block(`${tool} was not allowed: ${unproven}`) : exports.HOOK_ALLOW;
+        }
         const rec = d.receipt ? ` (record ${d.receipt.record})` : '';
         return block(`${tool} was not allowed: ${d.notes.join('; ') || d.reason}${rec}`);
     }

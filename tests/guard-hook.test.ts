@@ -28,22 +28,26 @@ const answer = (verdict: 'ALLOW' | 'DENY'): T3Decision => ({
   reason: verdict === 'ALLOW' ? T3_REASON.allowed : T3_REASON.denied,
   exit: verdict === 'ALLOW' ? 0 : 5,
   receipt: { record: 3, hash: 'a'.repeat(64) },
+  execution: 'NOT_OBSERVED',
   notes: verdict === 'ALLOW' ? [] : ['the owner policy does not list tool:Bash'],
 });
 
 const call = (o: Record<string, unknown>) => () => JSON.stringify(o);
 
 describe('guard hook: allowed, or exactly 2', () => {
-  it('an allowed call exits 0 and prints nothing, so it answers no prompt for the person', async () => {
-    const t = io();
+  // An allow that is believed needs a real ledger: see 'blocks an unlisted tool and allows a listed one' below.
+  it('an ALLOW with no receipt, an invented one, or fields that disagree is blocked', async () => {
     const asked: T3Request[] = [];
-    const code = await runGuardHook(['--home', HOME], t.io, call({ hook_event_name: 'PreToolUse', tool_name: 'Read' }), async (r) => {
-      asked.push(r);
-      return answer('ALLOW');
-    });
-    expect(code).toBe(HOOK_ALLOW);
-    expect([...t.out, ...t.err]).toEqual([]);
-    expect(asked).toEqual([{ tool: 'Read', home: HOME }]);
+    for (const o of [{ receipt: null }, {}, { reason: T3_REASON.denied }, { exit: 5 }]) {
+      const t = io();
+      const code = await runGuardHook(['--home', HOME], t.io, call({ hook_event_name: 'PreToolUse', tool_name: 'Read' }), async (r) => {
+        asked.push(r);
+        return { ...answer('ALLOW'), ...o };
+      });
+      expect(code).toBe(HOOK_BLOCK);
+      expect(t.err.join('\n')).toContain('Read was not allowed');
+    }
+    expect(asked[0]).toEqual({ tool: 'Read', home: HOME });
   });
 
   it('a denied call exits 2 and says which tool, why, and the record', async () => {
