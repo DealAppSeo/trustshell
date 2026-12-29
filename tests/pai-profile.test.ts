@@ -101,3 +101,12 @@ describe('pai-profile (device memory)', () => {
     expect(loadProfile(store)).toBeNull();
   });
 });
+
+import { profileRules } from '../lib/pai';
+
+test('the /my-pai PAI carries its rules into the chat, and a new lesson changes them', () => {
+  const p = { firstJob: 'Plan my week', outcome: '', never: ['Never spend money'], lessons: [] as { text: string }[] };
+  expect(profileRules(p)).toBe('## Mission\nPlan my week\n\n## Hard rules\n- Never spend money');
+  expect(profileRules({ ...p, lessons: [{ text: 'Check dates' }] })).toContain('- Check dates');
+  expect(profileRules({ firstJob: '', outcome: '', never: [], lessons: [] })).toBe('');
+});

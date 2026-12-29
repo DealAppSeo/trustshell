@@ -43,8 +43,8 @@ function Verdict({ kind }: { kind: 'SUPPORTED' | 'CONTRADICTED' | 'NOT CHECKED' 
 function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20 border-t border-border">
-      <div className="mx-auto max-w-6xl px-4 py-16 sm:py-20">
-        <h2 className="font-display text-2xl font-semibold text-foreground sm:text-3xl">{title}</h2>
+      <div className="ts-wrap py-16 sm:py-20">
+        <h2 className="text-foreground">{title}</h2>
         <div className="mt-8">{children}</div>
       </div>
     </section>
@@ -53,37 +53,37 @@ function Section({ id, title, children }: { id?: string; title: string; children
 
 export default function Home() {
   return (
-    <main className="min-h-screen bg-background">
+    <main className="min-h-screen">
       {/* 1. One promise, one action. */}
-      <section className="mx-auto grid max-w-6xl gap-12 px-4 pb-16 pt-14 sm:pb-20 sm:pt-24 lg:grid-cols-[3fr_2fr] lg:items-center">
+      <section className="ts-wrap grid gap-12 pb-16 pt-14 sm:pb-20 sm:pt-20 lg:grid-cols-[3fr_2fr] lg:items-center">
         <div className="min-w-0">
-        <p className="font-mono text-xs text-muted">Open source CLI · Apache-2.0 · free, no account</p>
-        <h1 className="mt-5 max-w-3xl font-display text-4xl font-semibold leading-[1.1] text-foreground sm:text-6xl">
+        <p className="ts-eyebrow">Open source CLI · Apache-2.0 · free, no account</p>
+        <h1 className="mt-5 max-w-3xl text-foreground">
           Check what your AI agent did, not what it says it did.
         </h1>
-        <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted">
+        <p className="ts-lede mt-6 max-w-2xl">
           Your agent reports that CI passed on its commit. TrustShell reads GitHub&apos;s own record of that run and marks every
           claim <span className="text-foreground">supported</span>, <span className="text-foreground">contradicted</span> or{' '}
           <span className="text-foreground">not checked</span>. It runs on your machine and talks only to api.github.com.
         </p>
 
         <div className="mt-10 max-w-3xl">
-          <p className="mb-2 text-sm text-muted">Try it on a real run. We wrote this example claim with the wrong commit (Node 22.13 or newer):</p>
+          <p className="mb-2 text-base text-muted">Try it on a real run. We wrote this example claim with the wrong commit (Node 22.13 or newer):</p>
           <CopyCommand text={TRY} />
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-3">
-          <a href="/three-cases" className="inline-flex min-h-11 w-full items-center rounded-lg border border-amber-500 px-5 text-sm font-semibold text-foreground hover:bg-card sm:w-auto">Try the three cases</a>
-          <a href="#install" className="inline-flex min-h-11 items-center rounded-lg bg-amber-500 px-5 text-sm font-semibold text-black hover:bg-amber-400">
+          <a href="/three-cases" className="ts-btn-quiet w-full sm:w-auto">Try the three cases</a>
+          <a href="#install" className="ts-btn">
             Install TrustShell
           </a>
-          <a href="/lab/start" className="inline-flex min-h-11 items-center rounded-lg border border-amber-500/60 px-5 text-sm font-semibold text-amber-300 hover:bg-card">
+          <a href="/lab/start" className="ts-btn-quiet">
             Try the guided walkthrough
           </a>
-          <a href="#how" className="inline-flex min-h-11 items-center rounded-lg border border-border px-5 text-sm font-medium text-foreground hover:bg-card">
+          <a href="#how" className="ts-btn-quiet">
             See what it prints
           </a>
-          <a href={GITHUB} className="inline-flex min-h-11 items-center px-2 text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
+          <a href={GITHUB} className="ts-link inline-flex min-h-11 items-center px-2">
             GitHub
           </a>
         </div>
@@ -91,14 +91,14 @@ export default function Home() {
 
         {/* What the command above prints: real 1.9.3 output, 2026-11-16T06:18:35Z, trimmed to the verdict that matters. */}
         <figure className="min-w-0">
-          <div className="rounded-lg border border-border bg-[#0d1117] px-4 py-4 font-mono text-[13px] leading-relaxed text-[#c9d1d9] [overflow-wrap:anywhere]">
+          <div className="ts-code">
             <p className="text-muted">Run DealAppSeo/trustshell · run {RUN_ID}</p>
             <p className="mt-2 text-foreground">Claims: 1 supported · 1 contradicted · 1 not checked</p>
             <p className="mt-3"><Verdict kind="CONTRADICTED" /> commit 5d1c5e3f57e1</p>
             <p className="pl-4 text-muted">The claim cites commit 5d1c5e3f57e1; the inspected run is on 392797a69b6a.</p>
             <p className="mt-3 text-muted">exit 1</p>
           </div>
-          <figcaption className="mt-2 text-xs text-muted">What that command prints (trimmed), recorded with 1.9.3 on 16 Nov 2026.</figcaption>
+          <figcaption className="mt-3 text-sm text-muted">What that command prints (trimmed), recorded with 1.9.3 on 16 Nov 2026.</figcaption>
         </figure>
       </section>
 
@@ -106,19 +106,19 @@ export default function Home() {
       <Section id="how" title="Your agent writes what it did. TrustShell checks it against the run.">
         <div className="grid min-w-0 gap-6 lg:grid-cols-[2fr_3fr]">
           <div className="min-w-0">
-            <p className="mb-2 font-mono text-xs text-muted">claims.txt: two example claims we wrote</p>
-            <pre className="whitespace-pre-wrap rounded-lg border border-border bg-card px-4 py-3.5 font-mono text-[13px] leading-relaxed text-foreground [overflow-wrap:anywhere]">
+            <p className="mb-2 font-mono text-[13px] text-muted">claims.txt: two example claims we wrote</p>
+            <pre className="ts-code whitespace-pre-wrap">
               {CLAIMS}
             </pre>
-            <ol className="mt-6 space-y-3 text-sm leading-relaxed text-muted">
+            <ol className="mt-6 space-y-3 text-muted">
               <li><span className="text-foreground">One claim per paragraph</span>, with a blank line between claims.</li>
               <li><span className="text-foreground">Name the run</span> (run {RUN_ID}) in any sentence about its outcome.</li>
               <li><span className="text-foreground">Supported is narrow:</span> a green run supports &ldquo;this run succeeded&rdquo;, not &ldquo;all tests pass&rdquo;.</li>
             </ol>
           </div>
           <div className="min-w-0">
-            <p className="mb-2 font-mono text-xs text-muted">trustshell check … --claims-file claims.txt (trimmed)</p>
-            <div className="rounded-lg border border-border bg-[#0d1117] px-4 py-3.5 font-mono text-[13px] leading-relaxed text-[#c9d1d9] [overflow-wrap:anywhere]">
+            <p className="mb-2 font-mono text-[13px] text-muted">trustshell check … --claims-file claims.txt (trimmed)</p>
+            <div className="ts-code">
               <p className="text-muted">Run DealAppSeo/trustshell · run {RUN_ID} · commit 392797a69b6a</p>
               <p className="text-muted">GitHub reports status completed · conclusion success</p>
               <p className="mt-3 text-foreground">Claims: 3 supported · 1 contradicted · 1 not checked</p>
@@ -130,9 +130,9 @@ export default function Home() {
               <p className="pl-4 text-muted">This sentence cites a commit, run or attempt that is not, or could not be matched to, the inspected run, so its outcome claims are not compared.</p>
               <p className="mt-3 text-muted">exit 1</p>
             </div>
-            <p className="mt-2 text-xs text-muted">
+            <p className="mt-3 text-sm text-muted">
               Recorded with 1.9.3 on 16 Nov 2026, 06:18 UTC.{' '}
-              <a href={RUN_URL} className="underline underline-offset-2 hover:text-foreground">Open the run</a> and compare.
+              <a href={RUN_URL} className="ts-link">Open the run</a> and compare.
               Exit codes: 0 every claim supported, 1 one contradicted, 3 something not checked.
             </p>
           </div>
@@ -150,9 +150,9 @@ export default function Home() {
                 <div className="max-w-3xl space-y-4">
                   <CopyCommand text="npm install -g @hyperdag/trustshell" />
                   <CopyCommand text="trustshell check <run-url> --claims-file claims.txt" />
-                  <p className="text-sm text-muted">
-                    Or run it once without installing: <code className="font-mono text-foreground">npx @hyperdag/trustshell@latest check …</code>.
-                    Public GitHub Actions runs only, for now. <code className="font-mono text-foreground">GITHUB_TOKEN</code> is optional; it only raises GitHub&apos;s rate limit.
+                  <p className="text-muted">
+                    Or run it once without installing: <code className="font-mono text-[0.88em] text-foreground [overflow-wrap:anywhere]">npx @hyperdag/trustshell@latest check …</code>.
+                    Public GitHub Actions runs only, for now. <code className="font-mono text-[0.88em] text-foreground [overflow-wrap:anywhere]">GITHUB_TOKEN</code> is optional; it only raises GitHub&apos;s rate limit.
                   </p>
                 </div>
               ),
@@ -162,9 +162,9 @@ export default function Home() {
               label: 'Coding agent',
               body: (
                 <div className="max-w-3xl space-y-4">
-                  <p className="text-sm text-muted">
+                  <p className="text-muted">
                     Any agent that can run a shell command can check itself before it tells you it is done. Add this to its rules
-                    file (<code className="font-mono text-foreground">AGENTS.md</code>, <code className="font-mono text-foreground">CLAUDE.md</code> or your
+                    file (<code className="font-mono text-[0.88em] text-foreground [overflow-wrap:anywhere]">AGENTS.md</code>, <code className="font-mono text-[0.88em] text-foreground [overflow-wrap:anywhere]">CLAUDE.md</code> or your
                     agent&apos;s equivalent):
                   </p>
                   <CopyCommand text={AGENT_RULE} />
@@ -176,13 +176,13 @@ export default function Home() {
               label: 'MCP',
               body: (
                 <div className="max-w-3xl space-y-4">
-                  <p className="text-sm text-muted">
+                  <p className="text-muted">
                     For Claude Desktop, Cursor or any MCP client. Paste this into its MCP settings file; npx fetches the package, so
                     there is nothing to install first:
                   </p>
                   <McpConfig />
-                  <p className="text-sm text-muted">
-                    In 1.9.3 the server gives your AI the same run check as the command above (the tool <code className="font-mono text-foreground">inspect_run</code>), a
+                  <p className="text-muted">
+                    In 1.9.3 the server gives your AI the same run check as the command above (the tool <code className="font-mono text-[0.88em] text-foreground [overflow-wrap:anywhere]">inspect_run</code>), a
                     second-opinion check on one sentence, quote checking and local memory.
                   </p>
                 </div>
@@ -194,16 +194,16 @@ export default function Home() {
 
       {/* 4. Say the limits before a reviewer has to find them. */}
       <Section title="What it does not prove">
-        <ul className="grid gap-4 text-sm leading-relaxed text-muted sm:grid-cols-3">
-          <li className="rounded-lg border border-border p-5">It reports what GitHub can confirm about one run. It is not a judgement that the code is correct.</li>
-          <li className="rounded-lg border border-border p-5">A successful run shows that run succeeded. It does not show which tests ran, or that the right tests exist.</li>
-          <li className="rounded-lg border border-border p-5">The record is not signed yet. Its SHA-256 shows whether it changed after it was made, not who made it.</li>
+        <ul className="grid gap-4 text-muted sm:grid-cols-3">
+          <li className="ts-card">It reports what GitHub can confirm about one run. It is not a judgement that the code is correct.</li>
+          <li className="ts-card">A successful run shows that run succeeded. It does not show which tests ran, or that the right tests exist.</li>
+          <li className="ts-card">The record is not signed yet. Its SHA-256 shows whether it changed after it was made, not who made it.</li>
         </ul>
-        <p className="mt-8 text-sm text-muted">
+        <p className="mt-8 text-muted">
           A claim marked supported that should not be is the worst bug this tool can have.{' '}
-          <a href={`${GITHUB}/issues/new?template=wrong-verdict.yml`} className="text-foreground underline underline-offset-2">Report a wrong verdict</a>
+          <a href={`${GITHUB}/issues/new?template=wrong-verdict.yml`} className="ts-link">Report a wrong verdict</a>
           {' · '}
-          <a href="/docs" className="text-foreground underline underline-offset-2">Docs</a>
+          <a href="/docs" className="ts-link">Docs</a>
         </p>
       </Section>
     </main>

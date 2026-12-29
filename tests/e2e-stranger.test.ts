@@ -331,6 +331,8 @@ describe('stranger e2e on current main', () => {
     expect((await go(['record', 'report', '--days', '0', ...recordDb])).out).toContain('R1  Run the tests first');
     expect((await go(['record', 'rule', 'set', '--id', 'R1', '--enforcement', 'ci', ...recordDb])).out).toBe('rule R1 now ci');
     expect((await go(['record', 'report', '--days', '0', ...recordDb])).out).not.toContain('R1  Run the tests first');
+    // rules: the starter rules hold up to their own fixtures.
+    expect((await go(['rules', 'test'])).out).toBe('5 rules ok');
     const homeAfter = existsSync(homeDb) ? statSync(homeDb).mtimeMs : null;
     expect(homeAfter).toBe(homeBefore);
 

@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, IBM_Plex_Serif } from 'next/font/google';
 import './globals.css';
 import { TopNav } from '@/components/top-nav';
 import { SITE_URL } from '@/lib/site';
+import { THEME_BOOT } from '@/lib/theme';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -53,7 +54,6 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0a0a0a',
   width: 'device-width',
   initialScale: 1,
 };
@@ -66,9 +66,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning /* THEME_BOOT adds data-theme before React arrives */
       className={`${inter.variable} ${jetbrainsMono.variable} ${plexSerif.variable} bg-background`}
     >
       <body className="min-h-screen font-sans antialiased">
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
         {/* WCAG 2.4.1: the first Tab lands here, and Enter skips the nav. Visible only when focused. */}
         <a
           href="#content"
@@ -83,13 +85,13 @@ export default function RootLayout({
         {/* The site footer: the privacy policy, the source and the package, on every page. Not
             components/footer.tsx, the long link grid #246 kept off the landing. (The extra phone padding
             for the home page's fixed Check bar went with the bar, 2026-10-24.) */}
-        <footer className="border-t border-[#1e293b] px-4 py-6 text-sm text-[#94a3b8]">
+        <footer className="border-t border-[#1e293b] px-4 py-6 text-sm text-[#94a3b8] paper:mt-20 paper:border-border paper:text-muted">
           <nav aria-label="Site" className="max-w-6xl mx-auto flex flex-wrap gap-x-6">
-            <a href="/build" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline">Build with us</a>
-            <a href="/privacy.html" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline">Privacy: extension and sentence check</a>
-            <a href="https://github.com/DealAppSeo/trustshell" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline">Source on GitHub</a>
-            <a href="https://www.npmjs.com/package/@hyperdag/trustshell" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline">npm</a>
-            <a href="https://github.com/DealAppSeo/trustshell/blob/main/LICENSE" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline">Apache 2.0</a>
+            <a href="/build" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline paper:hover:text-foreground">Build with us</a>
+            <a href="/privacy.html" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline paper:hover:text-foreground">Privacy: extension and sentence check</a>
+            <a href="https://github.com/DealAppSeo/trustshell" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline paper:hover:text-foreground">Source on GitHub</a>
+            <a href="https://www.npmjs.com/package/@hyperdag/trustshell" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline paper:hover:text-foreground">npm</a>
+            <a href="https://github.com/DealAppSeo/trustshell/blob/main/LICENSE" className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:text-white hover:underline paper:hover:text-foreground">Apache 2.0</a>
           </nav>
         </footer>
       </body>

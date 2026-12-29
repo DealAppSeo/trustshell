@@ -26,8 +26,8 @@ export function ShellSwitch({ shells, label }: { shells: Shell[]; label: string 
   }
 
   return (
-    <div className="min-w-0 rounded-lg border border-slate-800 bg-[#0b1220]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-2 py-1">
+    <div className="ts-code min-w-0 p-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1">
         <div role="tablist" aria-label={label} className="flex gap-1" onKeyDown={onKey}>
           {shells.map((s, i) => {
             const selected = s.id === current;
@@ -45,7 +45,7 @@ export function ShellSwitch({ shells, label }: { shells: Shell[]; label: string 
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setCurrent(s.id)}
                 className={`min-h-11 rounded-md px-3 text-sm font-semibold transition-colors ${
-                  selected ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
+                  selected ? 'bg-card text-foreground' : 'text-muted hover:text-foreground'
                 }`}
               >
                 {s.label}
@@ -65,11 +65,11 @@ export function ShellSwitch({ shells, label }: { shells: Shell[]; label: string 
           aria-labelledby={`shell-tab-${s.id}`}
           hidden={s.id !== current}
           tabIndex={0}
-          className="overflow-x-auto px-4 py-4 font-mono text-[13px] leading-6 text-white [font-variant-ligatures:none]"
+          className="overflow-x-auto px-4 py-4 text-foreground [font-variant-ligatures:none]"
         >
           {s.commands.map((c, i) => (
             <span key={i} className="block whitespace-pre-wrap [overflow-wrap:normal]">
-              <span aria-hidden="true" className="select-none text-slate-400">
+              <span aria-hidden="true" className="select-none text-muted">
                 {s.prompt}{' '}
               </span>
               <Cmd text={c} />

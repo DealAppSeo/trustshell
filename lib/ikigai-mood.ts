@@ -3,7 +3,8 @@
  *
  * Every answer adds one hill to the picture and one part to the tune. The same answers always make
  * the same picture and the same tune. PURE: no model, no request, no stored file. The page draws
- * this (components/ikigai/scene.tsx) and the browser plays it (components/ikigai/use-tune.ts).
+ * this (components/ikigai/scene.tsx) and the browser plays it (components/ikigai/use-tune.ts). The page
+ * never explains it in words: it is meant to be a small surprise (Sean, 18 Dec 2026).
  *
  * CONTRAST IS FIXED, HUE IS FREE. Answers choose the hue; lightness is set here and never by an
  * answer, so no answer can make the text unreadable (tests/ikigai-mood.test.ts measures it).
@@ -142,19 +143,4 @@ export function lookAt(a: Answers, level: number): { scene: Scene; tune: Tune } 
   const pads = base.notes.map((n, i) => ({ ...n, midi: Math.round(n.midi + (full.notes[i].midi - n.midi) * t) }));
   const melody = full.notes.filter((n) => n.part !== 'pad').map((n) => ({ ...n, gain: n.gain * t }));
   return { scene: look, tune: { bpm: Math.round(base.bpm + (full.bpm - base.bpm) * t), wave: base.wave, notes: [...pads, ...melody] } };
-}
-
-/** Where the picture and the tune came from, in plain words. Only what is true of these answers. PURE. */
-export function madeFrom(a: Answers): string[] {
-  const q = (s: string) => { const t = s.trim().replace(/\s+/g, ' ').replace(/[.!?,;:]+$/, ''); return `"${t.length > 60 ? `${t.slice(0, 59).trimEnd()}…` : t}"`; };
-  const n = given(a).length; const first = a.talk.gives.trim() || a.talk.asked.trim();
-  if (!n) return ['You skipped every question, so this is the plain version everyone starts with.'];
-  const pace = a.snag === 'time' ? 'The tune is quick, because you never find the time.' : a.snag === 'seen' ? 'The tune is slow and quiet, because you hate being seen or heard.' : a.snag === 'judge' ? 'The tune takes its time, because other people\'s opinions weigh on you.' : '';
-  const end = a.paid === 'yes' ? 'The last note comes home, because someone has already paid you.' : a.paid === 'thanked' ? 'The last note stops just short of home: thanked, but not paid yet.' : a.paid === 'no' ? 'The last note is left open, because nobody has paid you yet.' : '';
-  return [
-    answeredFeel(a) ? `The color comes from your answer about color and music.${first ? ` The key comes from ${q(first)}.` : ''}`
-      : 'The color and the tune stayed as they started, because you skipped that question.',
-    `There ${n === 1 ? 'is one hill, for the one answer' : `are ${n} hills, one for each answer`} you gave.`,
-    ...(answeredFeel(a) ? [pace, end] : []),
-  ].filter(Boolean);
 }

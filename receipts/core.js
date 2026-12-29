@@ -418,6 +418,62 @@ function render(results, { sha, repoUrl } = {}) {
   return lines.join('\n');
 }
 
+/**
+ * One run per check NAME, keeping the newest — but ONLY where supersession is evident.
+ *
+ * WHY THIS EXISTS. A re-run leaves BOTH runs on the commit. trustshell#794's head `e8af92a`
+ * carried `release-hold` twice: id 158166345192 (suite 138356388572) `failure` at 00:24:31Z,
+ * from while the PR was a draft, and id 158173108939 (suite 138361749018) `success` at
+ * 00:35:46Z, after it was marked ready. `evidenceFor` flattened both, so the dead failure
+ * blocked VERIFIED for good — that PR's receipt read `0 verified · 2 not checked` while every
+ * check on it was green. Every PR in this repository that was ever a draft carries that shape,
+ * so VERIFIED was effectively unreachable for most of them. A verifier that cannot return its
+ * passing verdict is not strict; it is broken, and it teaches readers to ignore it.
+ *
+ * `?filter=latest` DOES NOT FIX IT [MEASURED 2026-12-25 against e8af92a: it returns BOTH runs,
+ * `success, failure`]. It is latest-per-SUITE, and a re-run lands in a new suite.
+ *
+ * THE RULE IS DELIBERATELY TIMID. A run is dropped only when another run of the same name is
+ * demonstrably newer, by `started_at` and then by `id`. Where the members of a group cannot all
+ * be ordered, every one of them is kept — today's conservative behaviour, unchanged. Not being
+ * able to tell which run is current must never become a pass: that is the defect this whole
+ * file exists to prevent, and fixing one instance of it by introducing another would be a poor
+ * trade. So this can only ever drop a run that something newer of the same name replaced.
+ *
+ * It also matches what GitHub's own merge gate reads (the latest run per name), so it removes
+ * no block that GitHub itself would have honoured.
+ */
+function latestByName(runs) {
+  const groups = new Map();
+  for (const r of runs) {
+    const g = groups.get(r.name);
+    if (g) g.push(r);
+    else groups.set(r.name, [r]);
+  }
+  // [when, which]: 0 for either means that run carries no evidence of its own recency.
+  const key = (r) => [Date.parse(r.started_at || '') || 0, Number(r.id) || 0];
+  const out = [];
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      out.push(group[0]);
+      continue;
+    }
+    // Every member must offer something to order by, or the group is kept whole.
+    if (!group.every((r) => key(r)[0] > 0 || key(r)[1] > 0)) {
+      out.push(...group);
+      continue;
+    }
+    let best = group[0];
+    for (const r of group.slice(1)) {
+      const [bt, bi] = key(best);
+      const [rt, ri] = key(r);
+      if (rt > bt || (rt === bt && ri > bi)) best = r;
+    }
+    out.push(best);
+  }
+  return out;
+}
+
 module.exports = {
   KINDS,
   MARKER,
@@ -431,5 +487,6 @@ module.exports = {
   render,
   unitsFor,
   stepCouldMatter,
+  latestByName,
   strongestLevel,
 };

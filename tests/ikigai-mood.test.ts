@@ -1,11 +1,9 @@
 /**
  * The picture and the tune (lib/ikigai-mood.ts). What must not regress: text stays readable over
- * every color an answer can choose, the same answers make the same thing, and the words that
- * explain it say only what is true of those answers.
+ * every color an answer can choose, and the same answers make the same thing.
  */
-import { LOOP, TONE, madeFrom, sceneFor, tuneFor } from '../lib/ikigai-mood';
-import type { Anchor, Answers, Paid, Show, Snag } from '../lib/ikigai-path';
-import { bannedIn } from '../lib/onboarding';
+import { LOOP, TONE, sceneFor, tuneFor } from '../lib/ikigai-mood';
+import type { Anchor, Answers, Show, Snag } from '../lib/ikigai-path';
 import { EMPTY_TALK } from '../lib/pai-profile';
 
 const none: Answers = { talk: { ...EMPTY_TALK }, paid: '', snag: '', show: '', anchor: '' };
@@ -61,11 +59,5 @@ describe('ikigai: the picture and the tune', () => {
           expect(n.gain).toBeLessThanOrEqual(0.4);
         }
       }
-  });
-  it('are explained only with what the person said', () => {
-    expect(madeFrom(none)).toHaveLength(1);
-    expect(madeFrom({ ...full, feel: 'orange' }).join(' ')).toMatch(/"fixing old bikes".*9 hills.*never find the time.*left open/);
-    for (const paid of ['', 'yes', 'thanked', 'no'] as Paid[]) expect(/paid/.test(madeFrom({ ...full, feel: 'orange', paid }).join(' '))).toBe(paid !== '');
-    expect(bannedIn(madeFrom({ ...full, feel: 'orange' }).join(' '))).toEqual([]);
   });
 });

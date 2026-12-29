@@ -57,13 +57,13 @@ export default function ProfessionalPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="min-h-screen">
       <OnboardingBar />
-      <main className="mx-auto max-w-xl px-4 pb-10 pt-6">
-        <h1 className="text-3xl font-bold text-white">Tell us what you&apos;d like help with.</h1>
-        <p className="mt-2 text-slate-300">Professional AI is set up with you. Sean Goodwin reads these himself.</p>
+      <main className="mx-auto w-[min(640px,89%)] pb-10 pt-8 sm:pt-12">
+        <h1 className="text-[clamp(38px,6vw,56px)]">Tell us what you&apos;d like help with.</h1>
+        <p className="ts-lede mt-4">Professional AI is set up with you. Sean Goodwin reads these himself.</p>
         {status === 'saved' ? (
-          <div data-testid="pro-saved" role="status" className="mt-6 rounded-xl border border-emerald-700 bg-emerald-950/40 p-4 text-emerald-100">
+          <div data-testid="pro-saved" role="status" className="ts-tint mt-8 text-foreground">
             <p>Saved. Thank you, {name.trim() || 'and welcome'}.</p>
             {mailed
               ? <p data-testid="pro-mailed" className="mt-2 text-sm">If this is your first note today, a short confirmation email is on its way. If you do not see it, check your spam folder.</p>
@@ -72,23 +72,23 @@ export default function ProfessionalPage() {
             <a href={COMMONS_URL} target="_blank" rel="noopener noreferrer" className="mt-2 block underline">Or help build it: ideas and pull requests are welcome at trust-commons on GitHub</a>
           </div>
         ) : (
-          <form onSubmit={submit} data-testid="pro-form" className="mt-6 space-y-4">
+          <form onSubmit={submit} data-testid="pro-form" className="mt-8 space-y-5">
             <div>
-              <label htmlFor="pro-name" className="mb-1 block text-sm font-medium text-white">Your name</label>
+              <label htmlFor="pro-name" className="mb-1 block text-base font-semibold text-foreground">Your name</label>
               <input id="pro-name" required maxLength={80} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={FIELD} />
             </div>
             <div>
-              <label htmlFor="pro-email" className="mb-1 block text-sm font-medium text-white">Work email</label>
+              <label htmlFor="pro-email" className="mb-1 block text-base font-semibold text-foreground">Work email</label>
               <input id="pro-email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={FIELD} placeholder="you@company.com" />
             </div>
             <div>
-              <label htmlFor="pro-note" className="mb-1 block text-sm font-medium text-white">What&apos;s the first thing you&apos;d hand off? (optional)</label>
+              <label htmlFor="pro-note" className="mb-1 block text-base font-semibold text-foreground">What&apos;s the first thing you&apos;d hand off? (optional)</label>
               <input id="pro-note" maxLength={MAX_PRO_NOTE} value={note} onChange={(e) => setNote(e.target.value)} className={FIELD} />
             </div>
-            <p className="text-sm text-slate-400">We store what you send here and use it only to write to you about TrustShell. Don&apos;t include anything private.</p>
+            <p className="text-sm text-muted">We store what you send here and use it only to write to you about TrustShell. Don&apos;t include anything private.</p>
             <button type="submit" className={BTN_MAIN} disabled={status === 'sending'}>{status === 'sending' ? 'Sending…' : 'Send'}</button>
             {status === 'failed' && (
-              <p data-testid="pro-failed" role="alert" className="text-sm text-red-300">Not saved. Nothing reached us. Please try again in a minute.</p>
+              <p data-testid="pro-failed" role="alert" className="text-base text-(--state-failed)">Not saved. Nothing reached us. Please try again in a minute.</p>
             )}
           </form>
         )}

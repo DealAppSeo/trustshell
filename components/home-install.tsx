@@ -21,15 +21,15 @@ export function CopyCommand({ text, label = 'Copy' }: { text: string; label?: st
     }
   };
   return (
-    <div className="group relative min-w-0 rounded-lg border border-border bg-[#0d1117]">
+    <div className="group relative min-w-0 rounded-lg border border-border bg-[#0d1117] paper:rounded-2xl paper:border-[#103e36] paper:bg-[#103e36]">
       {/* Wraps instead of scrolling sideways: a cut-off command reads as broken on a phone. Copy takes the exact text. */}
-      <pre className="whitespace-pre-wrap px-4 py-3.5 pr-20 font-mono text-[13px] leading-relaxed text-[#e6edf3] [overflow-wrap:anywhere]">
+      <pre className="whitespace-pre-wrap px-4 py-3.5 pr-20 font-mono text-[13px] leading-relaxed text-[#e6edf3] [overflow-wrap:anywhere] paper:text-[#fcfaf3]">
         <code>{text}</code>
       </pre>
       <button
         type="button"
         onClick={copy}
-        className="absolute right-2 top-2 min-h-9 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-amber-500"
+        className="absolute right-2 top-2 min-h-9 rounded-md border border-border bg-card px-3 text-xs font-medium text-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-amber-500 paper:rounded-full paper:border-transparent paper:px-4 paper:text-sm paper:text-foreground paper:focus-visible:outline-[#f6d39a]"
       >
         <span aria-live="polite">{copied ? 'Copied' : label}</span>
       </button>
@@ -54,8 +54,8 @@ export function InstallTabs({ tabs }: { tabs: Tab[] }) {
             aria-selected={active === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setActive(t.id)}
-            className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-medium transition-colors ${
-              active === t.id ? 'border-amber-500 text-foreground' : 'border-transparent text-muted hover:text-foreground'
+            className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-medium transition-colors paper:text-base paper:font-semibold ${
+              active === t.id ? 'border-amber-500 text-foreground paper:border-(--rule)' : 'border-transparent text-muted hover:text-foreground'
             }`}
           >
             {t.label}

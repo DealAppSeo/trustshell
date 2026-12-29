@@ -699,6 +699,17 @@ A local, time-stamped store of goals, rules, observations and outcomes, in `~/.t
 
 Text shaped like a secret is refused and nothing is written. The entries are what you typed: the store checks their shape, not whether they are true. Every sub takes `--json`. Exit `0` done, `2` usage, invalid or refused, `3` could not run.
 
+### `trustshell rules test` and `trustshell rules check`
+
+Rules are data: a JSON array of `{id, decision, why, fix, when, fixtures}`, so loading them runs none of your code. `--rules` takes one file or a folder of `.json` files; without it the starter rules in the package (`rules/starter.json`) are used. No model, no network.
+
+- A rule has `decision` `deny` or `ask`, and `kind` `tool` (default) or `prompt`. It fires when any clause in `when` matches. A clause matches when `tool` matches, `not_tool` does not, every `all` pattern matches and no `none` pattern matches. A clause may also carry `subagent` (`true` or `false`) and then matches only events from a subagent, or only from the main session. A pattern is a regex on the command (or the input, or the prompt), or `{"in": "path" | "tool" | "input.<key>", "re": "..."}`. All are case-insensitive, and whitespace runs are collapsed first.
+- `rules test`: each rule needs a `deny` and an `allow` fixture, and every clause, `subagent` condition and `none` pattern must change some fixture when deleted. Exit `0` all ok, `1` a rule fails, `2` the rules could not be loaded.
+- `rules check`: one event on stdin, `{"tool": "Bash", "input": {"command": "..."}}` or `{"prompt": "..."}`. Deny beats ask beats allow. Exit `0` allow, `5` deny or ask, `2` `NOT_CHECKED`.
+- `rules check --format claude`: for a Claude Code `PreToolUse` or `UserPromptSubmit` hook. Deny exits `2` with the reason; ask returns the `ask` JSON (a prompt has no ask, so it is blocked); anything it cannot check is denied.
+
+A rule matches text. It is not a sandbox: a command assembled at run time gets past it. If `trustshell` itself cannot start, Claude Code does not treat that as a refusal.
+
 ### `trustshell bind-status`
 
 Read `GET /api/v1/after-create`. Print `can_bind` from that body. A true `can_stake` prints `shadow — not live`, never live. A missing or failed read is `NOT_CHECKED`. No send.
@@ -829,6 +840,7 @@ CHECKED; `check <runUrl>`, `inspect` and `report` exit `3`. **Not every command 
 | `remember` | **none** — writes the local memory file | none |
 | `recall` | **none** — reads the local memory file | none |
 | `redact` | **none** — deletes one row from the local memory file | none |
+| `rules` | **none** — reads the rules file and one event on stdin; runs nothing | none |
 | `record` | **none** — reads and writes `~/.trustshell/record.db`; the two import subs read the file you name | none |
 | `quarantine` | **none** — reads and updates the local memory file; `release --source` reads that file | none |
 | `learn` | **none** — reads and writes the local memory file; `check run` and `probe run` execute the command you registered. Since 1.8.0 | none |

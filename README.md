@@ -700,6 +700,7 @@ to the HyperDAG backend's classify endpoint and nothing else):
 | `remember` | **none** — writes the local memory file | none |
 | `recall` | **none** — reads the local memory file | none |
 | `redact` | **none** — deletes one row from the local memory file | none |
+| `rules` | **none** — reads the rules file and one event on stdin; runs nothing | none |
 | `record` | **none** — reads and writes `~/.trustshell/record.db`; the two import subs read the file you name | none |
 | `quarantine` | **none** — reads and updates the local memory file; `release --source` reads that file | none |
 | `learn` | **none** — reads and writes the local memory file; `check run` and `probe run` execute the command you registered. Since 1.8.0 | none |

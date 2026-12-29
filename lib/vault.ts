@@ -21,7 +21,7 @@ const VAULT_KEY = 'trustshell_vault_v1';
 let unlockedKeys: ProviderKeys | null = null;
 let lockTimer: any = null;
 
-async function getCryptoKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
+export async function getCryptoKey(passphrase: string, salt: Uint8Array, iterations = 250000): Promise<CryptoKey> {
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(passphrase),
@@ -34,7 +34,7 @@ async function getCryptoKey(passphrase: string, salt: Uint8Array): Promise<Crypt
   // — this has been blocking every Vercel deploy on main for 20+ builds.
   // Behavior unchanged; only the type assertion is widened.
   return crypto.subtle.deriveKey(
-    { name: 'PBKDF2', salt: salt as BufferSource, iterations: 250000, hash: 'SHA-256' },
+    { name: 'PBKDF2', salt: salt as BufferSource, iterations, hash: 'SHA-256' },
     keyMaterial,
     { name: 'AES-GCM', length: 256 },
     false,

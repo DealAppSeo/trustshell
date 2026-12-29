@@ -52,21 +52,21 @@ export function kindOf(a: Answers): Kind {
   return '';
 }
 const ASKED_IDEAS: Record<Kind, readonly string[]> = {
-  '': ['their phone or computer', 'hard conversations', 'budgets', 'getting fit', 'their kids', 'writing something'],
-  fix: ['their phone or computer', 'something broken at home', 'their car or bike', 'setting up something new'],
+  '': ['their phone or computer', 'how to use AI', 'hard conversations', 'budgets', 'getting fit', 'their kids', 'writing something'],
+  fix: ['their phone or computer', 'something broken at home', 'their car or bike', 'setting up something new', 'how to use AI'],
   care: ['hard conversations', 'their kids', 'a bad day', 'looking after a parent'],
-  teach: ['homework', 'a letter they do not understand', 'writing something', 'hard conversations'],
+  teach: ['how to use AI', 'homework', 'a letter they do not understand', 'writing something', 'hard conversations'],
   make: ['photos', 'food for a party', 'how something should look', 'a gift idea'],
   order: ['budgets', 'planning a trip', 'their resume', 'a messy room'],
   move: ['getting fit', 'where to walk or hike', 'a plan to start', 'getting out of the house'],
 };
 const WHO_IDEAS: Record<Kind, readonly string[]> = {
-  '': ['new parents', 'small shop owners', 'students', 'people starting over', 'older people'],
+  '': ['new parents', 'small shop owners', 'students', 'people starting over', 'people with a side hustle', 'older people'],
   fix: ['older people', 'small shop owners', 'single parents', 'students'],
   care: ['new parents', 'older people', 'people looking after someone', 'people starting over'],
-  teach: ['students', 'people new to the country', 'people going back to work', 'new parents'],
+  teach: ['students', 'people new to the country', 'people going back to work', 'people with a side hustle', 'new parents'],
   make: ['small shop owners', 'couples planning a wedding', 'new parents', 'local groups'],
-  order: ['small shop owners', 'busy parents', 'students', 'people starting over'],
+  order: ['small shop owners', 'people with a side hustle', 'busy parents', 'students', 'people starting over'],
   move: ['people over 60', 'new parents', 'people who hate gyms', 'people who sit all day'],
 };
 
@@ -99,7 +99,7 @@ export function stepFor(id: StepId, a: Answers): Step {
     case 'show': return a.snag === 'seen'
       ? { id, text: 'Which of these feels fine?', why: 'You never have to show your face.', options: SHOWS.filter((s) => s.id === 'write' || s.id === 'behind') }
       : { id, text: a.talk.who.trim() ? `Picture one of them: ${said(a.talk.who)}. How would you rather show up?` : 'How would you rather show up?', why: 'Pick the one you would still do on a bad day.', options: SHOWS };
-    case 'anchor': return { id, text: 'What do you already do every day, without fail?', why: 'A new habit sticks better behind an old one.', options: [{ id: 'coffee', label: 'Pour my morning drink' }, { id: 'lunch', label: 'Eat lunch' }, { id: 'desk', label: 'Sit down at my desk' }, { id: 'night', label: 'Brush my teeth at night' }] };
+    case 'anchor': return { id, text: 'What do you already do every day, without fail?', why: 'Pick the one you never miss. Your new habit goes right after it.', options: [{ id: 'coffee', label: 'Pour my morning drink' }, { id: 'lunch', label: 'Eat lunch' }, { id: 'desk', label: 'Sit down at my desk' }, { id: 'night', label: 'Brush my teeth at night' }] };
   }
 }
 
@@ -264,6 +264,46 @@ export function laterPath(a: Answers): { when: string; text: string }[] {
   ];
 }
 
+export interface Circle { name: string; words: string; known: boolean }
+/** The four parts people draw as an ikigai, each in their own words, or plainly left open. PURE. */
+export function circles(a: Answers): Circle[] {
+  const part = (name: string, words: string, open: string): Circle => (words ? { name, words, known: true } : { name, words: open, known: false });
+  const paid = a.own?.paid?.trim() ? `You wrote ${said(a.own.paid)}.` : a.paid === 'yes' ? 'Someone has paid you for this at least once.' : '';
+  const open = a.paid === 'thanked' ? 'Still open. People have thanked you, and nobody has paid yet.' : a.paid === 'no' ? 'Still open. Nobody has paid yet, so this is the part to test first.' : 'Still open. This is the part to test first.';
+  return [
+    part('What you love', short(a.talk.gives, 80), 'Still open. Notice what makes two hours pass this week.'),
+    part('What you are good at', a.talk.asked.trim() ? `People come to you for this: ${short(a.talk.asked, 80)}` : '', 'Still open. Ask two people what they would come to you for.'),
+    part('Who needs it', short(a.talk.who, 80), 'Still open. Think of one real person you would like to help.'),
+    part('What someone would pay for', paid, open),
+  ];
+}
+
+/** Three plain signs that a side hustle can carry more weight. Rules of thumb, and the page calls them that. */
+export const MAIN_GIG_SIGNS = [
+  'Three people who are not friends or family have paid you.',
+  'Some of them came back, or sent someone else.',
+  'It has covered what you need for three months in a row.',
+] as const;
+
+/** A number someone typed, such as "3,000" or "$45.50". null when it is not one above zero. PURE. */
+export function amount(typed: string): number | null {
+  const t = typed.trim().replace(/^[$€£]\s*/, '');
+  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/.test(t)) return null;
+  const n = Number(t.replace(/,/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+/** Our own cutoff, not a measured one: above it the page suggests helping people in groups. */
+const MANY = 30;
+/** Both numbers are theirs and this only divides them: no forecast, no suggested price. '' until both are there. PURE. */
+export function gigSum(need: string, each: string): string {
+  const n = amount(need); const e = amount(each);
+  if (n === null || e === null) return '';
+  const people = Math.ceil(n / e - 1e-9);
+  if (people === 1) return 'That is 1 person paying you each month. Start by helping one for real.';
+  const many = people > MANY ? ' That is a lot for one person to look after. Helping a small group at once, or making one thing many people can use, can take fewer hours.' : '';
+  return `That is ${people.toLocaleString('en-US')} people paying you each month.${many} Start with one.`;
+}
+
 /** A first post with the person's own words in it. The answer is theirs to write, so it is left blank. PURE. */
 export function firstPost(a: Answers): string {
   const who = mid(a.talk.who, 60);
@@ -299,6 +339,7 @@ export function planText(a: Answers, statement: string): string {
     `Tiny habit: ${tinyHabit(a)}`,
     [`One small way to get paid: ${p.title}`, ...p.steps.map((s, i) => `${i + 1}. ${s}`)].join('\n'),
     ['Where it can go from there:', ...laterPath(a).map((l) => `${l.when}: ${l.text}`)].join('\n'),
+    ['Signs it could be your main gig (rules of thumb):', ...MAIN_GIG_SIGNS.map((s) => `- ${s}`)].join('\n'),
     `${a.show === 'behind' ? 'First message' : 'First post'}:\n${firstPost(a)}`,
     `Ask two people:\n${ASK_A_FRIEND}`,
   ];

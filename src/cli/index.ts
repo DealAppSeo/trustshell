@@ -77,6 +77,7 @@ import { runBundle } from './bundle';
 import { EXIT_REFUSED, runGuard, runGuarded, runRun } from './guard';
 import { readHookStdin, runGuardHook, runHookSettings } from './guard-hook';
 import { runRecord } from './record';
+import { runRules } from './rules';
 import { sandboxCli } from '../sandbox/run';
 import { GUARD_RECORD_SCHEMA, trustshellHome } from '../lib/guardrails';
 import { ApiUrlError } from '../lib/api-url';
@@ -135,6 +136,7 @@ export type Command =
   | 'bundle'
   | 'guard'
   | 'record'
+  | 'rules'
   | 'run'
   | 'trust-report'
   | 'sandbox'
@@ -218,6 +220,8 @@ export interface ParsedArgs {
   guardArgv?: string[];
   /** record: everything after `record`, parsed by src/cli/record.ts. */
   recordArgv?: string[];
+  /** rules: everything after `rules`, parsed by src/cli/rules.ts. */
+  rulesArgv?: string[];
   /** run: everything after `run`, parsed by src/cli/guard.ts (its options, then `--`, then the command). */
   runArgv?: string[];
   trustReportArgv?: string[];
@@ -438,6 +442,9 @@ COMMANDS
   record <sub>               RECORD: a local, time-stamped store of goals, rules, observations and outcomes
                              (~/.trustshell/record.db, or --db <path>): init, goal add, rule add|set|retire|import,
                              note, import-observations, outcome add, report [--days N]. Every sub takes --json.
+  rules test|check           RULES: your own JSON rules over a tool call or a prompt. test runs each rule's fixtures;
+      [--rules <file|folder>] check reads one event on stdin and answers allow, ask or deny (--format claude: as a
+                             Claude Code hook). Default: the starter rules. It fails closed. Local, no network.
   guard init [--days N] [--force]
                              GUARD: write ~/.trustshell/policy.json, the engine kernel's owner-policy
                              fields (subject, actions, per_tx_raw, daily_raw, total_raw, expires_at,
@@ -602,6 +609,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if (argv[0] === 'bundle') return { command: 'bundle', bundleArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'guard') return { command: 'guard', guardArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'record') return { command: 'record', recordArgv: argv.slice(1), json: false, verify: false };
+  if (argv[0] === 'rules') return { command: 'rules', rulesArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'run') return { command: 'run', runArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'sandbox') return { command: 'sandbox', sandboxArgv: argv.slice(1), json: false, verify: false };
   if (argv[0] === 'trust-report') return { command: 'trust-report', trustReportArgv: argv.slice(1), json: false, verify: false };
@@ -1249,6 +1257,10 @@ export async function run(
     case 'record':
       // Local sqlite file only. Opens no socket.
       return runRecord(args.recordArgv ?? [], io);
+
+    case 'rules':
+      // Reads the rules file and stdin. Opens no socket.
+      return runRules(args.rulesArgv ?? [], io);
 
     case 'run':
       // Starts the caller's command only after the policy allows it.
@@ -1997,6 +2009,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   // TRUSTSHELL_API_URL made it exit 3, which a harness reads as a hook error, and the tool call may then run.
   if (argv[0] === 'guard' && argv[1] === 'hook') process.exit(await runGuardHook(argv.slice(2), realIO, readHookStdin));
   const args = parseArgs(argv);
+  // rules runs first: a hook reads any exit but 2 as "go on", so no client or owner-policy exit may sit in front
+  // of it. It executes and sends nothing, so the policy has nothing to decide here.
+  if (args.command === 'rules') process.exit(runRules(args.rulesArgv ?? [], realIO));
   // The owner policy, if the person wrote one, decides before the command runs (src/cli/guard.ts).
   const code = await runGuarded(args, () => run(args, makeClient()), realIO);
   process.exit(code);

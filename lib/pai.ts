@@ -125,3 +125,15 @@ export function relevantKernelRead(text: string): KernelRead | null {
   }
   return null;
 }
+
+/**
+ * The rules of the PAI made on /my-pai, in the same shape composeConstitution gives: built from what
+ * the person saved, each time, so a lesson approved there applies to the next message in /pai.
+ * Nothing extra is stored, so the backup file already carries everything these are built from.
+ */
+export function profileRules(p: { firstJob: string; outcome: string; never: string[]; lessons: { text: string }[] }): string {
+  return composeConstitution({
+    mission: p.outcome || p.firstJob,
+    rules: [...p.never, ...p.lessons.map((l) => l.text)].map((r) => `- ${r}`).join('\n'),
+  });
+}

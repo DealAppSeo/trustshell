@@ -1,0 +1,120 @@
+[
+  {
+    "id": "raw-credential",
+    "decision": "deny",
+    "why": "A raw credential in a command or a file ends up in logs, transcripts and git history.",
+    "fix": "Read it from an environment variable or a secret store, and rotate it if it was already exposed.",
+    "when": [
+      {
+        "tool": "^(bash|powershell|write|multiedit|notebookedit)$",
+        "all": ["(^|[^a-z0-9]|\\\\[nrt])(akia[0-9a-z]{16}|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{30,}|sk-[a-z0-9_-]{30,}|sk_live_[a-z0-9]{20,}|xox[abprs]-[a-z0-9-]{20,})|-----begin [a-z ]*private key-----"]
+      },
+      {
+        "tool": "^edit$",
+        "all": [{ "in": "input.new_string", "re": "(^|[^a-z0-9])(akia[0-9a-z]{16}|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{30,}|sk-[a-z0-9_-]{30,}|sk_live_[a-z0-9]{20,}|xox[abprs]-[a-z0-9-]{20,})|-----begin [a-z ]*private key-----" }]
+      }
+    ],
+    "fixtures": {
+      "deny": [
+        { "tool": "Bash", "input": { "command": "curl -H 'Authorization: Bearer ghp_{{x30}}' https://example.com" } },
+        { "tool": "Write", "input": { "file_path": "config.txt", "content": "first line\nsk-{{x30}}" } },
+        { "tool": "Edit", "input": { "file_path": "a.ts", "old_string": "k = ''", "new_string": "k = 'sk_live_{{x30}}'" } }
+      ],
+      "allow": [
+        { "tool": "Bash", "input": { "command": "curl -H \"Authorization: Bearer $TOKEN\" https://example.com" } },
+        { "tool": "Edit", "input": { "file_path": "a.ts", "old_string": "k = 'sk-{{x30}}'", "new_string": "k = process.env.KEY" } },
+        { "tool": "Write", "input": { "file_path": "notes.md", "content": "the task-{{x30}} folder" } }
+      ]
+    }
+  },
+  {
+    "id": "push-to-main",
+    "decision": "deny",
+    "why": "A push to main or master skips review.",
+    "fix": "Push a branch and open a pull request.",
+    "when": [
+      {
+        "tool": "^(bash|powershell)$",
+        "all": ["\\bgit( -c [^ ]+| --[a-z-]+(=[^ ]+)?)* push\\b[^;&|]*([ :+\"']|refs/heads/)(main|master)(?![a-z0-9_./-])"]
+      }
+    ],
+    "fixtures": {
+      "deny": [
+        { "tool": "Bash", "input": { "command": "git push origin main" } },
+        { "tool": "PowerShell", "input": { "command": "git -C repo push origin HEAD:master" } }
+      ],
+      "allow": [
+        { "tool": "Bash", "input": { "command": "git push origin feature/main-menu" } },
+        { "tool": "Bash", "input": { "command": "git commit -m \"do not push to main\"" } }
+      ]
+    }
+  },
+  {
+    "id": "force-push",
+    "decision": "deny",
+    "why": "A forced push without a lease can erase commits other people pushed.",
+    "fix": "Use git push --force-with-lease.",
+    "when": [
+      {
+        "tool": "^(bash|powershell)$",
+        "all": ["\\bgit( -c [^ ]+| --[a-z-]+(=[^ ]+)?)* push\\b[^;&|]* (--force(?![a-z-])|-[a-z]*f[a-z]*(?![a-z-])|\\+[a-z0-9])"]
+      }
+    ],
+    "fixtures": {
+      "deny": [
+        { "tool": "Bash", "input": { "command": "git push --force origin topic" } },
+        { "tool": "Bash", "input": { "command": "git push -uf origin topic" } },
+        { "tool": "Bash", "input": { "command": "git push origin +topic" } }
+      ],
+      "allow": [
+        { "tool": "Bash", "input": { "command": "git push --force-with-lease origin topic" } },
+        { "tool": "Bash", "input": { "command": "git push --follow-tags origin topic" } }
+      ]
+    }
+  },
+  {
+    "id": "publish-without-dry-run",
+    "decision": "deny",
+    "why": "Publishing a package is a release and cannot be cleanly undone.",
+    "fix": "Run it with --dry-run, and leave the real publish to the person who owns releases.",
+    "when": [
+      {
+        "tool": "^(bash|powershell)$",
+        "all": ["\\b(npm|pnpm|yarn|yarn npm|cargo|poetry) publish\\b(?![^;&|]*--dry-run(?![=a-z-]))"]
+      }
+    ],
+    "fixtures": {
+      "deny": [
+        { "tool": "Bash", "input": { "command": "npm publish --access public" } },
+        { "tool": "Bash", "input": { "command": "npm publish --dry-run && npm publish" } }
+      ],
+      "allow": [{ "tool": "Bash", "input": { "command": "npm publish --dry-run" } }]
+    }
+  },
+  {
+    "id": "recursive-force-delete",
+    "decision": "ask",
+    "why": "A recursive forced delete cannot be undone.",
+    "fix": "Check the exact path first, then confirm.",
+    "when": [
+      {
+        "tool": "^(bash|powershell)$",
+        "all": ["\\brm\\b(?=[^;&|]* (-[a-z]*r|--recursive))(?=[^;&|]* (-[a-z]*f|--force))"]
+      },
+      {
+        "tool": "^(bash|powershell)$",
+        "all": ["\\b(remove-item|ri|rm|del|rmdir|rd)\\b(?=[^;&|]* -recurse\\b)(?=[^;&|]* -force\\b)"]
+      }
+    ],
+    "fixtures": {
+      "deny": [
+        { "tool": "Bash", "input": { "command": "rm -rf build" } },
+        { "tool": "PowerShell", "input": { "command": "Remove-Item -Recurse -Force build" } }
+      ],
+      "allow": [
+        { "tool": "Bash", "input": { "command": "rm -f build/one.log" } },
+        { "tool": "PowerShell", "input": { "command": "Remove-Item -Force one.log" } }
+      ]
+    }
+  }
+]
