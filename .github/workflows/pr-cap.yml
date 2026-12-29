@@ -1,6 +1,13 @@
-# At most 3 open pull requests per author (CLAUDE_RULES r34). The hook that enforced this runs only in
-# Claude Code on one PC; this covers every agent. A fourth and later PR goes red, which the merge gate
-# counts as failed CI. The three oldest stay green. After closing one, re-run this check on the next.
+# A GUIDELINE of at most 5 open pull requests per author (CLAUDE_RULES r34), not a gate. The hook that
+# enforced this runs only in Claude Code on one PC; this covers every agent. Past the guideline the check
+# still passes and prints a warning, so a queue that is too long is visible without blocking a merge.
+#
+# Was a hard cap of 3 that exited 1 (Sean, 2026-12-29). Two reasons it changed. The number: every agent
+# here pushes as the same GitHub account, so the cap counted the whole team's queue as one author's, and
+# three was reached by ordinary parallel work. The hardness: a red check is read by the merge gate as
+# failed CI, so a cap meant to pace authorship was quietly blocking merges of finished, reviewed work --
+# including the PR that would have raised the cap. A guideline that reports is the honest shape: it says
+# the queue is long without asserting the change is unsound.
 name: pr-cap
 
 on:
@@ -20,12 +27,11 @@ jobs:
       AUTHOR: ${{ github.event.pull_request.user.login }}
       NUMBER: ${{ github.event.pull_request.number }}
     steps:
-      - name: At most 3 open pull requests
+      - name: At most 5 open pull requests (guideline)
         run: |
           older=$(gh pr list --repo "$GITHUB_REPOSITORY" --author "$AUTHOR" --state open --limit 100 \
             --json number --jq "[.[] | select(.number < $NUMBER)] | length")
-          if [ "$older" -ge 3 ]; then
-            echo "::error::$AUTHOR already has $older older open pull requests. Land or close one first."
-            exit 1
+          if [ "$older" -ge 5 ]; then
+            echo "::warning::$AUTHOR has $older older open pull requests, over the guideline of 5. Prefer landing one before opening more. This does not block the merge."
           fi
-          echo "$older older open pull requests."
+          echo "$older older open pull requests (guideline: 5, advisory)."
