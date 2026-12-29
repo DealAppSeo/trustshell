@@ -18,12 +18,9 @@ const LAB = ['start', 'talk', 'test-agent', 'try'].map((step) => `/lab/${step}`)
 /** Still on the old black look. This list only gets shorter. */
 export const OLD_DARK_PAGES: readonly string[] = [
   '/about-me', '/after-create', '/agents', '/belts', '/bind', '/builders', '/campaign', '/check', '/chess',
-  '/connect', '/create', '/demo', '/devs', '/docs', '/docs/api-reference', '/docs/getting-started', '/earn-trust',
-  '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/glossary',
-  '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', '/how-verification', '/inspect',
-  ...LAB, '/layers', '/leaderboard', '/market', '/model-card', '/more',
+  '/connect', '/create', '/devs', '/docs', '/docs/api-reference', '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', ...LAB, '/layers', '/leaderboard', '/model-card', '/more',
   '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/repid', '/run', '/run/[agentId]',
-  '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trust-medical', '/trustkeys', '/wallet',
+  '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trustkeys', '/wallet',
   '/why', '/why/blame', '/why/cost', '/why/harness',
 ];
 
