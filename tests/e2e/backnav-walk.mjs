@@ -59,7 +59,16 @@ const env = { ...process.env, NEXT_PUBLIC_REPID_ENGINE_URL: 'http://127.0.0.1:47
 const b = spawnNext(['build'], { env, stdio: 'ignore' });
 if ((await new Promise((r) => b.on('exit', r))) !== 0) { console.error('build failed'); process.exit(1); }
 const app = spawnNext(['start', '--port', String(APP_PORT)], { env, stdio: 'ignore', detached: true });
-const killApp = () => { try { process.kill(-app.pid, 'SIGKILL'); } catch { try { app.kill('SIGKILL'); } catch {} } };
+// A failed kill leaves a next-server holding the port, and the next run then refuses with
+// NOT_CHECKED rather than asserting against a stale build. That guard works, but it fires one run
+// LATER and reads as a mystery. So say it here, on the run that caused it. [Codex review of d4fe2ec]
+const killApp = () => {
+  try { process.kill(-app.pid, 'SIGKILL'); return; } catch { /* no process group: fall through */ }
+  try { app.kill('SIGKILL'); } catch (e) {
+    console.error(`WARNING: could not stop the server on port ${APP_PORT} (pid ${app.pid}): ${e?.message ?? e}`);
+    console.error('  It is probably still holding the port. Clear it:  pkill -f next-server');
+  }
+};
 process.on('exit', killApp);
 const base = `http://127.0.0.1:${APP_PORT}`;
 for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}${TOUR}`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
@@ -102,6 +111,29 @@ try {
     await page.waitForTimeout(300);
     note(page.url().includes('s=1'), 'the Back control steps back a screen and updates ?s',
       `${onTwo.replace(base, '')} -> ${page.url().replace(base, '')}`);
+
+    // The URL alone is not the screen. <main> carries data-testid="tour-<id>", and the first two
+    // TOUR ids are 'what' then 'get', so a render that did not follow the address is visible here.
+    // Asserting the address only would pass a bug where replaceState moved and the view did not.
+    const shown = await page.getAttribute('main[data-testid^="tour-"]', 'data-testid');
+    note(shown === 'tour-what', 'and the RENDERED screen goes back, not just the address',
+      `<main> is ${shown}, expected tour-what`);
+
+    // tour_back must actually be counted. The commit registers it in lib/onboarding.ts EVENTS
+    // because countEvent guards on that array at RUNTIME too -- unregistered, the call is a silent
+    // no-op. tour_more is read beside it as a control: if the store were simply broken, both would
+    // be missing, which is a different fault from a missing registration.
+    const counts = await page.evaluate((k) => {
+      try { return JSON.parse(localStorage.getItem(k) ?? '{}'); } catch { return null; }
+    }, 'trustshell.funnel-counts.v1');
+    if (counts === null) {
+      note(false, 'the funnel counts are readable', 'localStorage held unparsable JSON');
+    } else {
+      note((counts.tour_more ?? 0) >= 1, 'tour_more is counted (control: the store works at all)',
+        `tour_more=${counts.tour_more ?? 0}`);
+      note((counts.tour_back ?? 0) >= 1, 'tour_back is counted, so its EVENTS registration is live',
+        `tour_back=${counts.tour_back ?? 0} — 0 here means countEvent dropped it as unregistered`);
+    }
   }
 
   // --- 3. Theme survives a Back across the paper/dark boundary (pins what already works). ---
