@@ -10,7 +10,28 @@ import { REPID_ENGINE_URL } from '@/lib/repid-engine';
 /**
  * The short tour: one question and one answer per screen, two buttons, nothing else to decide.
  * "Get my PAI" is on every screen, so nobody has to finish the tour to start. The screen number
- * lives in the address (?s=2), so the browser's own Back button works and is never intercepted.
+ * lives in the address (?s=2), so a screen is still shareable and survives a reload.
+ *
+ * STEPPING USES replaceState, NOT pushState, AND THAT IS THE POINT [changed 2026-12-29].
+ * This said the screen number was in the address "so the browser's own Back button works and is
+ * never intercepted", and pushState delivered exactly that: one history entry per screen. Measured
+ * in Chromium against a production build -- advance through all five screens and it takes FIVE
+ * Back presses to leave the page. A visitor who reads to the end and reaches for Back to go back
+ * where they came from instead walks the tour again, one screen at a time. On the page that is a
+ * stranger's first impression, that reads as a broken Back button, and the browser's own control
+ * was the trap rather than the escape.
+ *
+ * So Back now leaves the tour in one press, and `back()` below is the step-back it replaces --
+ * because the browser button was the ONLY way back a screen and removing it without a visible
+ * control would have been a worse regression than the trap. Deep links (?s=3) and reload still
+ * work: replaceState updates the address, it just does not stack an entry.
+ *
+ * The popstate listener stays: with no in-page entries it no longer fires inside the tour, but it
+ * is what re-reads ?s when the visitor leaves for another page and comes back, where Next may
+ * restore this component from the router cache instead of remounting it.
+ *
+ * Do NOT restore pushState to make the browser Back button step screens. Pinned by
+ * tests/e2e/backnav-walk.mjs, which fails if leaving the tour costs more than one press.
  */
 export default function WelcomePage() {
   const [i, setI] = useState(0);
@@ -35,8 +56,16 @@ export default function WelcomePage() {
   const last = i === TOUR.length - 1;
   const more = () => {
     countEvent(browserStore(), 'tour_more');
-    window.history.pushState(null, '', `?s=${i + 2}`);
+    // replaceState, never pushState: see the note at the top of this file. Five screens of
+    // pushState cost five Back presses to leave, on the page a stranger meets first.
+    window.history.replaceState(null, '', `?s=${i + 2}`);
     setI(i + 1);
+    window.scrollTo(0, 0);
+  };
+  const back = () => {
+    countEvent(browserStore(), 'tour_back');
+    window.history.replaceState(null, '', `?s=${i}`);
+    setI(i - 1);
     window.scrollTo(0, 0);
   };
 
@@ -61,6 +90,20 @@ export default function WelcomePage() {
           <Link href="/get-pai" className={BTN_MAIN} data-testid="get-pai" onClick={() => countEvent(browserStore(), 'tour_get_pai')}>Get my PAI</Link>
           {!last && <button type="button" className={BTN_QUIET} data-testid="tell-me-more" onClick={more}>Tell me more</button>}
         </div>
+        {/* The step-back the browser's Back button used to be. Quiet, and absent on screen 1 where
+            there is nothing to go back to -- from there Back leaves the tour, which is the point. */}
+        {i > 0 && (
+          <div className="mt-4">
+            <button
+              type="button"
+              data-testid="tour-back"
+              className="min-h-11 text-base text-muted underline underline-offset-4 hover:text-accent"
+              onClick={back}
+            >
+              Back
+            </button>
+          </div>
+        )}
         <p className="mt-6 text-center text-base text-muted">
           Do you write code? <Link href="/developers" data-testid="for-developers" className="ts-link">Go to the developer page</Link>.
         </p>
