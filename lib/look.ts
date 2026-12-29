@@ -18,10 +18,10 @@ const LAB = ['start', 'talk', 'test-agent', 'try'].map((step) => `/lab/${step}`)
 /** Still on the old black look. This list only gets shorter. */
 export const OLD_DARK_PAGES: readonly string[] = [
   '/about-me', '/after-create', '/agents', '/belts', '/bind', '/builders', '/campaign', '/check', '/chess',
-  '/connect', '/create', '/devs', '/docs', '/docs/api-reference', '/earned-trust', '/ecosystem', '/examples', '/faucet', '/for/[audience]', '/gateway', '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', ...LAB, '/layers', '/leaderboard', '/model-card', '/more',
+  '/connect', '/create', '/devs', '/docs', '/docs/api-reference', '/earned-trust', '/ecosystem', '/examples', '/for/[audience]', '/gateway', '/grants', '/grants/[principal]', '/grants/roles', '/hal-receipt', '/history', ...LAB, '/layers', '/model-card', '/more',
   '/my-pai', '/pai', '/passport', '/passport/[agentId]', '/preview', '/repid', '/run', '/run/[agentId]',
-  '/settings', '/spend', '/stake', '/start', '/trust-harness', '/trustkeys', '/wallet',
-  '/why', '/why/blame', '/why/cost', '/why/harness',
+  '/settings', '/spend', '/stake', '/start', '/trustkeys', '/wallet',
+  '/why', '/why/harness',
 ];
 
 const DARK = [...OWN_LOOK, ...OLD_DARK_PAGES].map((route) => new RegExp(`^${route.replace(/\[[^\]]+\]/g, '[^/]+')}/?$`));

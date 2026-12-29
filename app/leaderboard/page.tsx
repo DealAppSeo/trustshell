@@ -360,7 +360,7 @@ export default function LeaderboardPage() {
                     onClick={() => setLens(k)}
                     className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                       lens === k
-                        ? 'bg-accent text-white'
+                        ? 'bg-accent text-[var(--button-ink)]'
                         : 'text-muted hover:text-foreground'
                     }`}
                   >

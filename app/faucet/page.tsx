@@ -19,7 +19,7 @@ export default function FaucetPage() {
       <header className="space-y-2">
         <PracticeBadge />
         <h1 className="text-3xl font-bold">Get free test tokens</h1>
-        <p className="leading-relaxed text-[#94a3b8]">
+        <p className="leading-relaxed text-muted">
           Staking and spending here use the Base Sepolia test network. Its tokens are free from a public faucet and worth nothing.
         </p>
       </header>
