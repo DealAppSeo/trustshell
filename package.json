@@ -140,7 +140,7 @@
     "node": ">=22.13.0"
   },
   "devDependencies": {
-    "@opencoredev/social-sdk": "^0.6.0",
+    "@opencoredev/social-sdk": "^0.7.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.106.2",
     "@tailwindcss/postcss": "^4",
