@@ -7,6 +7,7 @@ import { Facts } from '@/components/did-you-know';
 import { IkigaiScene } from '@/components/ikigai/scene';
 import { useTune } from '@/components/ikigai/use-tune';
 import { BTN_MAIN, BTN_QUIET, FIELD } from '@/components/onboarding-bar';
+import { IkigaiVenn } from '@/components/ikigai/venn';
 import { CrisisPause } from '@/components/pai/crisis-pause';
 import { PaiLanding } from '@/components/pai-landing/landing';
 import { answeredFeel, lookAt, tone } from '@/lib/ikigai-mood';
@@ -109,6 +110,8 @@ export default function IkigaiPage() {
   const { scene, tune } = useMemo(() => lookAt(a, level), [a, level]);
   const music = useTune(tune);
   const look = { '--ik-accent': tone('accent', scene.hue) } as CSSProperties;
+  // One call: circles() is pure, and the figure and the cards must never disagree.
+  const parts = circles(a);
 
   function answer(v: string) {
     const text = v.trim().slice(0, MAX_ANSWER);
@@ -258,8 +261,9 @@ export default function IkigaiPage() {
 
         <section className={CARD}>
           <h2 className="text-lg font-semibold text-white">The start of your ikigai</h2>
+          <IkigaiVenn parts={parts} />
           <dl className="mt-3 grid gap-2 sm:grid-cols-2" data-testid="circles">
-            {circles(a).map((c) => (
+            {parts.map((c) => (
               <div key={c.name} className={`rounded-lg border p-3 ${c.known ? 'border-[var(--ik-accent)] bg-slate-900' : 'border-dashed border-slate-600'}`}>
                 <dt className="text-sm font-semibold text-[var(--ik-accent)]">{c.name}</dt>
                 <dd className={`mt-1 break-words ${c.known ? 'text-slate-100' : 'text-sm text-slate-300'}`}>{c.words}</dd>
