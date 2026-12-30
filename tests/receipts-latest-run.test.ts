@@ -14,7 +14,9 @@
  * The direction these pin is the one that matters. Dropping a superseded run makes a verdict
  * reachable; dropping a CURRENT red run would manufacture a pass. So the reducer may only ever
  * drop a run it can prove something newer replaced, and a group it cannot order is kept whole.
- * Three of the five tests below exist solely to hold that line.
+ * Four of the seven tests below exist solely to hold that line — the whole second describe
+ * block. (It said "three of the five" until 2026-12-30, two tests after that stopped being
+ * true: a count in prose beside a list that grows is a claim that rots on its own.)
  */
 export {};
 
