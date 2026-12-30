@@ -26,7 +26,12 @@ type View =
   | { k: 'answer'; body: unknown; paid: boolean }
   | { k: 'offer'; o: Offered }
   | { k: 'declined' }
-  | { k: 'error'; msg: string };
+  // `spend` is the honest part. An error BEFORE approval cannot have spent anything. An error
+  // AFTER approval may have reached the provider with the response lost, so the answer is
+  // "unknown", never "nothing". Any non-answer after approval counts as unknown rather than
+  // matching the engine's refusal strings: a string that later changes would make this claim
+  // "nothing was spent" again, and that is the wrong direction to be wrong in.
+  | { k: 'error'; msg: string; spend: 'none' | 'unknown' };
 
 function secondsLeft(offer: Offer): number {
   return Math.max(0, Math.ceil((offer.expires_at - Date.now()) / 1000));
@@ -53,9 +58,9 @@ export default function AskPage() {
       const r = await askPaid({ prompt: q.trim(), tier_preference: 'auto' });
       if (r.kind === 'answered') setV({ k: 'answer', body: r.body, paid: false });
       else if (r.kind === 'offered') setV({ k: 'offer', o: r });
-      else setV({ k: 'error', msg: r.error });
+      else setV({ k: 'error', msg: r.error, spend: 'none' });
     } catch (e) {
-      setV({ k: 'error', msg: e instanceof Error ? e.message : String(e) });
+      setV({ k: 'error', msg: e instanceof Error ? e.message : String(e), spend: 'none' });
     }
   };
 
@@ -67,9 +72,9 @@ export default function AskPage() {
       const r = approved ? await o.approve() : await o.decline();
       if (r.kind === 'answered') setV({ k: 'answer', body: r.body, paid: approved });
       else if (r.kind === 'declined') setV({ k: 'declined' });
-      else setV({ k: 'error', msg: r.error });
+      else setV({ k: 'error', msg: r.error, spend: approved ? 'unknown' : 'none' });
     } catch (e) {
-      setV({ k: 'error', msg: e instanceof Error ? e.message : String(e) });
+      setV({ k: 'error', msg: e instanceof Error ? e.message : String(e), spend: approved ? 'unknown' : 'none' });
     }
   };
 
@@ -120,7 +125,7 @@ export default function AskPage() {
               <div>
                 <dt className="inline text-muted">Cost: </dt>
                 <dd className="inline text-foreground" data-testid="offer-max-usd">
-                  at most ${v.o.offer.max_usd.toFixed(2)}
+                  at most ${(Math.ceil(v.o.offer.max_usd * 100) / 100).toFixed(2)}
                 </dd>
               </div>
               <div>
@@ -180,7 +185,12 @@ export default function AskPage() {
 
         {v.k === 'error' && (
           <p className="mt-8 text-base text-foreground" data-testid="error">
-            Could not answer: {v.msg}. Nothing was spent.
+            Could not answer: {v.msg}.{' '}
+            <span data-testid="error-spend">
+              {v.spend === 'none'
+                ? 'Nothing was spent.'
+                : 'You had already approved, so we cannot tell whether the paid call went through. Check the provider before approving again.'}
+            </span>
           </p>
         )}
       </main>

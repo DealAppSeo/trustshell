@@ -65,6 +65,7 @@ const engine = createServer((req, res) => {
     res.setHeader('content-type', 'application/json');
     cors(res);
 
+    if (mode === 'die_before_offer') { req.socket.destroy(); return; }
     if (mode === 'free') { res.writeHead(200); res.end(JSON.stringify({ answer: 'free answer', provider: 'cerebras' })); return; }
 
     const decision = body?.paid_consent;
@@ -74,6 +75,14 @@ const engine = createServer((req, res) => {
     }
     if (decision.approved === false) { res.writeHead(403); res.end(JSON.stringify({ error: 'paid_declined' })); return; }
     if (decision.id !== OFFER.id) { res.writeHead(403); res.end(JSON.stringify({ error: 'paid_consent_invalid' })); return; }
+    if (mode === 'die_after_approve') {
+      // The approval was valid and accepted. The engine may well have called the provider;
+      // the socket dies before any answer comes back, so spend status is genuinely unknown.
+      // paidCalls is deliberately NOT incremented: the assertion is on what the PAGE says,
+      // not on a counter that would beg the question.
+      req.socket.destroy();
+      return;
+    }
     paidCalls += 1;
     res.writeHead(200); res.end(JSON.stringify({ answer: 'paid answer', provider: OFFER.provider, model: OFFER.model }));
   });
@@ -127,7 +136,7 @@ if (!pw) {
 const browser = await pw.chromium.launch();
 try {
   // ---- 1. free path spends nothing
-  mode = 'free';
+  mode = 'free'; seen.length = 0;
   let page = await browser.newPage();
   await page.goto(`${base}/ask`);
   await page.fill('[data-testid="ask-input"]', 'what is a repid');
@@ -137,6 +146,10 @@ try {
   t('free answer spends nothing', /Nothing was spent/.test(freeKind ?? ''), freeKind?.trim());
   t('no offer shown on a free answer', (await page.locator('[data-testid="offer"]').count()) === 0);
   t('free path made no paid call', paidCalls === 0, `paidCalls=${paidCalls}`);
+  // Codex, #819: the counter alone was near-vacuous here, since the mock's free branch
+  // cannot increment it. Counting requests makes the failure it guards reachable.
+  t('THE FREE PATH SENT THE ENGINE EXACTLY ONE REQUEST — a second would be an unasked redemption',
+    seen.length === 1, `requests=${seen.length}`);
   await page.close();
 
   // ---- 2. paid path shows the OFFER's terms
@@ -199,6 +212,38 @@ try {
   t('ONE APPROVAL PERMITTED EXACTLY ONE PAID CALL', paidCalls === 1, `paidCalls=${paidCalls}`);
   t('the offer is gone after approving, so it cannot be clicked twice',
     (await page.locator('[data-testid="offer-approve"]').count()) === 0);
+  await page.close();
+
+  // ---- 7. AN ERROR AFTER APPROVAL MUST NOT CLAIM NOTHING WAS SPENT
+  // Codex found this on #819: the error view said "Nothing was spent." on every path, including
+  // after the user had already approved. At that point the engine may have reached the provider
+  // and only the answer is lost, so the truthful report is "unknown" -- NOT_CHECKED, not a
+  // verified negative, and it is the one screen where that distinction is about money.
+  mode = 'die_after_approve'; seen.length = 0; paidCalls = 0;
+  page = await browser.newPage();
+  await page.goto(`${base}/ask`);
+  await page.fill('[data-testid="ask-input"]', 'price a rare thing');
+  await page.click('[data-testid="ask-send"]');
+  await page.waitForSelector('[data-testid="offer"]', { timeout: 15000 });
+  await page.click('[data-testid="offer-approve"]');
+  await page.waitForSelector('[data-testid="error"]', { timeout: 20000 });
+  const afterApprove = (await page.textContent('[data-testid="error-spend"]'))?.trim() ?? '';
+  t('AFTER APPROVAL A FAILURE DOES NOT CLAIM NOTHING WAS SPENT',
+    !/Nothing was spent/.test(afterApprove), afterApprove.slice(0, 80));
+  t('after approval a failure reports the spend as unknown',
+    /cannot tell whether the paid call went through/.test(afterApprove), afterApprove.slice(0, 80));
+  await page.close();
+
+  // ---- 8. and the same screen BEFORE approval still says nothing was spent, because that is true
+  mode = 'die_before_offer'; seen.length = 0;
+  page = await browser.newPage();
+  await page.goto(`${base}/ask`);
+  await page.fill('[data-testid="ask-input"]', 'what is a repid');
+  await page.click('[data-testid="ask-send"]');
+  await page.waitForSelector('[data-testid="error"]', { timeout: 20000 });
+  const beforeApprove = (await page.textContent('[data-testid="error-spend"]'))?.trim() ?? '';
+  t('before approval a failure DOES say nothing was spent, which is the true claim',
+    /Nothing was spent/.test(beforeApprove), beforeApprove.slice(0, 80));
   await page.close();
 } catch (e) {
   gaps.push(`threw: ${e?.message ?? e}`);
