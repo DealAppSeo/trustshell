@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 const MENU = [
   { href: '/what-is-trustshell', label: 'What is TrustShell' },
+  { href: '/how-it-works', label: 'How it works' },
   { href: '/privacy.html', label: 'How my data is used' },
   { href: '/get-pai', label: 'Get my PAI' },
   { href: '/professional', label: 'Talk to a human' },
