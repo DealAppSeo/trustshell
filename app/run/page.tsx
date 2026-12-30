@@ -19,17 +19,9 @@ export default function RunIndexPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 py-10 space-y-8">
       <div className="space-y-2">
-        <h2 className="text-3xl font-bold text-white">Run an agent</h2>
-        <p className="text-[#94a3b8] max-w-2xl leading-relaxed">
-          Send a prompt to one of the test agents you created here. The answer comes from a model the TrustShell
-          engine calls (with your own model key if you connected one), not from an agent you run elsewhere, and is then sent to a{' '}
-          <span className="text-white font-medium">HAL</span> hallucination check. A conversational answer is not a
-          verified deliverable, so do not expect it to raise <span className="text-white font-medium">RepID</span>.
-          A new agent&apos;s RepID is held off-chain and it has no on-chain identity. Pick an agent below, or{' '}
-          <Link href="/agents" className="text-amber-500 hover:underline">
-            create one
-          </Link>
-          .
+        <h1 className="text-3xl font-bold text-white">Run an agent</h1>
+        <p className="max-w-2xl text-lg leading-relaxed text-[#94a3b8]">
+          Pick a test agent you made here, send it a prompt, and see how the answer is checked.
         </p>
       </div>
 
@@ -39,11 +31,13 @@ export default function RunIndexPage() {
         </div>
       ) : agents.length === 0 ? (
         <div className="p-8 text-center text-[#94a3b8] border border-dashed border-[#334155] rounded-xl">
-          No agents yet.{' '}
-          <Link href="/agents" className="text-amber-500 hover:underline">
+          <p>No agents yet. Making one takes 30 seconds.</p>
+          <Link
+            href="/agents"
+            className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-amber-600 px-6 font-bold text-black hover:bg-amber-500"
+          >
             Create your first agent
-          </Link>{' '}
-          — takes 30 seconds.
+          </Link>
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-4">
@@ -61,6 +55,21 @@ export default function RunIndexPage() {
           ))}
         </div>
       )}
+
+      <div className="space-y-2 text-sm">
+        <h2 className="text-lg font-semibold text-white">What a run is</h2>
+        <p className="text-[#94a3b8] max-w-2xl leading-relaxed">
+          Send a prompt to one of the test agents you created here. The answer comes from a model the TrustShell
+          engine calls (with your own model key if you connected one), not from an agent you run elsewhere, and is then sent to a{' '}
+          <span className="text-white font-medium">HAL</span> hallucination check. A conversational answer is not a
+          verified deliverable, so do not expect it to raise <span className="text-white font-medium">RepID</span>.
+          A new agent&apos;s RepID is held off-chain and it has no on-chain identity. Pick an agent above, or{' '}
+          <Link href="/agents" className="text-amber-500 hover:underline">
+            create one
+          </Link>
+          .
+        </p>
+      </div>
     </div>
   );
 }

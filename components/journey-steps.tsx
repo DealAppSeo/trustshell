@@ -30,7 +30,7 @@ const STAGES: ReadonlyArray<{ id: JourneyStage; href: string; label: string; det
   { id: 'earn', href: '/leaderboard', label: 'Earn', detail: 'See the public board' },
 ];
 
-export function JourneySteps({ current }: { current?: JourneyStage }) {
+export function JourneySteps({ current, compact = false }: { current?: JourneyStage; compact?: boolean }) {
   // No `current` (e.g. the /demo map) renders the full arc with every stage a link and nothing
   // marked "you are here".
   //
@@ -42,10 +42,12 @@ export function JourneySteps({ current }: { current?: JourneyStage }) {
     <nav aria-label="Where you are in the journey" className="min-w-0">
       <p className="mb-2 text-xs font-mono uppercase tracking-widest text-muted">Where you are</p>
       {/* Three columns on a phone (two rows: the number and the step's name, the detail line from sm
-          up), six from sm. It was a sideways scroller below sm, and a scroller cuts the last cards off
+          up), six from sm. `compact` is one row of six on a phone too, for a page whose own first
+          question must be on the first screen (2026-12-28: on /pai the answer box started at 801px
+          of 844). It was a sideways scroller below sm, and a scroller cuts the last cards off
           at the screen edge (UX audit 2026-10-16, the same fix /agents had). A grid divides the width
           it is given, so the count never overflows the page sideways. */}
-      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <ol className={compact ? 'grid grid-cols-6 gap-1 sm:gap-2' : 'grid grid-cols-3 gap-2 sm:grid-cols-6'}>
         {STAGES.map((s, i) => {
           const isHere = s.id === current;
           const body = (
@@ -54,17 +56,17 @@ export function JourneySteps({ current }: { current?: JourneyStage }) {
                 className={`block text-xs font-mono ${isHere ? 'text-accent' : 'text-muted'}`}
               >
                 {i + 1}
-                {isHere ? ' · you are here' : ''}
+                {isHere && <span className={compact ? 'sr-only sm:not-sr-only' : undefined}> · you are here</span>}
               </span>
               <span
-                className={`mt-1 block text-sm font-medium ${isHere ? 'text-foreground' : 'text-muted'}`}
+                className={`block font-medium ${compact ? 'mt-0.5 text-xs sm:mt-1 sm:text-sm' : 'mt-1 text-sm'} ${isHere ? 'text-foreground' : 'text-muted'}`}
               >
                 {s.label}
               </span>
               <span className="mt-0.5 hidden text-xs leading-snug text-muted sm:block">{s.detail}</span>
             </>
           );
-          const shell = `block h-full rounded-lg border border-border border-l-2 bg-card/50 p-3 ${
+          const shell = `block h-full rounded-lg border border-border border-l-2 bg-card/50 ${compact ? 'px-1.5 py-1.5 sm:p-3' : 'p-3'} ${
             isHere ? 'border-l-accent' : 'border-l-border'
           }`;
           return (

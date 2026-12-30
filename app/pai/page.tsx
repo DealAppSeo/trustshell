@@ -454,7 +454,7 @@ export default function PaiPage() {
       </header>
 
       {/* The same "where you are" bar as /bind (2026-10-16): the PAI is step 1 of the agent path. */}
-      <JourneySteps current="create" />
+      <JourneySteps current="create" compact />
 
       {/*
         The banner stays above the fold because it changes what every subsequent action MEANS —
@@ -542,18 +542,6 @@ export default function PaiPage() {
       )}
 
       <form onSubmit={onSubmit} className="space-y-2">
-        {(phase === 'interview' || phase === 'registering') && (
-          <label className="block text-xs text-[#94a3b8]">
-            Name your agent (optional)
-            <input
-              value={paiName}
-              onChange={(e) => setPaiName(e.target.value)}
-              maxLength={40}
-              placeholder="My PAI"
-              className="mt-1 block w-full rounded-xl border border-[#334155] bg-[#0a0f1a] px-4 py-2 text-sm text-white"
-            />
-          </label>
-        )}
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -564,6 +552,18 @@ export default function PaiPage() {
           className="w-full resize-none rounded-xl border border-[#334155] bg-[#0a0f1a] p-4 text-white"
         />
         {q && <p className="text-xs text-[#94a3b8]">{q.hint}</p>}
+        {(phase === 'interview' || phase === 'registering') && (
+          <label className="block text-xs text-[#94a3b8]">
+            Name your agent (optional)
+            <input
+              value={paiName}
+              onChange={(e) => setPaiName(e.target.value)}
+              maxLength={40}
+              placeholder="My PAI"
+              className="mt-1 block w-full rounded-xl border border-[#334155] bg-[#0a0f1a] px-4 min-h-11 text-base text-white"
+            />
+          </label>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
@@ -583,7 +583,7 @@ export default function PaiPage() {
           <button
             type="submit"
             disabled={busy || phase === 'registering'}
-            className="rounded-xl bg-amber-600 px-6 py-2.5 text-sm font-bold text-black hover:bg-amber-500 disabled:opacity-50"
+            className="rounded-xl bg-amber-600 min-h-11 px-6 py-2.5 text-sm font-bold text-black hover:bg-amber-500 disabled:opacity-50"
           >
             {phase === 'registering' ? 'Registering…' : busy ? 'Running…' : 'Send'}
           </button>
