@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 const LIB = 'lib/memory-choice.ts';
-const PAGE = 'app/memory/page.tsx';
+const PAGE = 'components/memory-choice-panel.tsx';
 
 // Each mutation names its own file. This was one hardcoded TARGET until
 // 2026-12-30, so every mutation hit the library and NONE could reach the page

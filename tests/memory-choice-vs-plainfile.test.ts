@@ -163,7 +163,7 @@ describe('TrustShell export vs a hand-written Markdown file', () => {
  * outside mutate() is the bug, whichever handler does it next.
  */
 describe('preview cannot go stale', () => {
-  const page = readFileSync(join(process.cwd(), 'app/memory/page.tsx'), 'utf8');
+  const page = readFileSync(join(process.cwd(), 'components/memory-choice-panel.tsx'), 'utf8');
 
   it('routes every session mutation through mutate()', () => {
     const lines = page.split('\n');
@@ -185,6 +185,16 @@ describe('preview cannot go stale', () => {
     const fn = body.slice(0, body.indexOf('};') + 2);
     expect(fn).toMatch(/setTick/);
     expect(fn).toMatch(/setConfirmed\(false\)/);
+  });
+
+  it('renders nothing at all when the flag is off, so mounting it on a live page is inert', () => {
+    // The standalone page could afford to explain itself when off. A panel inside live product
+    // cannot: a dead section is noise on a page a person is actually using. The early return also
+    // has to sit AFTER every hook, or the hook order changes between renders.
+    expect(page).toMatch(/if \(!enabled\) return null;/);
+    const gate = page.indexOf('if (!enabled) return null;');
+    const lastHook = Math.max(page.lastIndexOf('useState('), page.lastIndexOf('useMemo('));
+    expect(lastHook).toBeLessThan(gate);
   });
 
   it('keeps tick in the preview memo dependencies', () => {

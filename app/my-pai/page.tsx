@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+
+import MemoryChoicePanel from '../../components/memory-choice-panel';
 import { useEffect, useRef, useState } from 'react';
 import { BTN_MAIN, BTN_QUIET, FIELD, OnboardingBar } from '@/components/onboarding-bar';
 import { CrisisPause } from '@/components/pai/crisis-pause';
@@ -545,6 +547,10 @@ export default function MyPaiPage() {
               <p className="mt-1 text-xs text-muted">{pass.a ? 'With a passphrase, the file is encrypted here before you download it. If you lose the passphrase, nobody can open the file, and that includes us.' : `Without a passphrase: ${PAI_EXPORT_WARNING}`}</p>
               <p className="mt-1 text-xs text-muted">Delete everything clears what TrustShell saved in this browser, including saved model keys, other agents and your sign-in. The public ID stays on the engine with its score; it holds no name or answer of yours, and nothing here can remove it yet.</p>
             </details>
+
+            {/* Section 2.8 phase 2 surface. Renders NOTHING unless NEXT_PUBLIC_MEMORY_CHOICE is
+                "on", so this line changes nothing in production until Sean turns it on. */}
+            <MemoryChoicePanel />
 
             <div className="space-y-3">
               <button type="button" className={BTN_QUIET} data-testid="share" onClick={() => void share()}>Send this to someone you thought of</button>

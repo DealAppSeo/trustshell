@@ -124,16 +124,43 @@ describe('memory choice, phase 1', () => {
     expect(PROVIDER_POLICIES).toEqual({});
   });
 
-  it('has no network or storage call in its source, and no page imports it', () => {
+  /**
+   * The import half of this was `toEqual([])` -- NOTHING may import the module -- which is what
+   * phase 1 means in docs/MEMORY_AND_DATA_CHOICES.md section 2.8: "default OFF, no UI link
+   * anywhere", library and tests only.
+   *
+   * Sean moved the surface into phase 2 on 2026-12-30, which section 2.8 puts on `/my-pai` and
+   * `/pai`. So the absolute is now an ALLOWLIST of exactly what section 2.8 names, not a deleted
+   * assertion: the module still may not leak into an arbitrary page, which is the part worth
+   * guarding. Mounting it on `/pai` as well is one more entry here, and that edit is the point --
+   * a section 2.8 surface change should be visible in a diff, not silent.
+   *
+   * Exact equality, deliberately. A subset check ("every importer is allowed") passes vacuously
+   * when the list is empty, which is the failure mode this whole file exists to catch.
+   */
+  it('has no network or storage call in its source, and only the section 2.8 surfaces import it', () => {
     for (const file of ['lib/memory-choice.ts', 'lib/provider-policies.ts']) {
       const code = readFileSync(join(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
       expect(code).not.toMatch(/\bfetch\b|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB|node:fs|<script/);
     }
+    // `git ls-files` lists TRACKED files only, so a brand-new untracked file importing the module
+    // is invisible here and this passes. It misled one cycle on 2026-12-30. CI commits everything,
+    // so the gap is local feedback rather than a hole in the gate -- but `git add` before trusting
+    // a green run on a new file.
     const { execFileSync } = require('node:child_process');
     const importers = execFileSync('git', ['ls-files', 'app', 'components', 'lib', 'src'], { cwd: ROOT, encoding: 'utf8' })
       .split('\n')
       .filter((f: string) => /\.tsx?$/.test(f) && f !== 'lib/memory-choice.ts')
-      .filter((f: string) => /['"][^'"]*memory-choice['"]/.test(readFileSync(join(ROOT, f), 'utf8')));
-    expect(importers).toEqual([]);
+      // Both the module AND the panel, because section 2.8 constrains the SURFACE, not the import
+      // graph. The original regex ended at `memory-choice['"]`, so a page importing
+      // `memory-choice-panel` did not match and the panel could have been mounted on any number of
+      // pages unseen -- a guard blind to exactly the mistake that produced this move.
+      .filter((f: string) => /['"][^'"]*memory-choice(-panel)?['"]/.test(readFileSync(join(ROOT, f), 'utf8')));
+    // app/my-pai/page.tsx: the section 2.8 phase-2 surface, mounting the panel behind the flag.
+    // components/memory-choice-panel.tsx: the panel itself.
+    expect(importers.sort()).toEqual([
+      'app/my-pai/page.tsx',
+      'components/memory-choice-panel.tsx',
+    ]);
   });
 });
