@@ -280,10 +280,28 @@ describe('SMOKE — presentProof() live postcard proof shape', () => {
     async () => {
       if (!backendReachable) throw new Error('backend unreachable — see SMOKE failure');
 
-      // The live proof endpoint keys on the agent UUID, not the friendly name (the friendly name
-      // yields a 500 "invalid input syntax for type uuid"). getRepID()/verify() don't expose the
-      // UUID, so resolve it from the public repid read, then present the proof through the SDK.
-      const raw = await fetch(`${API_URL}/api/v1/repid/${encodeURIComponent(KNOWN_AGENT)}`);
+      // The agent UUID is the id a proof is BOUND to (Strix on trustshell #437: the popup showed
+      // "verified" for any internally-consistent proof without checking it belonged to the agent
+      // that was asked about). getRepID()/verify() don't expose it, so resolve it from the public
+      // repid read and present the proof against that id.
+      //
+      // `?with=id` IS REQUIRED and is not a workaround. The engine makes agent_id OPT-IN on this
+      // route and the default body has NEVER carried it — repid-engine #1599 added it behind the
+      // flag, and `git log -S"agent_id: resolvedId" -- src/routes/repid.ts` returns that single
+      // commit. So this was never a regression: the block asked for the default body and read
+      // `rawData.agent_id`, which was always `undefined`.
+      // [MEASURED 2026-12-30 against repid-engine-production:
+      //    GET /api/v1/repid/sophia         -> {"score":1648,"tier":"ESTABLISHED",…}  no agent_id
+      //    GET /api/v1/repid/sophia?with=id -> that body + "agent_id":"f3ef0bf8-…"           ]
+      //
+      // The comment here used to claim the friendly name "yields a 500 invalid input syntax for
+      // type uuid". That is STALE — the engine now routes all four /repid siblings through the
+      // shared resolveAgentUuid(), and GET /repid/sophia/proof answers 200 with a real proof
+      // [MEASURED 2026-12-30]. The UUID hop stays because the binding id is the point of this
+      // assertion, not because the friendly name is broken.
+      const raw = await fetch(
+        `${API_URL}/api/v1/repid/${encodeURIComponent(KNOWN_AGENT)}?with=id`,
+      );
       const rawData: any = await raw.json();
       const uuid: string = rawData.agent_id;
       expect(typeof uuid).toBe('string');
@@ -307,10 +325,22 @@ describe('SMOKE — presentProof() live postcard proof shape', () => {
     LIVE_TIMEOUT_MS,
   );
 
+  // The experimental tiers are `letter` and `package`. `envelope` is PRODUCTION-REAL: the SDK
+  // guard reads `tier !== 'postcard' && tier !== 'envelope' && !allowExperimentalTiers`, and
+  // tests/proof-class.test.ts:100 asserts that the very same `{ tier: 'envelope' }` call
+  // RESOLVES. This block asserted it REJECTS, so two tests in this repo made opposite claims
+  // about one call — and the wrong one was the e2e test, the only one CI does not run.
+  // [MEASURED 2026-12-30: presentProof('sophia', { tier: 'envelope' }) resolved against
+  //  repid-engine-production with tier "envelope" and real plonky3_range_check bytes.]
+  // Pointing it at `letter` exercises the guard that actually exists, rather than deleting it.
   it('rejects an experimental tier without the opt-in flag (contract guard)', async () => {
-    await expect(shell.presentProof(KNOWN_AGENT, { tier: 'envelope' })).rejects.toThrow(
+    await expect(shell.presentProof(KNOWN_AGENT, { tier: 'letter' })).rejects.toThrow(
       TrustShellError,
     );
+    // 501 pins that the GUARD refused it, so a network or lookup failure cannot pass as one.
+    await expect(shell.presentProof(KNOWN_AGENT, { tier: 'letter' })).rejects.toMatchObject({
+      status: 501,
+    });
   });
 });
 
