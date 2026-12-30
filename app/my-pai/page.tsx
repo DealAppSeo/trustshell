@@ -407,7 +407,7 @@ export default function MyPaiPage() {
               </div>
               <input aria-label="Or write your own rule" maxLength={MAX_JOB} value={ownNever} onChange={(e) => setOwnNever(e.target.value)} className={`${FIELD} mt-2`} placeholder="Or write your own" />
             </fieldset>
-            <p className="text-sm text-muted">Pressing the button sends the outcome, what counts as progress and your choices above to our engine and one outside AI model.</p>
+            <p className="text-sm text-muted">Show my next step sends the outcome, what counts as progress and your choices above to our engine and one outside AI model. Save these without sending anything keeps them in this browser.</p>
             <button type="submit" className={BTN_MAIN} disabled={busy || !chosen()}>{busy ? 'Writing your next step…' : 'Show my next step'}</button>
             <button type="submit" id="save-only" className="mr-4 min-h-11 text-sm text-muted underline" disabled={busy || !chosen()}>Save these without sending anything</button>
             <button type="button" className="min-h-11 text-sm text-muted underline" onClick={() => setPhase('home')}>Skip this for now</button>

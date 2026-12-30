@@ -11,6 +11,7 @@ import { emptyProfile, type PaiProfile } from '../lib/pai-profile';
 
 const ROOT = join(__dirname, '..');
 const page = readFileSync(join(ROOT, 'app/how-it-works/page.tsx'), 'utf8').replace(/\r/g, '');
+const myPai = readFileSync(join(ROOT, 'app/my-pai/page.tsx'), 'utf8').replace(/\r/g, '');
 const block = (want: string) => { const i = page.indexOf(want); expect(i).toBeGreaterThan(0); return page.slice(i, page.indexOf('want:', i) > 0 ? page.indexOf('want:', i) : undefined); };
 
 describe('/how-it-works', () => {
@@ -66,5 +67,40 @@ describe('the next step a PAI suggests', () => {
     const n = nextThing(p({ talk, outcome: 'Plan my week', created: ago(30), checkins: check(1, ' start earlier ') }), now);
     expect([n.kind, n.job]).toEqual(['ask', 'start earlier']);
     expect(n.why).toContain('"start earlier"');
+  });
+});
+
+/**
+ * THE SEND WARNING MUST NAME THE BUTTON THAT SENDS.
+ *
+ * It read "Pressing the button sends ... to our engine and one outside AI model" while sitting
+ * above TWO submit buttons, and the second of them, "Save these without sending anything",
+ * returns before run() -- the handler's own comment says "kept here, sent nowhere". So the page
+ * told people that saving sends their words to an outside model, on the one surface whose promise
+ * is that their words stay theirs unless they say otherwise. The code was honest; the sentence
+ * above it was not, and it contradicted the very button it sat on.
+ *
+ * It erred toward over-warning, which is the safer direction and is why nothing leaked and no
+ * reviewer caught it as a vulnerability. It still misled, and it advertised the save-without-
+ * sending button as doing the thing it exists to avoid. [Grok review of 11bfd67, medium]
+ */
+describe('/my-pai tells the truth about what leaves the browser', () => {
+  it('names the button that sends, not "the button"', () => {
+    expect(myPai).not.toContain('Pressing the button sends');
+    expect(myPai).toContain('Show my next step sends the outcome');
+  });
+
+  it('says the save-only button keeps the words in the browser', () => {
+    expect(myPai).toContain('Save these without sending anything keeps them in this browser');
+  });
+
+  it('still has both submit buttons the sentence describes', () => {
+    // The label is conditional on `busy`, so it never appears as >Show my next step< in the source.
+    expect(myPai).toContain("'Show my next step'}</button>");
+    expect(myPai).toContain('id="save-only"');
+  });
+
+  it('the save-only path still returns before any send', () => {
+    expect(myPai).toMatch(/submitter\?\.id === 'save-only'[\s\S]{0,60}return;/);
   });
 });
