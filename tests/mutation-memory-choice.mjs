@@ -14,10 +14,24 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
-const TARGET = 'lib/memory-choice.ts';
+const LIB = 'lib/memory-choice.ts';
+const PAGE = 'app/memory/page.tsx';
+
+// Each mutation names its own file. This was one hardcoded TARGET until
+// 2026-12-30, so every mutation hit the library and NONE could reach the page
+// -- and the bug a reviewer then found (a stale preview, in the page) was in
+// the one file this harness structurally could not test. A negative control
+// that can only aim at one file reports a number about that file, not about
+// the feature.
 const SPEC = 'tests/memory-choice-vs-plainfile.test.ts';
 
 const MUTATIONS = [
+  {
+    file: PAGE,
+    name: 'toggle() stops bumping tick — the confirmed preview can differ from the file',
+    from: '    mutate(() => session.setSwitch(k, next));',
+    to: '    session.setSwitch(k, next);\n    setConfirmed(false);',
+  },
   {
     name: 'switches default ON — opt-out instead of opt-in',
     from: "{ input: false, query: false, answer: false, output: false }",
@@ -46,11 +60,13 @@ const MUTATIONS = [
 ];
 
 const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
-const original = readFileSync(TARGET, 'utf8');
-const originalSha = sha(original);
+const pristine = new Map([[LIB, readFileSync(LIB, 'utf8')], [PAGE, readFileSync(PAGE, 'utf8')]]);
 const fails = [];
 
 for (const m of MUTATIONS) {
+  const TARGET = m.file ?? LIB;
+  const original = pristine.get(TARGET);
+  const originalSha = sha(original);
   const occurrences = original.split(m.from).length - 1;
   if (occurrences !== 1) {
     fails.push(`${m.name}: anchor matched ${occurrences} times — the mutation could not be applied`);
@@ -79,9 +95,11 @@ for (const m of MUTATIONS) {
   if (!restored) fails.push(`${m.name}: ${TARGET} was NOT restored — the working tree is dirty`);
 }
 
-if (sha(readFileSync(TARGET, 'utf8')) !== originalSha) {
-  console.error(`FAILED: ${TARGET} does not match its original content.`);
-  process.exit(1);
+for (const [f, text] of pristine) {
+  if (sha(readFileSync(f, 'utf8')) !== sha(text)) {
+    console.error(`FAILED: ${f} does not match its original content.`);
+    process.exit(1);
+  }
 }
 if (fails.length) {
   console.error(`FAILED: ${fails.length} mutation(s) not caught:`);

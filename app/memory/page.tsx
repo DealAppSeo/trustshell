@@ -71,19 +71,36 @@ export default function MemoryPage() {
     );
   }
 
+  // EVERY mutation of `session` must bump `tick`, and must clear the tick-box.
+  // `session` is a stable object, so React cannot see inside it: the memoised
+  // preview recomputes only when `tick` changes. Miss it once and the preview
+  // shows the old set while download() returns the new one, so the saved file
+  // disagrees with the preview the person confirmed -- the one thing this page
+  // exists to prevent.
+  //
+  // Found 2026-12-30 by a reviewer, in toggle(): it called setSwitch and
+  // cleared the tick-box but never bumped `tick`. Switching a kind ON left its
+  // entries out of the preview and IN the file. Two of the three mutation sites
+  // had remembered; one had not. Funnelling every mutation through here is why
+  // the next handler cannot forget -- a call site that must remember a second
+  // step is a defect waiting for its turn.
+  const mutate = <T,>(fn: () => T): T => {
+    const out = fn();
+    setConfirmed(false);
+    setTick((n) => n + 1);
+    return out;
+  };
+
   const toggle = (k: MemoryKind) => {
     const next = !on[k];
     setOn({ ...on, [k]: next });
-    session.setSwitch(k, next);
-    setConfirmed(false);
+    mutate(() => session.setSwitch(k, next));
   };
 
   const keep = () => {
-    const r = session.add({ kind, text });
+    const r = mutate(() => session.add({ kind, text }));
     setNote(WHY[r]);
     if (r === 'kept') setText('');
-    setConfirmed(false);
-    setTick((n) => n + 1);
   };
 
   const save = () => {
@@ -203,7 +220,7 @@ export default function MemoryPage() {
           </button>
           <button
             className="rounded border border-border px-4 py-2 text-base text-foreground"
-            onClick={() => { session.forget(); setConfirmed(false); setTick((n) => n + 1); }}
+            onClick={() => mutate(() => session.forget())}
             data-testid="forget"
           >
             Forget everything

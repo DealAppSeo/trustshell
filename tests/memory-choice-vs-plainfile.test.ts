@@ -13,6 +13,9 @@
  *
  * Synthetic data only. No production values.
  */
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { createMemorySession } from '../lib/memory-choice';
 
 // One body of context, used for both sides of the comparison.
@@ -139,5 +142,52 @@ describe('TrustShell export vs a hand-written Markdown file', () => {
     s.setSwitch('input', true);
     s.add(CONTEXT[0]!);
     expect(s.list().every((r) => r.sink === 'file')).toBe(true);
+  });
+});
+
+/**
+ * The preview the person confirms must be the file they get.
+ *
+ * Found 2026-12-30 by Strix, which named it and then ruled it out as a
+ * SECURITY finding -- correctly, since the page is client-only with no second
+ * party. It is still a correctness bug, and it breaks the one acceptance
+ * criterion this page was built for: an exact preview and explicit
+ * confirmation before export.
+ *
+ * The mechanism: `session` is a stable object, so React cannot see inside it.
+ * `preview` is memoised on [session, format, tick], so a mutation that does
+ * not bump `tick` leaves the preview showing the previous set while
+ * download() returns the current one. toggle() did exactly that.
+ *
+ * This asserts the INVARIANT rather than the instance: a mutation reached
+ * outside mutate() is the bug, whichever handler does it next.
+ */
+describe('preview cannot go stale', () => {
+  const page = readFileSync(join(process.cwd(), 'app/memory/page.tsx'), 'utf8');
+
+  it('routes every session mutation through mutate()', () => {
+    const lines = page.split('\n');
+    const offenders = lines
+      .map((line, i) => ({ line, n: i + 1 }))
+      .filter(({ line }) => /session\.(setSwitch|add|drop|forget)\s*\(/.test(line))
+      .filter(({ line }) => !/mutate\s*\(/.test(line));
+
+    // A mutation site is only safe if mutate() wraps it; counting them also
+    // catches the case where someone deletes every call and the filter passes
+    // vacuously.
+    const total = lines.filter((l) => /session\.(setSwitch|add|drop|forget)\s*\(/.test(l)).length;
+    expect(total).toBeGreaterThanOrEqual(3);
+    expect(offenders.map((o) => `${o.n}: ${o.line.trim()}`)).toEqual([]);
+  });
+
+  it('has mutate() bump the memo key and clear the confirmation', () => {
+    const body = page.slice(page.indexOf('const mutate ='));
+    const fn = body.slice(0, body.indexOf('};') + 2);
+    expect(fn).toMatch(/setTick/);
+    expect(fn).toMatch(/setConfirmed\(false\)/);
+  });
+
+  it('keeps tick in the preview memo dependencies', () => {
+    expect(page).toMatch(/session\.preview\(format\)[\s\S]{0,40}\[session, format, tick\]/);
   });
 });
