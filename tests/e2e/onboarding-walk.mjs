@@ -184,9 +184,10 @@ try {
   check('tour: five different screens', new Set(heroes).size === 5, heroes.join(' | '));
   check('tour: the last screen has one button, no "Tell me more"', (await page.getByTestId('tell-me-more').count()) === 0);
   check('tour: the last screen still fits 375 px', await noSideScroll());
-  await page.goBack();
+  // The browser's own Back leaves the tour in one press since #816; backnav-walk.mjs holds that.
+  await page.getByTestId('tour-back').click();
   await page.waitForTimeout(200);
-  check('tour: the browser Back button goes to the screen before, untouched', (await page.locator('h1').innerText()) === heroes[3], await page.locator('h1').innerText());
+  check('tour: the Back control on the page goes to the screen before, untouched', (await page.locator('h1').innerText()) === heroes[3], await page.locator('h1').innerText());
   await page.getByTestId('not-for-me').click();
   check('leaving: the one-tap card opens and does not cover the page', await page.getByTestId('leaving-card').isVisible() && await page.getByTestId('get-pai').isVisible());
   await page.getByRole('button', { name: 'It might cost too much' }).click();
