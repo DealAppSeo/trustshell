@@ -37,6 +37,11 @@ function secondsLeft(offer: Offer): number {
   return Math.max(0, Math.ceil((offer.expires_at - Date.now()) / 1000));
 }
 
+function answerText(body: unknown): string | null {
+  const a = (body as { answer?: unknown } | null)?.answer;
+  return typeof a === 'string' && a.trim() ? a : null;
+}
+
 export default function AskPage() {
   const [q, setQ] = useState('');
   const [v, setV] = useState<View>({ k: 'idle' });
@@ -83,13 +88,19 @@ export default function AskPage() {
       <main className="mx-auto w-[min(640px,89%)] pb-10 pt-8 sm:pt-12" data-testid="ask-page">
         <h1 className="text-2xl font-medium text-foreground sm:text-3xl">Ask one question</h1>
         <p className="mt-3 text-base text-muted">
-          Free models answer first. If none can, you will be shown exactly what a paid answer
-          would cost before anything is spent.
+          Free models answer first. If none can, you will be shown the most a paid answer
+          could cost before anything is spent.
         </p>
 
         <textarea
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            // An offer is for the question that was sent. Editing the box closes it, so nobody
+            // approves a payment while looking at a different question.
+            if (v.k === 'offer') setV({ k: 'idle' });
+          }}
+          disabled={v.k === 'asking'}
           rows={4}
           data-testid="ask-input"
           aria-label="Your question"
@@ -177,9 +188,17 @@ export default function AskPage() {
             <p className="text-base text-muted" data-testid="answer-kind">
               {v.paid ? 'Answered with the paid provider you approved.' : 'Answered by a free model. Nothing was spent.'}
             </p>
-            <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded border border-border p-3 text-sm text-foreground">
-              {JSON.stringify(v.body, null, 2)}
-            </pre>
+            <p className="mt-3 whitespace-pre-wrap break-words text-base text-foreground" data-testid="answer-text">
+              {answerText(v.body) ?? 'The reply came back without an answer in it.'}
+            </p>
+            <details className="mt-4">
+              <summary className="min-h-11 cursor-pointer py-2 text-base text-muted hover:text-accent">
+                Show the technical details
+              </summary>
+              <pre className="mt-2 overflow-x-auto whitespace-pre-wrap rounded border border-border p-3 text-sm text-foreground">
+                {JSON.stringify(v.body, null, 2)}
+              </pre>
+            </details>
           </section>
         )}
 

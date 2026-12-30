@@ -144,6 +144,8 @@ try {
   await page.waitForSelector('[data-testid="answer"]', { timeout: 15000 });
   const freeKind = await page.textContent('[data-testid="answer-kind"]');
   t('free answer spends nothing', /Nothing was spent/.test(freeKind ?? ''), freeKind?.trim());
+  t('the answer reads as text, not raw JSON',
+    (await page.textContent('[data-testid="answer-text"]'))?.trim() === 'free answer');
   t('no offer shown on a free answer', (await page.locator('[data-testid="offer"]').count()) === 0);
   t('free path made no paid call', paidCalls === 0, `paidCalls=${paidCalls}`);
   // Codex, #819: the counter alone was near-vacuous here, since the mock's free branch
@@ -196,6 +198,18 @@ try {
     t('consent_session is a shape the engine accepts',
       /^[a-f0-9]{32,128}$/.test(String(asked[0].body?.consent_session ?? '')));
   }
+  await page.close();
+
+  // ---- 5b. editing the question closes its offer, so nobody approves a question they are not looking at
+  seen.length = 0; paidCalls = 0;
+  page = await browser.newPage();
+  await page.goto(`${base}/ask`);
+  await page.fill('[data-testid="ask-input"]', 'price a rare thing');
+  await page.click('[data-testid="ask-send"]');
+  await page.waitForSelector('[data-testid="offer"]', { timeout: 15000 });
+  await page.fill('[data-testid="ask-input"]', 'a different question');
+  t('editing the question closes the offer', (await page.locator('[data-testid="offer"]').count()) === 0);
+  t('and sends nothing', seen.length === 1 && paidCalls === 0, `requests=${seen.length} paidCalls=${paidCalls}`);
   await page.close();
 
   // ---- 6. approve permits exactly one paid call
