@@ -18,7 +18,7 @@
  * than rebuilt.
  */
 import { useEffect, useState } from 'react';
-import { askPaid, type Offer, type Offered } from '../../lib/paid-consent';
+import { askPaid, ceilingUsd, type Offer, type Offered } from '../../lib/paid-consent';
 
 type View =
   | { k: 'idle' }
@@ -125,7 +125,7 @@ export default function AskPage() {
               <div>
                 <dt className="inline text-muted">Cost: </dt>
                 <dd className="inline text-foreground" data-testid="offer-max-usd">
-                  at most ${(Math.ceil(v.o.offer.max_usd * 100) / 100).toFixed(2)}
+                  at most ${ceilingUsd(v.o.offer.max_usd)}
                 </dd>
               </div>
               <div>

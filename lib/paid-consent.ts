@@ -32,6 +32,27 @@
 import { ENGINE_URL, tokenHeader } from './agent-gate';
 
 /** The engine's offer, exactly as it serves it. max_usd is a bound at our rate card, not a quote. */
+/**
+ * What to print for an offer's ceiling, in dollars.
+ *
+ * Two rules, in this order:
+ *   1. NEVER display less than max_usd. The screen says "at most", so understating the ceiling
+ *      misstates the user's exposure. toFixed(2) rounds DOWN and fails this: 0.015 -> "0.01".
+ *   2. Be exact on a whole cent. Math.ceil alone fails this, because 0.07 * 100 is
+ *      7.000000000000001 in IEEE 754, so a 7c ceiling printed as $0.08. It is value-dependent --
+ *      0.29 * 100 is 28.999999999999996 and ceils correctly -- which is the worst kind of wrong.
+ *
+ * So: snap to the nearest cent when the value already IS one (within float slop), else round up.
+ * Found by Codex on #819, which asked for the exact-cent and floating-point cases specifically.
+ */
+export function ceilingUsd(maxUsd: number): string {
+  if (!Number.isFinite(maxUsd) || maxUsd < 0) return '0.00';
+  const cents = maxUsd * 100;
+  const nearest = Math.round(cents);
+  const useCents = Math.abs(cents - nearest) < 1e-9 ? nearest : Math.ceil(cents);
+  return (useCents / 100).toFixed(2);
+}
+
 export type Offer = {
   id: string;
   provider: string;
