@@ -440,8 +440,43 @@ function render(results, { sha, repoUrl } = {}) {
  * file exists to prevent, and fixing one instance of it by introducing another would be a poor
  * trade. So this can only ever drop a run that something newer of the same name replaced.
  *
- * It also matches what GitHub's own merge gate reads (the latest run per name), so it removes
- * no block that GitHub itself would have honoured.
+ * IT IS NOT EQUIVALENT TO GITHUB'S MERGE GATE, and this comment used to say it was: "It also
+ * matches what GitHub's own merge gate reads (the latest run per name), so it removes no block
+ * that GitHub itself would have honoured." The premise has support. The conclusion does not
+ * follow from it, and the only evidence for either is secondhand.
+ *
+ * WHAT IS SUPPORTED [MEASURED 2026-12-30, reading desktop/desktop @ `development`, which moves:
+ * `app/src/lib/ci-checks/ci-checks.ts`]. The comment above `getLatestCheckRunsById` says: "In
+ * some cases there may be multiple check runs reported for a reference. In that case GitHub.com
+ * will pick only the latest run for each check name to present in the PR merge footer and only
+ * the latest run counts towards the mergeability of a PR." That is the strongest support
+ * available here for latest-per-name — and it is a comment in a third-party client, not
+ * GitHub's own account of its gate.
+ *
+ * WHY IT SETTLES NOTHING ABOUT ORDERING [MEASURED 2026-12-30, same read]. That comment continues
+ * "We use the check suite id as a proxy for determining what's the 'latest' of two check runs
+ * with the same name", and the code does not do it. The map key is `checkRun.id +
+ * (pull_requests.length > 0 ? 'isPullRequestCheckRun' : 'isPushCheckRun')`; a run id is unique,
+ * so the key never collides, the `check_suite.id` comparison beside it is unreachable, and the
+ * function hands back every run it was given. A comment its own implementation contradicts
+ * cannot establish how GitHub orders "latest".
+ *
+ * SO THIS REDUCER ONLY APPROXIMATES. It orders by `started_at` then `id` across the REST
+ * check-runs list for the commit. Nothing read here shows that picks the run the gate picks, so
+ * the old claim is withdrawn rather than reworded.
+ *
+ * STILL NOT CHECKED, and the next thing to read before anyone strengthens this back up: whether
+ * a check run created with `GITHUB_TOKEN` can be attached to an Actions check suite other than
+ * the one for the workflow run that created it and still be listed for the commit by this REST
+ * endpoint. If it can, this list is further from the gate than the paragraph above allows.
+ * docs.github.com did not resolve from the session that wrote this line, so the question is open
+ * in both directions — measure it, do not assume either answer.
+ *
+ * BEHAVIOUR DELIBERATELY UNCHANGED. Ordering by `check_suite.id` was considered and rejected: it
+ * would chase the very comment the measurement above weakens, and it is a behaviour change to
+ * the one reducer here that can turn a red verdict green. The timid rule stated above is what
+ * keeps that safe, and four of the seven assertions in `tests/receipts-latest-run.test.ts` exist
+ * to hold it.
  */
 function latestByName(runs) {
   const groups = new Map();
