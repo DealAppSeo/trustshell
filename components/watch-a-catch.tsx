@@ -54,7 +54,7 @@ export function WatchACatch() {
         <details className="min-w-0 basis-full text-sm text-slate-300">
           <summary className="cursor-pointer text-slate-400 underline underline-offset-4">See the whole recorded output</summary>
           <p className="mt-2 text-xs text-slate-400">
-            Recorded with @hyperdag/trustshell 1.9.3. Observed {CATCH.observed}. This page shows the recording and sends nothing.
+            Recorded with @hyperdag/trustshell 1.9.3. Observed {CATCH.observed}. This is a recording: it runs nothing and asks no AI.
           </p>
           {/* Focusable: a box that scrolls must be reachable by keyboard (axe scrollable-region-focusable). */}
           <pre data-testid="catch-record" tabIndex={0} aria-label="The whole recorded output" className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-[#0d1117] p-3 font-mono text-xs leading-relaxed text-[#c9d1d9] [overflow-wrap:anywhere]">

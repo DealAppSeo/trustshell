@@ -115,7 +115,7 @@ export default function ThreeCasesPage() {
             The tasks, the AI&apos;s answers, the answer keys and what each of the three panel members said are made-up
             fixtures typed into that script. The panel code&apos;s extra steps (looking things up, asking a further model,
             reading settings from a database, falling back to a local model) are turned off in the demo, so the opinion comes
-            from the three fixture answers alone. This page replays that saved output. It runs nothing and sends nothing.
+            from the three fixture answers alone. This page replays that saved output. It runs nothing and asks no AI.
           </p>
         </section>
 

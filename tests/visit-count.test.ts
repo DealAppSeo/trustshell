@@ -22,4 +22,7 @@ it('the privacy page says visits are counted and who hears about a confirmed sig
   expect(page).toContain('id="visits"');
   expect(page).toContain('Vercel Web Analytics');
   expect(page).toMatch(/Sean, who runs TrustShell, gets an email with your address/);
+  // A page that is counted may not also say it sends nothing, or only one thing, when it opens.
+  expect(page).not.toMatch(/\. The one thing it can send when it opens/);
+  expect(page).not.toMatch(/\(\/about-me\) sends nothing until/);
 });

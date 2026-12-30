@@ -71,7 +71,7 @@ describe('/about-me', () => {
     expect(src).toMatch(/onClick=\{\(\) => void send\(\)\}/);
     expect(src).toMatch(/sends your answers off this computer/);
     const page = readFileSync(join(__dirname, '..', 'app/about-me/page.tsx'), 'utf8');
-    expect(page).toMatch(/Nothing is sent anywhere unless you press/);
+    expect(page).toMatch(/Nothing you typed is sent anywhere unless you press/);
   });
 
   // The button and the privacy page must say the same thing: the engine does not keep the text.

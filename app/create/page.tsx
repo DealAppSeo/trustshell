@@ -127,7 +127,7 @@ export default function CreatePaiPage() {
         no key of yours is held; the one it returns is yours to keep.
       </p>
       <p className="mt-2 text-sm text-[#a1a1a1]">
-        Only want a file about you to paste into any AI? <a href="/about-me" className="text-[#fafafa] underline">Answer seven questions</a>. Nothing is registered and nothing is sent.
+        Only want a file about you to paste into any AI? <a href="/about-me" className="text-[#fafafa] underline">Answer seven questions</a>. Nothing is registered, and your answers are sent only if you ask for ideas at the end.
       </p>
 
       {!created && (
