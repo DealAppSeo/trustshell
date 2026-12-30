@@ -9,7 +9,7 @@
 
 import { saveAccount, clearAccount } from './account';
 
-const ENGINE_URL =
+export const ENGINE_URL =
   process.env.NEXT_PUBLIC_REPID_ENGINE_URL ??
   'https://repid-engine-production.up.railway.app';
 
