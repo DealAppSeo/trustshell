@@ -123,6 +123,36 @@ try {
     const four = await page.getByTestId('circles').innerText();
     check(`${name}: the four parts of an ikigai hold their own words, and the unpaid one stays open`, /explaining things/.test(four) && /their resume/.test(four) && /people going back to work/.test(four) && /Still open\. People have thanked you/.test(four), four);
     check(`${name}: the page never explains where the color or the tune came from`, !/color comes from|tune is|one for each answer/i.test(text));
+    // The drawn ikigai. This walk answers `thanked`, so the paid part is OPEN -- the one case where
+    // a pretty picture is tempted to claim an ikigai nobody earned. Checked against the real render,
+    // because geometry asserted in a unit test says nothing about where the browser put the words.
+    const venn = page.getByTestId('venn');
+    check(`${name}: the picture does not claim an ikigai while a part is open`, (await venn.getAttribute('data-found')) === 'no', String(await venn.getAttribute('data-found')));
+    const known = await venn.locator('circle[data-known]').evaluateAll((cs) => cs.map((c) => c.getAttribute('data-known')));
+    check(`${name}: three parts are drawn answered and the unpaid one is drawn open`, known.join(',') === 'yes,yes,yes,no', known.join(','));
+    const cap = await page.getByTestId('venn-caption').innerText();
+    check(`${name}: the share sentence is not offered while a part is open`, /still open/i.test(cap) && !/found my ikigai/i.test(cap), cap);
+    const spoken = await venn.getAttribute('aria-label');
+    check(`${name}: a screen reader is told the same thing, not more`, /still open/i.test(spoken) && !/All four parts are answered/.test(spoken), String(spoken).slice(0, 120));
+    // Label collision at real font metrics: no two lobes' words may overlap, and none may escape.
+    const clash = await venn.evaluate((svg) => {
+      const groups = [...svg.querySelectorAll('g')].filter((g) => g.querySelector('text'));
+      const boxes = groups.map((g) => [...g.querySelectorAll('text')].map((t) => t.getBoundingClientRect()));
+      const box = svg.getBoundingClientRect();
+      const out = [];
+      for (const bs of boxes) for (const b of bs) {
+        if (b.left < box.left - 0.5 || b.right > box.right + 0.5 || b.top < box.top - 0.5 || b.bottom > box.bottom + 0.5) out.push('escapes');
+      }
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        for (const a of boxes[i]) for (const b of boxes[j]) {
+          if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`overlap ${i}x${j}`);
+        }
+      }
+      return out;
+    });
+    check(`${name}: no lobe's words overlap another's, and none escape the picture`, clash.length === 0, clash.join(' '));
+    await shot(page, `${name}-5-venn`);
+
     check(`${name}: the main gig card says nothing until both numbers are in`, (await page.getByTestId('gig-sum').innerText()) === '');
     await page.getByLabel('What you need each month').fill('3,000');
     await page.getByLabel('What one person might pay you in a month').fill('150');

@@ -34,14 +34,14 @@ const MUTATIONS = [
   {
     file: LIB,
     name: 'an open lobe borrows the words of an answered one',
-    from: '      lines: wrap(c.words, c.known ? 22 : 20, c.known ? 3 : 3),',
-    to: '      lines: wrap(c.known ? c.words : (parts[0]?.words ?? c.words), 22, 3),',
+    from: '      lines: wrap(c.words, 20, 3),',
+    to: '      lines: wrap(c.known ? c.words : (parts[0]?.words ?? c.words), 20, 3),',
   },
   {
     file: LIB,
     name: 'every lobe collapses to the same place, so position stops identifying it',
-    from: '      cx: Math.round(MID + Math.cos(rad) * AWAY),\n      cy: Math.round(MID + Math.sin(rad) * AWAY),',
-    to: '      cx: MID,\n      cy: MID,',
+    from: '      cx: Math.round(MID_X + Math.cos(rad) * AWAY),\n      cy: Math.round(MID_Y + Math.sin(rad) * AWAY),',
+    to: '      cx: MID_X,\n      cy: MID_Y,',
   },
   {
     file: LIB,

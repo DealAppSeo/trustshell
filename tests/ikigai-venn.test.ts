@@ -10,7 +10,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { circles, type Answers } from '../lib/ikigai-path';
 import { EMPTY_TALK } from '../lib/pai-profile';
-import { SHARE_LINE, VIEW, caption, lobes, middle, spoken, wrap } from '../lib/ikigai-venn';
+import { SHARE_LINE, VIEW_H, VIEW_W, caption, lobes, middle, spoken, wrap } from '../lib/ikigai-venn';
 
 const none: Answers = { talk: { ...EMPTY_TALK }, paid: '', snag: '', show: '', anchor: '' };
 const three: Answers = {
@@ -50,25 +50,31 @@ describe('the drawn ikigai says exactly what the answers say', () => {
     expect(ring.map((l) => l.at)).toEqual([0, 1, 2, 3]);
     expect(ring.map((l) => l.name)).toEqual(circles(four).map((c) => c.name));
     // top, right, bottom, left -- distinct positions, so identity never rests on colour
-    expect(ring.map((l) => `${l.cx},${l.cy}`)).toEqual(['240,164', '316,240', '240,316', '164,240']);
+    expect(ring.map((l) => `${l.cx},${l.cy}`)).toEqual(['280,166', '354,240', '280,314', '206,240']);
     expect(new Set(ring.map((l) => `${l.cx},${l.cy}`)).size).toBe(4);
   });
 
-  it('gives every lobe a readable name and keeps the drawing inside the canvas', () => {
+  it('hangs each block of words away from the edge it sits on', () => {
+    // An anchor point inside the canvas does NOT mean the glyphs are: centred text near an edge
+    // runs off, which is what the real render caught. So the edge blocks are anchored, not centred.
+    const [top, right, bottom, left] = lobes(circles(none));
+    expect(top?.anchor).toBe('middle');
+    expect(bottom?.anchor).toBe('middle');
+    expect(right?.anchor).toBe('end');   // hangs leftwards, so it cannot pass the right edge
+    expect(left?.anchor).toBe('start');  // hangs rightwards, so it cannot pass the left edge
     for (const l of lobes(circles(none))) {
       expect(l.name.trim().length).toBeGreaterThan(3);
-      expect(l.tx).toBeGreaterThan(0);
-      expect(l.tx).toBeLessThan(VIEW);
+      expect(l.tx).toBeGreaterThanOrEqual(0);
+      expect(l.tx).toBeLessThanOrEqual(VIEW_W);
       expect(l.ty).toBeGreaterThan(0);
-      expect(l.ty).toBeLessThan(VIEW);
+      expect(l.ty).toBeLessThan(VIEW_H);
     }
   });
 
   it('all four lobes meet in the middle, or there is no middle to label', () => {
     const ring = lobes(circles(four));
-    const mid = VIEW / 2;
     for (const l of ring) {
-      const away = Math.hypot(l.cx - mid, l.cy - mid);
+      const away = Math.hypot(l.cx - VIEW_W / 2, l.cy - VIEW_H / 2);
       expect(away).toBeLessThan(l.r); // the centre point is inside every lobe
     }
   });

@@ -8,7 +8,7 @@
  * the page's one accent, sits in a fixed place, and carries its own name. An unanswered part is
  * drawn OPEN (dashed, unfilled) and shows the guidance circles() wrote for it.
  */
-import { VIEW, caption, lobes, middle, spoken } from '@/lib/ikigai-venn';
+import { VIEW_H, VIEW_W, caption, lobes, middle, spoken } from '@/lib/ikigai-venn';
 import type { Circle } from '@/lib/ikigai-path';
 
 export function IkigaiVenn({ parts }: { parts: readonly Circle[] }) {
@@ -18,8 +18,8 @@ export function IkigaiVenn({ parts }: { parts: readonly Circle[] }) {
   return (
     <figure className="mt-4" data-testid="venn-figure">
       <svg
-        viewBox={`0 0 ${VIEW} ${VIEW}`}
-        className="mx-auto block w-full max-w-[26rem] text-slate-100"
+        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+        className="mx-auto block w-full max-w-[34rem] text-slate-100"
         role="img"
         aria-label={spoken(parts)}
         data-testid="venn"
@@ -46,12 +46,12 @@ export function IkigaiVenn({ parts }: { parts: readonly Circle[] }) {
         ))}
 
         {ring.map((l) => (
-          <g key={`t-${l.at}`} textAnchor="middle">
+          <g key={`t-${l.at}`} textAnchor={l.anchor}>
             <text
               x={l.tx}
-              y={l.ty - (l.lines.length * 15) / 2}
+              y={l.ty - (l.lines.length * 16) / 2}
               fill="currentColor"
-              fontSize={14}
+              fontSize={16}
               fontWeight={600}
               opacity={l.known ? 1 : 0.75}
             >
@@ -61,9 +61,9 @@ export function IkigaiVenn({ parts }: { parts: readonly Circle[] }) {
               <text
                 key={i}
                 x={l.tx}
-                y={l.ty - (l.lines.length * 15) / 2 + 17 + i * 14}
+                y={l.ty - (l.lines.length * 16) / 2 + 20 + i * 16}
                 fill="currentColor"
-                fontSize={11.5}
+                fontSize={13}
                 opacity={l.known ? 0.85 : 0.55}
                 fontStyle={l.known ? undefined : 'italic'}
               >
@@ -76,9 +76,9 @@ export function IkigaiVenn({ parts }: { parts: readonly Circle[] }) {
         {/* The middle claims an ikigai ONLY when every part is answered. */}
         <g textAnchor="middle">
           <circle
-            cx={VIEW / 2}
-            cy={VIEW / 2}
-            r={46}
+            cx={VIEW_W / 2}
+            cy={VIEW_H / 2}
+            r={44}
             fill={mid.found ? 'var(--ik-accent)' : 'none'}
             stroke="var(--ik-accent)"
             strokeWidth={2}
@@ -86,11 +86,11 @@ export function IkigaiVenn({ parts }: { parts: readonly Circle[] }) {
             strokeOpacity={mid.found ? 1 : 0.5}
           />
           {mid.found ? (
-            <text x={VIEW / 2} y={VIEW / 2 + 5} fontSize={16} fontWeight={700} className="fill-slate-950">
+            <text x={VIEW_W / 2} y={VIEW_H / 2 + 6} fontSize={17} fontWeight={700} className="fill-slate-950">
               {mid.label}
             </text>
           ) : (
-            <text x={VIEW / 2} y={VIEW / 2 + 4} fontSize={11} fill="currentColor" opacity={0.7}>
+            <text x={VIEW_W / 2} y={VIEW_H / 2 + 4} fontSize={12} fill="currentColor" opacity={0.75}>
               {mid.label}
             </text>
           )}

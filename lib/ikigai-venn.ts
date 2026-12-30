@@ -16,12 +16,26 @@
  */
 import type { Circle } from './ikigai-path';
 
-/** Square canvas. The figure is self-contained, so it can be shared as one picture. */
-export const VIEW = 480;
-const MID = VIEW / 2;
+/**
+ * The canvas. Wider than it is tall, because the words sit BESIDE the left and right lobes rather
+ * than inside them: centred text near an edge runs off the picture, which the first draft did --
+ * MEASURED in tests/e2e/ikigai-walk.mjs against the real render, where "What someone would pay for"
+ * escaped the left edge on both desktop and phone. Anchor points being inside the canvas says
+ * nothing about where the browser puts the glyphs, so the layout now makes an overflow impossible
+ * by construction: the left block is anchored at its start near the left edge, the right block at
+ * its end near the right edge, and only the top and bottom blocks are centred.
+ */
+export const VIEW_W = 560;
+export const VIEW_H = 480;
+/** Kept for the square-canvas callers that only need one number. */
+export const VIEW = VIEW_H;
+const MID_X = VIEW_W / 2;
+const MID_Y = VIEW_H / 2;
 /** How far each lobe's centre sits from the middle, and how big it is. r > d, so all four meet. */
-const AWAY = 76;
-const R = 124;
+const AWAY = 74;
+const R = 118;
+/** How close a block of words may come to the edge. */
+const EDGE = 8;
 
 export interface Lobe {
   /** circles() order: 0 love, 1 good at, 2 who needs it, 3 would pay for. Position IS the identity. */
@@ -29,9 +43,10 @@ export interface Lobe {
   cx: number;
   cy: number;
   r: number;
-  /** Where this lobe's own words sit: its outer crescent, inside the canvas. */
+  /** Where this lobe's own words sit, and how they hang off that point. */
   tx: number;
   ty: number;
+  anchor: 'start' | 'middle' | 'end';
   name: string;
   lines: string[];
   known: boolean;
@@ -39,6 +54,13 @@ export interface Lobe {
 
 /** Clockwise from the top, matching the order circles() returns. */
 const AXIS = [270, 0, 90, 180] as const;
+/** Where each block of words sits, and how it hangs, so none can leave the canvas. */
+const TEXT: readonly { tx: number; ty: number; anchor: 'start' | 'middle' | 'end' }[] = [
+  { tx: MID_X, ty: 40, anchor: 'middle' },            // what you love -- above the top lobe
+  { tx: VIEW_W - EDGE, ty: MID_Y - 8, anchor: 'end' }, // good at -- hangs leftwards off the right edge
+  { tx: MID_X, ty: VIEW_H - 62, anchor: 'middle' },    // who needs it -- below the bottom lobe
+  { tx: EDGE, ty: MID_Y - 8, anchor: 'start' },        // would pay for -- hangs rightwards off the left edge
+];
 
 /**
  * Break a sentence into at most `maxLines` lines of about `perLine` characters, on word
@@ -69,16 +91,18 @@ export function lobes(parts: readonly Circle[]): Lobe[] {
   return parts.slice(0, 4).map((c, i) => {
     const deg = AXIS[i] ?? 270;
     const rad = (deg * Math.PI) / 180;
+    const t = TEXT[i] ?? TEXT[0]!;
     return {
       at: i,
-      cx: Math.round(MID + Math.cos(rad) * AWAY),
-      cy: Math.round(MID + Math.sin(rad) * AWAY),
+      cx: Math.round(MID_X + Math.cos(rad) * AWAY),
+      cy: Math.round(MID_Y + Math.sin(rad) * AWAY),
       r: R,
-      tx: Math.round(MID + Math.cos(rad) * (AWAY + R * 0.56)),
-      ty: Math.round(MID + Math.sin(rad) * (AWAY + R * 0.56)),
+      tx: t.tx,
+      ty: t.ty,
+      anchor: t.anchor,
       name: c.name,
       // An open part shows the guidance circles() wrote for it, never invented words.
-      lines: wrap(c.words, c.known ? 22 : 20, c.known ? 3 : 3),
+      lines: wrap(c.words, 20, 3),
       known: c.known,
     };
   });
