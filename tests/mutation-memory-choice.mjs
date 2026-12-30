@@ -65,8 +65,39 @@ const MUTATIONS = [
 ];
 
 const sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
+
+// `caught = r.status !== 0` was the whole verdict until 2026-12-30, when Codex (a different model
+// family from the Grok lane) pointed out that a non-zero exit is ALSO what you get from a jest
+// config error, a missing binary (status null), or a crash before any test body ran. The harness
+// built to stop vacuous negative controls had the same hole one level up: a broken invocation would
+// have printed CAUGHT for every mutation.
+//
+// So a run must prove it RAN. jest's own `Tests:` summary line is that proof, and the counts in it
+// say whether anything actually failed. No summary means the process never got to a test body, and
+// that is a harness failure, never a catch.
+function runSpec() {
+  const r = spawnSync('npx', ['jest', '--config', 'jest.config.js', SPEC], { encoding: 'utf8' });
+  const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  const summary = out.match(/^Tests:\s+(.*)$/m);
+  return {
+    status: r.status,
+    ran: Boolean(summary),
+    failed: /\d+ failed/.test(summary?.[1] ?? ''),
+    tail: out.trim().split('\n').slice(-3).join(' | '),
+  };
+}
 const pristine = new Map([[LIB, readFileSync(LIB, 'utf8')], [PAGE, readFileSync(PAGE, 'utf8')]]);
 const fails = [];
+
+const baseline = runSpec();
+if (!baseline.ran || baseline.status !== 0 || baseline.failed) {
+  console.error('FAILED: the spec does not pass on UNMUTATED code, so no mutation result below would');
+  console.error('        mean anything. Fix the spec first.');
+  console.error(`        ran=${baseline.ran} status=${baseline.status} failed=${baseline.failed}`);
+  console.error(`        ${baseline.tail}`);
+  process.exit(1);
+}
+console.log('  BASELINE passed unmutated — every CAUGHT below is attributable to its mutation.');
 
 for (const m of MUTATIONS) {
   const TARGET = m.file ?? LIB;
@@ -89,14 +120,21 @@ for (const m of MUTATIONS) {
     continue;
   }
 
-  const r = spawnSync('npx', ['jest', '--config', 'jest.config.js', SPEC], { encoding: 'utf8' });
-  const caught = r.status !== 0;
+  const r = runSpec();
+  // Three outcomes, not two. A run that never reached a test body is NOT_CHECKED, and saying so is
+  // the point: counting it as CAUGHT is how a harness lies about itself.
+  const caught = r.ran && r.status !== 0 && r.failed;
+  const broken = !r.ran;
 
   writeFileSync(TARGET, original);
   const restored = sha(readFileSync(TARGET, 'utf8')) === originalSha;
 
-  console.log(`  ${caught ? 'CAUGHT ' : 'MISSED '} ${m.name}`);
-  if (!caught) fails.push(`${m.name}: ${SPEC} still PASSED with the defect in place`);
+  console.log(`  ${broken ? 'NOT_RUN' : caught ? 'CAUGHT ' : 'MISSED '} ${m.name}`);
+  if (broken) {
+    fails.push(`${m.name}: jest produced no Tests: summary (status ${r.status}) — the run never reached a test body, so this is NOT a catch. ${r.tail}`);
+  } else if (!caught) {
+    fails.push(`${m.name}: ${SPEC} still PASSED with the defect in place`);
+  }
   if (!restored) fails.push(`${m.name}: ${TARGET} was NOT restored — the working tree is dirty`);
 }
 
