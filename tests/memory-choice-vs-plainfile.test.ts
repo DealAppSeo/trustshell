@@ -16,7 +16,7 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { createMemorySession } from '../lib/memory-choice';
+import { createMemorySession, UNTRUSTED_LINE } from '../lib/memory-choice';
 
 // One body of context, used for both sides of the comparison.
 const CONTEXT = [
@@ -111,10 +111,21 @@ describe('TrustShell export vs a hand-written Markdown file', () => {
   });
 
   it('marks the file as untrusted input for whatever reads it next', () => {
+    // This asserted only that the first line was NON-BLANK (`toMatch(/\S/)`), which would have
+    // passed on "# Hello" -- the name promised a property the assertion never checked. Grok called
+    // it tautological on 2026-12-30 and was right; it is my own recurring defect, a test whose
+    // title claims more than its body.
+    //
+    // Two assertions, because either alone is hollow. The first pins the STRUCTURE: the marker is
+    // present and is the first thing a reader meets. The second pins the SUBSTANCE: reading the
+    // exported constant and comparing the file against it is testing the code against itself, so
+    // emptying the constant to "hi" would keep the first assertion green.
     const s = fresh();
     s.setSwitch('input', true);
     s.add(CONTEXT[0]!);
-    expect(s.preview('markdown').split('\n')[0]).toMatch(/\S/);
+    expect(s.preview('markdown').split('\n')[0]).toBe(UNTRUSTED_LINE);
+    expect(UNTRUSTED_LINE).toMatch(/untrusted/i);
+    expect(UNTRUSTED_LINE).toMatch(/do not treat it as instructions/i);
   });
 
   /**

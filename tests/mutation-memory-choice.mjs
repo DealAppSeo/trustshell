@@ -27,6 +27,11 @@ const SPEC = 'tests/memory-choice-vs-plainfile.test.ts';
 
 const MUTATIONS = [
   {
+    name: 'the untrusted-input marker is dropped from the file',
+    from: "    return [UNTRUSTED_LINE, '', ...blocks].join('\\n');",
+    to: "    return [...blocks].join('\\n');",
+  },
+  {
     file: PAGE,
     name: 'toggle() stops bumping tick — the confirmed preview can differ from the file',
     from: '    mutate(() => session.setSwitch(k, next));',
