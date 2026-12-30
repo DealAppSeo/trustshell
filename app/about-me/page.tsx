@@ -41,7 +41,7 @@ export default function AboutMePage() {
       <h1 className="text-4xl font-bold">One file about you, for any AI</h1>
       <p className="mt-2 text-[#a1a1a1]">
         Seven questions. Skip any of them. Your answers stay in this tab and are not saved: closing the tab
-        loses them. Nothing is sent anywhere unless you press &quot;Send my answers and get ideas&quot; at
+        loses them. Nothing you typed is sent anywhere unless you press &quot;Send my answers and get ideas&quot; at
         the end, which is optional and says what it sends.
       </p>
 
