@@ -7,7 +7,7 @@
  * being changed from a glob to a list that a new harness is simply missing from.
  */
 import { execFileSync } from 'child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -58,5 +58,58 @@ describe('the mutation harnesses run in CI', () => {
     expect(status).not.toBe(0);
     expect(out).toMatch(/no mutation harness matched/);
     expect(out).toMatch(/FAILURE, not a pass/);
+  });
+  // A FAILING git IS NOT A CLEAN TREE -- a matched pair, because the control is what makes the
+  // mutation mean anything. Grok found (on #826, labelled low) that the tree guard read
+  // `r.stdout ?? ''` and ignored git's exit status, so when git could not run BOTH snapshots came
+  // back empty, nothing was ever newly dirty, and the guard stopped guarding while the runner
+  // still printed VERIFIED. These two tests fail if that ever comes back.
+  const runIn = (dir: string, extraEnv: Record<string, string> = {}) => {
+    let status = 0;
+    let out = '';
+    try {
+      out = execFileSync('node', [join(ROOT, RUNNER)], {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { ...process.env, ...extraEnv },
+      });
+    } catch (e) {
+      const err = e as { status?: number; stderr?: string; stdout?: string };
+      status = err.status ?? -1;
+      out = `${err.stdout ?? ''}${err.stderr ?? ''}`;
+    }
+    return { status, out };
+  };
+
+  /** A real git repo holding one trivial harness that passes, so only the git leg is under test. */
+  const repoWithOneHarness = (tag: string) => {
+    const dir = mkdtempSync(join(tmpdir(), tag));
+    mkdirSync(join(dir, 'tests'));
+    writeFileSync(join(dir, 'tests', 'mutation-probe.mjs'), 'console.log("VERIFIED: probe");\n');
+    execFileSync('git', ['init', '-q'], { cwd: dir, stdio: 'pipe' });
+    return dir;
+  };
+
+  it('CONTROL: with a working git, one passing harness is VERIFIED', () => {
+    const { status, out } = runIn(repoWithOneHarness('mut-git-ok-'));
+    expect(status).toBe(0);
+    expect(out).toMatch(/VERIFIED: 1 mutation harness/);
+  });
+
+  it('MUTATION: a git that cannot read the tree is NOT CHECKED, never VERIFIED', () => {
+    const dir = repoWithOneHarness('mut-git-bad-');
+    // shadow git with a stub that fails, leaving node itself resolvable from the real PATH
+    const bin = join(dir, 'fakebin');
+    mkdirSync(bin);
+    writeFileSync(join(bin, 'git'), '#!/bin/sh\nexit 1\n');
+    chmodSync(join(bin, 'git'), 0o755);
+
+    const { status, out } = runIn(dir, { PATH: `${bin}:${process.env['PATH'] ?? ''}` });
+    expect(status).not.toBe(0);
+    expect(out).toMatch(/NOT CHECKED/);
+    expect(out).toMatch(/must not report VERIFIED/);
+    // the whole point: it must NOT have claimed the harnesses passed
+    expect(out).not.toMatch(/VERIFIED: 1 mutation harness/);
   });
 });
