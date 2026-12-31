@@ -10,7 +10,20 @@
  * invisible to whoever builds it, which is the whole reason this file exists.
  *
  * Run: node scripts/ikigai-venn-palette-check.mjs [path/to/validate_palette.js]
- * Exit 0 = the four-hue design is safe at every rotation (it is not, today).
+ *
+ * THIS IS A DRIFT DETECTOR ON A DESIGN CLAIM, so read the codes before trusting one. Until
+ * 2026-12-31 this line said "Exit 0 = the four-hue design is safe at every rotation (it is not,
+ * today)" while the code exited 0 on BOTH outcomes. So the exit code could not tell "colour is
+ * unsafe, exactly as documented" from "colour is safe", and anything reading exit 0 as the
+ * promised meaning would have been told the design was safe while 20 of 24 rotations hard-failed.
+ * A docstring promising a distinction the code does not make is the same defect as a check that
+ * passes without checking. Codex found it on #824.
+ *
+ * Exit 0 = CONFIRMED: the measurement agrees with lib/ikigai-venn.ts -- colour cannot carry lobe
+ *          identity here, so position and a per-lobe name must. This is the expected state today.
+ * Exit 1 = it DISAGREES: colour now separates safely at EVERY rotation, so the rationale written
+ *          into lib/ikigai-venn.ts is stale and someone must re-read it before trusting it. That
+ *          is a surprise worth stopping for, not a broken run.
  * Exit 2 = NOT_CHECKED: the validator was not found. Never read that as a pass.
  */
 import { spawnSync } from 'node:child_process';
@@ -66,9 +79,11 @@ for (let base = 0; base < 360; base += 15) {
 
 console.log(`\n  rotations measured: ${ran}   hard FAILs: ${fails}`);
 if (fails === 0) {
-  console.log('  VERIFIED: four hues a quarter-turn apart separate safely at every rotation.');
-  console.log('  lib/ikigai-venn.ts says the opposite -- re-read it before changing the design.');
-  process.exit(0);
+  console.log('  DISAGREES with lib/ikigai-venn.ts: four hues a quarter-turn apart now separate');
+  console.log('  safely at EVERY rotation, so the rationale written into that file is stale.');
+  console.log('  Re-read it before trusting it. Exiting 1 so the surprise cannot be missed --');
+  console.log('  the measurement is fine, the documented premise is what changed.');
+  process.exit(1);
 }
 console.log(`  CONFIRMED, as lib/ikigai-venn.ts says: colour cannot carry lobe identity here.`);
 if (worst) console.log(`  worst rotation: hue ${worst.base}${worst.low === null ? '' : `, CVD dE ${worst.low}`} -- ${worst.pal.join(' ')} on ${worst.surface}`);
