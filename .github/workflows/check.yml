@@ -84,3 +84,13 @@ jobs:
 
       - name: Unit tests
         run: npx jest --testPathIgnorePatterns '/node_modules/' 'tests/e2e/'
+
+      # The tests above can pass without asserting anything -- that is what a mutation harness is
+      # for, and until 2026-12-30 not one of them ran here, so the things guarding the tests were
+      # themselves unguarded. Three model families reviewing #823 each reported the same
+      # NOT_CHECKED for that reason: none of them could see a harness execute, because nothing in
+      # CI executed one. This runs every tests/mutation-*.mjs by DISCOVERY, not by a list, so a new
+      # harness enrols itself; finding none fails the build rather than passing quietly. Measured
+      # 2026-12-30: 4s + 17s for the two on main, so this is seconds, not minutes.
+      - name: Mutation harnesses still bite
+        run: npm run test:mutations
