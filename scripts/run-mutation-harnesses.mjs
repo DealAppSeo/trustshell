@@ -31,7 +31,7 @@
  *
  * Run: npm run test:mutations          (--list names what discovery found and runs nothing)
  * Exit 0 = every harness found and every one still catches its mutations.
- * Exit 1 = a harness failed, left the tree dirty, or none was found.
+ * Exit 1 = a harness failed, left the tree dirty, none was found, or git could not read the tree.
  */
 import { readdirSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -62,12 +62,29 @@ if (process.argv.includes('--list')) {
   process.exit(0);
 }
 
-/** What was already dirty before we started, so a dirty checkout does not read as our fault. */
-const dirty = () => {
+/**
+ * What was already dirty before we started, so a dirty checkout does not read as our fault.
+ *
+ * A FAILING git IS NOT A CLEAN TREE. This used to read `r.stdout ?? ''` and ignore the exit
+ * status, so when git could not run -- missing, or a cwd that is not a repository -- BOTH
+ * snapshots came back empty, nothing was ever "newly dirty", and the tree guard quietly stopped
+ * guarding while this runner still printed VERIFIED. That is NOT_CHECKED scored as a pass, in
+ * the one file whose entire argument is that such a check is worthless. Found by Grok on #826,
+ * labelled low; the label is low, the class is the one this repository keeps paying for.
+ */
+const dirty = (when) => {
   const r = spawnSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
-  return new Set((r.stdout ?? '').split('\n').map((l) => l.slice(3).trim()).filter(Boolean));
+  if (r.error || r.status !== 0) {
+    const why = (r.error?.message ?? r.stderr ?? '').toString().trim().split('\n')[0];
+    console.error(`FAILED: could not read the working tree with git status ${when}, so whether a`);
+    console.error('        harness left the tree dirty was NOT CHECKED. A guard that cannot run');
+    console.error('        must not report VERIFIED.');
+    console.error(`        ${why || `git exited ${r.status}`}`);
+    process.exit(1);
+  }
+  return new Set(r.stdout.split('\n').map((l) => l.slice(3).trim()).filter(Boolean));
 };
-const before = dirty();
+const before = dirty('before the harnesses ran');
 
 const failed = [];
 for (const f of harnesses) {
@@ -98,7 +115,7 @@ for (const f of harnesses) {
 }
 
 // Every harness restores what it mutated and says so, but trust the tree over the claim.
-const after = dirty();
+const after = dirty('after the harnesses ran');
 const left = [...after].filter((f) => !before.has(f));
 if (left.length) {
   console.error(`\nFAILED: a harness left ${left.length} file(s) changed: ${left.join(', ')}`);
