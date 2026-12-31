@@ -122,6 +122,7 @@
     "search:index": "zg index . --embedding local/potion-retrieval-32m --ignore-file .zvec-grep-ignore",
     "test:backnav-walk": "node tests/e2e/backnav-walk.mjs",
     "test:paid-consent-walk": "node tests/e2e/paid-consent-walk.mjs",
+    "test:mutation-ikigai-venn": "node tests/mutation-ikigai-venn.mjs",
     "test:mutations": "node scripts/run-mutation-harnesses.mjs",
     "test:mutation-ceiling": "node tests/mutation-ceiling.mjs",
     "test:mutation-memory-choice": "node tests/mutation-memory-choice.mjs"

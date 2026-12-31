@@ -9,11 +9,18 @@
  * see the harness execute, because nothing in CI executed it.
  *
  * WHY A DISCOVERY RULE AND NOT A LIST. Naming the harnesses here would be wrong within the hour:
- * tests/mutation-ikigai-venn.mjs lives on an unmerged branch today, and a list that does not know
+ * a third harness sat on an unmerged branch when this was written, and a list that does not know
  * about it fails SILENTLY and in the safe-looking direction -- the new harness is simply never run,
  * every build stays green, and the gap is invisible exactly where a harness is most likely to be
  * added. Same lesson as the hand-maintained jest `roots` list in the sibling repo. So this globs
- * tests/mutation-*.mjs: a new harness enrols itself and nobody has to remember.
+ * tests/mutation-*.mjs: a new harness enrols itself and nobody has to remember. MEASURED: when that
+ * branch merged, the runner found three harnesses and 17 mutations with no change to this file.
+ *
+ * AND DO NOT NAME A HARNESS EVEN IN PROSE. This paragraph used to cite that third one by filename as
+ * the example, and the guard in tests/mutation-harnesses-in-ci.test.ts went red the moment the branch
+ * merged: it forbids ANY harness filename in this file, comments included, because it cannot tell a
+ * comment from a list. It is right to be that blunt -- a filename in a comment is one careless edit
+ * away from being the list -- so the example is described here instead of named.
  *
  * FINDING NONE IS A FAILURE, NOT A PASS. A rename or a moved directory would otherwise disable the
  * whole gate while the step still exited 0 -- NOT_CHECKED scored as VERIFIED, which is the one
