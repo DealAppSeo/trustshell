@@ -29,7 +29,7 @@ const WANTS: Want[] = [
     answer: <>Your full profile stays in your browser, and we have no copy. When you ask for a plan or chat, that request goes to our <Tip word="engine">engine</Tip> and an outside <Tip word="model">AI model</Tip>. Leave out anything you would not want a stranger to read.</>,
     more: (
       <>
-        <p>A plan sends the goal you typed, your rules, your approved lessons and the name you like to be called. A chat sends your message, recent messages and your rules.</p>
+        <p>A plan sends the goal you typed, your rules and your approved lessons. The names you saved are not added to it. A chat sends your message, recent messages and your rules.</p>
         <p>You can download your profile as a locked file and keep it on your computer, in your own cloud storage or on a server you run. Nothing syncs by itself.</p>
         <p>We want to go further and split requests up, so no outside company sees the whole picture. That is not built.</p>
         <p><a href="/privacy.html#my-pai">Read exactly what is sent and kept</a></p>

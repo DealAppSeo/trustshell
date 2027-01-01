@@ -179,7 +179,7 @@ export default function MyPaiPage() {
   const chosen = () => (job === 'own' ? own : job).trim().slice(0, MAX_JOB);
   const asked = (): FirstAsk => ({
     job: chosen() || profile.outcome || profile.firstJob, progress: progress || profile.progress, ais: ais.length ? ais : profile.ais, never: never.length ? never : profile.never,
-    called: calledName(profile) || undefined, lessons: profile.lessons.map((l) => l.text),
+    lessons: profile.lessons.map((l) => l.text),
   });
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const withOwn = (list: string[], v: string) => (v.trim() && !list.includes(v.trim()) ? [...list, v.trim().slice(0, MAX_JOB)] : list);

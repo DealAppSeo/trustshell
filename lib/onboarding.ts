@@ -112,12 +112,13 @@ export const NAME_IDEAS = ['Juno', 'Sage', 'Atlas'] as const;
 
 export const MAX_JOB = 300;
 
-export interface FirstAsk { job: string; ais: readonly string[]; never: readonly string[]; correction?: string; before?: string; called?: string; progress?: string; lessons?: readonly string[] }
+export interface FirstAsk { job: string; ais: readonly string[]; never: readonly string[]; correction?: string; before?: string; progress?: string; lessons?: readonly string[] }
 
 /**
  * The words sent to the model for the first result. Built from the visitor's own answers and
- * nothing else. The three labelled parts are what the page promises: a plan, what was assumed,
- * and words to paste into the AI they already use.
+ * nothing else. Their name is never one of them: the name form says names stay in the browser.
+ * The three labelled parts are what the page promises: a plan, what was assumed, and words to
+ * paste into the AI they already use.
  */
 export function firstResultPrompt(a: FirstAsk): string {
   const uses = a.ais.filter((x) => x !== 'None yet');
@@ -127,7 +128,6 @@ export function firstResultPrompt(a: FirstAsk): string {
     // had mentioned, and steps written for the gardeners when the person wanted to HELP gardeners.
     'The person you are writing to is the one who will do the steps. If they want to help other people, write steps for them, the helper, not for the people they help.',
     'Use only the details they gave. Do not add a name, place, object or problem they did not mention. Where a step needs a detail you do not have, tell them to pick one.',
-    a.called ? `The person likes to be called ${a.called}.` : '',
     `What they want help with: ${a.job.trim().slice(0, MAX_JOB)}`,
     uses.length ? `AI tools they already use: ${uses.join(', ')}.` : 'They do not use an AI tool yet.',
     a.progress?.trim() ? `What they would count as progress: ${a.progress.trim().slice(0, MAX_JOB)}` : '',
