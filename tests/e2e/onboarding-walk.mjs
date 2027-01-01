@@ -281,6 +281,7 @@ try {
   await page.getByRole('button', { name: 'Fix my plan' }).click();
   await page.waitForTimeout(800);
   check('correction: the second request carries the correction and the earlier answer', prompts.length === 2 && prompts[1].includes('I work nights') && prompts[1].includes('List what is due this week.'), String(prompts.length));
+  check('naming: no plan request carries a name typed on the name form', prompts.length === 2 && !prompts.some((p) => /Juno|Alex/.test(p)), prompts.find((p) => /Juno|Alex/.test(p))?.slice(0, 600));
 
   await page.getByRole('button', { name: /Yes, that.s right/ }).click();
   await page.getByTestId('home').waitFor();
