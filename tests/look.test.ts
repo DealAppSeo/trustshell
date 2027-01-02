@@ -42,6 +42,7 @@ describe('which look a page wears', () => {
     expect(lookFor('/a-page-made-next-year')).toBe('paper');
     expect(lookFor('/mission')).toBe('paper');
     expect(lookFor('/three-cases/')).toBe('paper');
+    expect(lookFor('/my-pai')).toBe('paper'); // "Make my PAI" leads here from a light page
   });
 
   it('the listed old pages stay dark, dynamic ones included', () => {

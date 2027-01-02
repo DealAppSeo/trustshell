@@ -15,17 +15,18 @@ const MENU = [
 /**
  * The one top bar of the plain-language path: name, back, where you are, menu. No forward button:
  * "Tell me more" is the way forward. Back is the browser's own history and is never intercepted.
+ * In the new look the site header above already carries the menu, so this row is only Back and the step count.
  */
 export function OnboardingBar({ step, of, onBack }: { step?: number; of?: number; onBack?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/95 paper:static paper:border-border paper:bg-transparent">
+    <header className="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/95 paper:static paper:border-0 paper:bg-transparent">
       <div className="mx-auto flex max-w-xl items-center justify-between px-4 paper:w-[min(640px,89%)] paper:max-w-none paper:px-0">
         <button type="button" data-testid="bar-back" onClick={onBack ?? (() => window.history.back())} className="min-h-11 min-w-11 text-left text-sm text-slate-300 paper:text-base paper:text-foreground">
           ← Back
         </button>
         <Link href="/what-is-trustshell" className="font-semibold text-white paper:hidden">TrustShell</Link>
-        <button type="button" data-testid="bar-menu" aria-expanded={open} aria-controls="onboarding-menu" onClick={() => setOpen((o) => !o)} className="min-h-11 min-w-11 text-right text-sm text-slate-300 paper:text-base paper:text-foreground">
+        <button type="button" data-testid="bar-menu" aria-expanded={open} aria-controls="onboarding-menu" onClick={() => setOpen((o) => !o)} className="min-h-11 min-w-11 text-right text-sm text-slate-300 paper:hidden">
           Menu
         </button>
       </div>
