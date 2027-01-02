@@ -68,12 +68,15 @@ describe('onboarding: the first-result prompt', () => {
     expect(fixed).toContain('Wake at 6');
   });
   it('never carries the visitor\'s name, even when a caller passes one', () => {
-    // The name form promises "These names stay in this browser." The cast stands for a caller that adds a name back.
+    // The name form says we don't add the person's own name to what we send. The cast stands for a caller that adds a name back.
     const named = { job: 'Plan my week', ais: [], never: [], called: 'Alex', first: 'Alexandra', nick: 'Alex', paiName: 'Juno' } as Parameters<typeof firstResultPrompt>[0];
     expect(firstResultPrompt(named)).not.toMatch(/Alex|Juno/);
     const asked = src('app/my-pai/page.tsx').match(/const asked = \(\): FirstAsk => \(\{[\s\S]*?\n  \}\);/)?.[0] ?? '';
     expect(asked).toContain('job:'); // the block was found
     expect(asked).not.toMatch(/calledName|profile\.(first|nick|paiName)\b/);
+    // The PAI's own name does go out with a chat or a job, so neither page may say it stays.
+    expect(src('app/my-pai/page.tsx')).not.toContain('These names stay in this browser');
+    expect(src('public/privacy.html')).toContain("Your PAI's name can go to our engine");
   });
 });
 

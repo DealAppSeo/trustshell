@@ -3,7 +3,7 @@
  * Nothing here opens a socket. app/my-pai uses it.
  *
  * The promise this has to keep: "your PAI remembers you, and you can see and delete all of it."
- * So every field is listed in FIELDS (what "See what I know" shows), every field can be removed
+ * So every field is listed in FIELDS (what "See everything you saved" shows), every field can be removed
  * one at a time, and an import is refused unless every field is the shape below. A profile is
  * text a person typed: pages must show it as plain text, never as HTML.
  */

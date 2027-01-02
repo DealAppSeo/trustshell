@@ -15,10 +15,34 @@ const myPai = readFileSync(join(ROOT, 'app/my-pai/page.tsx'), 'utf8').replace(/\
 const block = (want: string) => { const i = page.indexOf(want); expect(i).toBeGreaterThan(0); return page.slice(i, page.indexOf('want:', i) > 0 ? page.indexOf('want:', i) : undefined); };
 
 describe('/how-it-works', () => {
+  it('leads with the jobs people want done, each with its honest status', () => {
+    const jobs = page.slice(page.indexOf('const JOBS'), page.indexOf('const MORE_WANTS'));
+    expect([...jobs.matchAll(/want: '([^']+)',\s+status: '([^']+)'/g)].map((m) => [m[1], m[2]])).toEqual([
+      ['I want AI that costs less', 'Today'],
+      ['I want an agent I can trust', 'Partly'],
+      ['I want help making money', 'Partly'],
+      ['I want to save time', 'Partly'],
+      ['I want to hand off the work I don’t enjoy', 'Not yet'],
+    ]);
+    expect(jobs).toContain('It cannot earn money for you, and we promise no income.');
+    expect(jobs).toContain('It cannot send, book, buy or finish a job for you yet.');
+    expect(page.indexOf('JOBS.map')).toBeLessThan(page.indexOf('data-testid="steps"'));
+  });
+  it('the steps say what the visitor gets, and naming is not one of them', () => {
+    const steps = page.slice(page.indexOf('data-testid="steps"'), page.indexOf('</ol>'));
+    expect(steps).not.toMatch(/\bname\b/i);
+    expect(steps).toContain('Your goal and rules go to our engine and one outside AI model');
+  });
   it('money is Not yet, and says the PAI cannot spend, buy or trade', () => {
     const b = block('I want to trust it with money');
     expect(b).toContain("status: 'Not yet'");
     expect(b).toContain('Your PAI cannot spend, buy or trade.');
+  });
+  it('help that fits is Partly, and says what does not reach the AI yet', () => {
+    const b = block('I want help that fits me');
+    expect(b).toContain("status: 'Partly'");
+    expect(b).toContain('They do not use your interview answers yet.');
+    expect(page).not.toContain('knows me');
   });
   it('privacy says a request leaves the browser, and that splitting it is not built', () => {
     const b = block('I want my story kept private');

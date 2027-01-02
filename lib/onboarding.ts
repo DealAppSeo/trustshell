@@ -21,7 +21,7 @@ export const TOUR: TourScreen[] = [
     hero: 'Your own AI Chief of Staff, on any model.',
     question: '',
     answer:
-      'TrustShell is an open-source agent harness for building a Personal AI (PAI): a Chief of Staff that knows your goals and rules and works across ChatGPT, Claude, Grok and Gemini (in development). No vendor lock-in. We recommend using more than one.',
+      'TrustShell is an open-source agent harness for building a Personal AI (PAI): a Chief of Staff that works from your goals and rules across ChatGPT, Claude, Grok and Gemini (in development). No vendor lock-in. We recommend using more than one.',
     proof: [
       {
         // Read 2026-12-06 from the university's own release: "66 per cent of people are already
@@ -64,7 +64,7 @@ export const TOUR: TourScreen[] = [
     hero: 'Keep your AI. Add your rules.',
     question: 'I already use ChatGPT, Claude or Gemini. Why a PAI?',
     answer:
-      "You don't have to switch. Your PAI holds your goals and your never-do-this list, so you are not starting from zero each time. You can download everything it knows.",
+      "You don't have to switch. Your PAI holds your goals and your never-do-this list, so you are not starting from zero each time. You can download everything you saved.",
     proof: [{ text: 'Every plan comes with words you can paste into the AI you already use.' }],
   },
   {

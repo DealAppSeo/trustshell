@@ -16,7 +16,7 @@ export function nextThing(p: PaiProfile, now: Date = new Date()): NextThing {
   const since = last ? now.getTime() - Date.parse(last.at) : now.getTime() - Date.parse(p.created);
   const doing = p.outcome || p.experiment;
   if (!doing && !Object.values(p.talk).some((v) => v.trim())) return { kind: 'talk', title: 'Tell me a little about you', why: 'I have no answers from you yet, so my help would be general.', button: 'Answer a few questions' };
-  if (!doing) return { kind: 'outcome', title: 'Pick one thing to work on', why: 'I know a little about you, but not what you want first.', button: 'Pick an outcome' };
+  if (!doing) return { kind: 'outcome', title: 'Pick one thing to work on', why: 'You told me a little, but not what you want first.', button: 'Pick an outcome' };
   if (last?.change.trim() && since < 7 * DAY) return { kind: 'ask', title: 'Work on what you want to change', why: `Last time you said you want to change ${quote(last.change)}.`, button: 'Put this in the plan box', job: last.change.trim() };
   if (since >= (last ? 7 : 1) * DAY) return { kind: 'checkin', title: 'Tell me how it went', why: `You are working on ${quote(doing)}. What happened helps me suggest the next step.`, button: 'Check in' };
   if (!p.never.length) return { kind: 'rules', title: 'Set a rule for me', why: 'You have not told me what I should never do.', button: 'Choose my rules' };
