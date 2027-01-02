@@ -350,7 +350,7 @@ export default function MyPaiPage() {
               <input id="nick" maxLength={80} value={profile.nick} onChange={(e) => setProfile({ ...profile, nick: e.target.value })} className={FIELD} />
             </div>
             <button type="submit" className={BTN_MAIN} disabled={making}>{making ? 'Making your PAI…' : 'Make my PAI'}</button>
-            <p className="text-xs text-muted">These names stay in this browser. The engine is asked for an ID under a random name.</p>
+            <p className="text-xs text-muted">Your own name and nickname are saved in this browser, and we don&apos;t add them to what we send. The name you give me can go to our engine and an AI model when you chat or run a job. The engine is asked for an ID under a random name.</p>
           </form>
         )}
 
@@ -516,7 +516,7 @@ export default function MyPaiPage() {
             )}
 
             <details data-testid="memory" className="rounded-lg border border-border p-4">
-              <summary className="min-h-11 cursor-pointer font-medium text-foreground">See what I know about you</summary>
+              <summary className="min-h-11 cursor-pointer font-medium text-foreground">See everything you saved</summary>
               <ul className="mt-2 space-y-2">
                 {FIELDS.filter((f) => shown(profile, f)).map((f) => (
                   <li key={f} className="flex items-start justify-between gap-3 text-sm">

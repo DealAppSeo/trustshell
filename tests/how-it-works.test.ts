@@ -20,6 +20,12 @@ describe('/how-it-works', () => {
     expect(b).toContain("status: 'Not yet'");
     expect(b).toContain('Your PAI cannot spend, buy or trade.');
   });
+  it('help that fits is Partly, and says what does not reach the AI yet', () => {
+    const b = block('I want help that fits me');
+    expect(b).toContain("status: 'Partly'");
+    expect(b).toContain('They do not use your interview answers yet.');
+    expect(page).not.toContain('knows me');
+  });
   it('privacy says a request leaves the browser, and that splitting it is not built', () => {
     const b = block('I want my story kept private');
     expect(b).toContain("status: 'Partly'");

@@ -43,7 +43,7 @@ export function TakeAnywhere({ profile, keep, store }: { profile: PaiProfile; ke
   return (
     <section data-testid="take-anywhere" className="space-y-4 rounded-lg border border-border p-4">
       <h2 className="text-[22px] text-foreground">Use {profile.paiName} in any AI</h2>
-      <p className="text-sm text-muted">This note tells an AI who you are and how you want to be helped. It works in ChatGPT, Claude, Gemini or an open-source model on your own computer. It is made here and we never receive it. The AI you paste it into will.</p>
+      <p className="text-sm text-muted">This note tells an AI what to call you and whatever you tick below. It works in ChatGPT, Claude, Gemini or an open-source model on your own computer. It is made here and we never receive it. The AI you paste it into will.</p>
       <fieldset>
         <legend className="mb-1 text-sm font-medium text-foreground">What goes in the note</legend>
         {PARTS.filter((x) => filled.includes(x.id)).map((x) => (

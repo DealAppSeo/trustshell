@@ -18,10 +18,10 @@ const REPO = 'https://github.com/DealAppSeo/trustshell';
 
 const WANTS: Want[] = [
   {
-    want: 'I want an AI that knows me',
-    status: 'Today',
+    want: 'I want help that fits me',
+    status: 'Partly',
     answer: 'It asks a few questions and keeps what you choose: your goals, your rules and the lessons you approve. Each time you come back, it suggests one next step and says why.',
-    more: <p>What it knows is a profile saved in your browser. You can read it, change it, download it or delete it. The suggestion comes from simple rules on that page. No AI model reads your profile to make it.</p>,
+    more: <><p>What it uses is a profile saved in your browser. You can read it, change it, download it or delete it. The suggestion comes from simple rules on that page. No AI model reads your profile to make it.</p><p>Plans and chats use your goal, your rules and the lessons you approve. They do not use your interview answers yet.</p></>,
   },
   {
     want: 'I want my story kept private',
@@ -52,7 +52,7 @@ const WANTS: Want[] = [
     want: 'I want expert advice',
     status: 'Partly',
     answer: 'It can draft a plan, explain your choices and prepare questions for an expert. It is not a doctor, a lawyer or a financial adviser, and it can be wrong.',
-    more: <p>For harder questions, copy your PAI’s note into a stronger AI you already use. That AI then knows your goals and rules without you starting over.</p>,
+    more: <p>For harder questions, copy your PAI’s note into a stronger AI you already use. That AI then has your goals and rules, so you don’t type them again.</p>,
   },
   {
     want: 'I want it to run other agents for me',
